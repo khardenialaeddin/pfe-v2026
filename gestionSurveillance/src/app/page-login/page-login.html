@@ -1,0 +1,57 @@
+<div class="onboarding-container">
+  <div class="card">
+    <!-- Logo (image) -->
+    <img src="assets/images/logo.png" alt="RemoteWatch Logo" class="logo-img" />
+    
+    <!-- Titre et sous-titre -->
+    <h1 class="app-name">IOWatch</h1>
+    <p class="subtitle">Contrôle des employés à distance</p>
+
+    <!-- Formulaire de connexion -->
+    <form (ngSubmit)="onSubmit()" class="login-form">
+     <div class="form-group">
+      <label for="email">Email</label>
+       <div class="input-wrapper">
+        <i class="bi bi-envelope-fill"></i>
+
+      <input
+        type="email"
+        id="email"
+        [(ngModel)]="email"
+        name="email"
+        required
+        placeholder="votre@email.com"
+        class="form-control"
+      />
+      </div> 
+    </div>
+
+    <div class="form-group">
+      <label for="password">Mot de passe</label>
+      <div class="input-wrapper">
+        <i class="bi bi-lock"></i>
+      <input
+        type="password"
+        id="password"
+        [(ngModel)]="password"
+        name="password"
+        required
+        placeholder="••••••••"
+        class="form-control"
+      />
+      </div>
+    </div>
+
+      <div *ngIf="errorMessage" class="error-message">
+        <i class="fas fa-exclamation-circle"></i>
+        {{ errorMessage }}
+      </div>
+
+      <div class="form-footer">
+        <button type="submit" class="btn-primary">
+          <span>Se connecter</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

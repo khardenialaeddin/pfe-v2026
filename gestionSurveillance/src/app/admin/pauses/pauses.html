@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IOWatch · Demandes de pause</title>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+</head>
+<body>
+  <!-- SIDEBAR (identique, avec Demandes de pause actif et badge 3) -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-area">
+        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+        <div class="logo-text">
+          IOWATCH <span>Admin Panel</span>
+        </div>
+      </div>
+      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+    </div>
+     <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <!-- Tableau de bord (actif) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toDashbord()">
+            <i class="bi bi-columns-gap"></i>
+            <span>Tableau de bord</span>
+          </a>
+        </li>
+        <!-- Projets -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toProjets()">
+            <i class="bi bi-kanban"></i>
+            <span>Projets</span>
+          </a>
+        </li>
+        <!-- Employés -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToEmployee()">
+            <i class="bi bi-people"></i>
+            <span>Employés</span>
+          </a>
+        </li>
+        <!-- Demandes de pause (3) -->
+        <li class="nav-item active">
+          <a class="nav-link">
+            <i class="bi bi-cup-hot"></i>
+            <span>Demandes de pause</span>
+            <span class="badge">3</span>
+          </a>
+        </li>
+        <!-- Demandes de congés (3) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToConges()">
+            <i class="bi bi-calendar-event"></i>
+            <span>Demandes de congés</span>
+            <span class="badge">3</span>
+          </a>
+        </li>
+        <!-- Surveillance -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToSurveillance()">
+            <i class="bi bi-laptop"></i>
+            <span>Surveillance</span>
+          </a>
+        </li>
+        <!-- Notifications (icône différente pour coller à l'usage) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toNotifications()">
+            <i class="bi bi-bell"></i>
+            <span>Notifications</span>
+            <span class="badge">2</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="logout-btn" (click)="logout()">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Déconnexion</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT : PAGE GESTION DES PAUSES -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Gestion des Pauses</h1>
+    </div>
+
+    <div class="section-subtitle">Approuvez ou refusez les demandes de pause</div>
+
+    <div class="alert-reminder">
+  <div class="alert-icon">
+    <i class="bi bi-info-circle"></i>
+  </div>
+
+  <div class="alert-content">
+    <div class="alert-title">
+      Rappel important
+    </div>
+    <p class="alert-text">
+      Les employés attendent votre décision. Une réponse rapide améliore l'expérience de travail et la productivité.
+      Les pauses refusées seront marquées comme absence non justifiée.
+    </p>
+  </div>
+</div>
+
+    <!-- Tableau récapitulatif par employé -->
+    <div class="stats-card">
+      <h3>Récapitulatif des demandes</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Employé</th>
+            <th>Total</th>
+            <th>En attente</th>
+            <th>Approuvées</th>
+            <th>Refusées</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>MD</strong> (Marie Dupont)</td>
+            <td>5</td>
+            <td>3</td>
+            <td>1</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td><strong>JM</strong> (Jean Martin)</td>
+            <td>2</td>
+            <td>1</td>
+            <td>1</td>
+            <td>0</td>
+          </tr>
+          <tr>
+            <td><strong>SB</strong> (Sophie Bernard)</td>
+            <td>4</td>
+            <td>2</td>
+            <td>1</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td><strong>TP</strong> (Thomas Petit)</td>
+            <td>3</td>
+            <td>2</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Liste des demandes en attente -->
+    <h3 style="margin-bottom: 20px; color: #1c1e2b;">Demandes en attente</h3>
+    <div class="requests-grid">
+      <!-- Marie Dupont -->
+      <div class="request-card">
+        <div class="request-header">
+          <div class="avatar">MD</div>
+          <h4>Marie Dupont</h4>
+        </div>
+        <div class="request-details">
+          <div class="detail-item"><i class="bi bi-clock"></i> 15 minutes</div>
+          <div class="detail-item"><i class="bi bi-chat"></i> Raison : Pause café</div>
+        </div>
+        <div class="status-badge">En attente</div>
+        <div class="request-actions">
+          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
+          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
+        </div>
+      </div>
+
+      <!-- Thomas Petit -->
+      <div class="request-card">
+        <div class="request-header">
+          <div class="avatar">TP</div>
+          <h4>Thomas Petit</h4>
+        </div>
+        <div class="request-details">
+          <div class="detail-item"><i class="bi bi-clock"></i> 30 minutes</div>
+          <div class="detail-item"><i class="bi bi-chat"></i> Raison : Rendez-vous médical urgent</div>
+        </div>
+        <div class="status-badge">En attente</div>
+        <div class="request-actions">
+          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
+          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
+        </div>
+      </div>
+
+      <!-- Sophie Bernard -->
+      <div class="request-card">
+        <div class="request-header">
+          <div class="avatar">SB</div>
+          <h4>Sophie Bernard</h4>
+        </div>
+        <div class="request-details">
+          <div class="detail-item"><i class="bi bi-clock"></i> 45 minutes</div>
+          <div class="detail-item"><i class="bi bi-chat"></i> Raison : (non spécifiée)</div>
+        </div>
+        <div class="status-badge">En attente</div>
+        <div class="request-actions">
+          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
+          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

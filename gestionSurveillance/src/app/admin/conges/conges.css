@@ -1,0 +1,527 @@
+ /* ========== STYLES COMMUNS (dashboard, employés, projets, pauses) ========== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background: #f2f5f9;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: #1e1f2c;
+      color: #e9ecf3;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .sidebar-header {
+      padding: 24px 20px 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #2f3042;
+    }
+
+    .sidebar-header .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sidebar-header .logo-icon {
+      background: #3a4bf0;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: white;
+    }
+
+    .sidebar-header .logo-text {
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: white;
+    }
+
+    .sidebar-header .logo-text span {
+      font-weight: 400;
+      color: #8f92b0;
+      font-size: 0.85rem;
+      display: block;
+    }
+
+    .toggle-btn {
+      background: transparent;
+      border: none;
+      color: #8f92b0;
+      font-size: 1.6rem;
+      cursor: default;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 24px 12px;
+      overflow-y: auto;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-item {
+      border-radius: 12px;
+      transition: background 0.15s;
+    }
+
+    .nav-item.active {
+      background: #2a2c3d;
+    }
+
+    .nav-item.active .nav-link {
+      color: white;
+      font-weight: 500;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      color: #9b9eb5;
+      text-decoration: none;
+      font-size: 0.95rem;
+      border-radius: 12px;
+      cursor: default;
+    }
+
+    .nav-link i {
+      font-size: 1.3rem;
+      width: 24px;
+      text-align: center;
+      color: #6d708b;
+    }
+
+    .nav-item.active .nav-link i {
+      color: #3a4bf0;
+    }
+
+    .nav-link span {
+      flex: 1;
+    }
+
+    
+    .nav-link {
+  cursor: pointer; /* important pour montrer que c'est cliquable */
+  transition: all 0.2s ease-in-out;
+}
+
+/* Effet au survol */
+.nav-item:hover .nav-link {
+  background: #2f3147;
+  color: #ffffff;
+  transform: translateX(4px);
+}
+
+/* Changement couleur icône au hover */
+.nav-item:hover .nav-link i {
+  color: #3a4bf0;
+}
+
+/* Effet clic */
+.nav-item:active .nav-link {
+  transform: scale(0.97);
+}
+
+    .badge {
+      background: #ef4b6b;
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 30px;
+      min-width: 24px;
+      text-align: center;
+      margin-left: 8px;
+      box-shadow: 0 4px 8px rgba(239, 75, 107, 0.2);
+    }
+
+    .sidebar-footer {
+      padding: 20px 20px 28px 20px;
+      border-top: 1px solid #2f3042;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .logout-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #9b9eb5;
+      text-decoration: none;
+      font-size: 0.95rem;
+      padding: 8px 12px;
+      border-radius: 30px;
+      background: #272939;
+      transition: background 0.15s;
+      cursor: default;
+    }
+
+    .logout-btn i {
+      font-size: 1.2rem;
+    }
+
+    .logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 10px 16px;
+  border-radius: 30px;
+
+  background: linear-gradient(135deg, #272939, #1f2130);
+  color: #9b9eb5;
+
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+
+  border: 1px solid transparent;
+
+  transition: 
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease,
+    border 0.2s ease;
+
+  cursor: pointer;
+}
+
+/* Icône */
+.logout-btn i {
+  font-size: 1.2rem;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+/* Hover effect */
+.logout-btn:hover {
+  background: linear-gradient(135deg, #ef4b6b, #dc3545);
+  color: #ffffff;
+  border: 1px solid #ef4b6b;
+
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(239, 75, 107, 0.35);
+}
+
+/* Icône animation au hover */
+.logout-btn:hover i {
+  transform: translateX(4px);
+  color: white;
+}
+
+/* Effet clic */
+.logout-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 4px 10px rgba(239, 75, 107, 0.25);
+}
+
+/* Focus (accessibilité) */
+.logout-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(239, 75, 107, 0.4);
+}
+
+    /* ========== MAIN CONTENT ========== */
+    .main-content {
+      flex: 1;
+      padding: 32px 40px;
+      overflow-y: auto;
+      background: #f8fafd;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .page-header h1 {
+      font-size: 1.9rem;
+      font-weight: 600;
+      color: #1c1e2b;
+    }
+
+    .section-subtitle {
+      color: #5f6b8a;
+      margin-bottom: 28px;
+      font-size: 1rem;
+      border-bottom: 1px solid #e2e9f2;
+      padding-bottom: 12px;
+    }
+
+    /* Cartes de statistiques */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-bottom: 32px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
+      border: 1px solid #edf2f9;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #1c1e2b;
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 0.9rem;
+      color: #7f85a9;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 6px;
+    }
+
+    /* Barre de recherche */
+    .search-bar {
+      max-width: 500px;
+      margin-bottom: 32px;
+    }
+
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background: white;
+      border: 1px solid #e2e9f2;
+      border-radius: 60px;
+      padding: 0 20px;
+      transition: 0.2s;
+    }
+
+    .search-wrapper:focus-within {
+      border-color: #3a4bf0;
+      box-shadow: 0 0 0 4px rgba(58, 75, 240, 0.1);
+    }
+
+    .search-wrapper i {
+      color: #8f9bb5;
+      font-size: 1.2rem;
+    }
+
+    .search-wrapper input {
+      width: 100%;
+      padding: 16px 12px;
+      border: none;
+      background: transparent;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .search-wrapper input::placeholder {
+      color: #a7b2ce;
+    }
+
+    /* Liste des demandes de congés */
+    .requests-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .leave-card {
+      background: white;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
+      border: 1px solid #edf2f9;
+      transition: transform 0.15s;
+    }
+
+    .leave-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .employee-info {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 250px;
+    }
+
+    .avatar {
+      width: 56px;
+      height: 56px;
+      background: #3a4bf0;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.3rem;
+      color: white;
+      box-shadow: 0 6px 12px rgba(58, 75, 240, 0.2);
+    }
+
+    .employee-details h4 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #1c1e2b;
+    }
+
+    .employee-details .emp-id {
+      color: #7f85a9;
+      font-size: 0.85rem;
+    }
+
+    .status-badge {
+      padding: 6px 14px;
+      border-radius: 40px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #fff0d9;
+      color: #b45b0a;
+      white-space: nowrap;
+    }
+
+    .leave-type {
+      background: #f0f4fe;
+      color: #3a4bf0;
+      padding: 4px 12px;
+      border-radius: 40px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .dates {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      color: #2d3042;
+    }
+
+    .date-range {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f2f5f9;
+      padding: 6px 14px;
+      border-radius: 40px;
+    }
+
+    .date-range i {
+      color: #7f85a9;
+    }
+
+    .days {
+      font-weight: 600;
+      color: #1c1e2b;
+    }
+
+    .reason {
+      margin: 16px 0 12px;
+      padding: 16px;
+      background: #f8fafd;
+      border-radius: 16px;
+      color: #2d3042;
+      line-height: 1.5;
+      border: 1px solid #edf2f9;
+    }
+
+    .reason p {
+      margin-top: 6px;
+      color: #4a4e6b;
+    }
+
+    .submitted {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #7f85a9;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+
+    .btn-approve {
+      background: #e3f5e9;
+      color: #1f8b4c;
+      border: none;
+      border-radius: 40px;
+      padding: 10px 24px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: default;
+      transition: background 0.2s;
+    }
+
+    .btn-approve:hover {
+      background: #c8e6d0;
+    }
+
+    .btn-reject {
+      background: #fee9e7;
+      color: #c23d3d;
+      border: none;
+      border-radius: 40px;
+      padding: 10px 24px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: default;
+      transition: background 0.2s;
+    }
+
+    .btn-reject:hover {
+      background: #fcd4d0;
+    }
+
+    @media (max-width: 900px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }

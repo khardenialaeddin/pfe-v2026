@@ -1,0 +1,34 @@
+{
+  "kind": "collectionType",
+  "collectionName": "projets",
+  "info": {
+    "singularName": "projet",
+    "pluralName": "projets",
+    "displayName": "projet"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "idprojet": {
+      "type": "string",
+      "unique": true
+    },
+    "titre": {
+      "type": "string"
+    },
+    "decription": {
+      "type": "text"
+    },
+    "datelimite": {
+      "type": "date"
+    },
+    "affectations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::affectation.affectation",
+      "mappedBy": "projet"
+    }
+  }
+}

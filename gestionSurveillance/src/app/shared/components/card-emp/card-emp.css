@@ -1,0 +1,385 @@
+/* Ajustements pour la carte employé */
+.employee-card {
+  background: white;
+  padding: 20px;                /* un peu moins d'espace interne */
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
+  border: 1px solid #edf2f9;
+  transition: transform 0.15s, box-shadow 0.15s;
+  position: relative;
+}
+
+.employee-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.04);
+}
+
+.card-menu {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  font-size: 1.4rem;
+  color: #8f9bb5;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.card-menu:hover {
+  background: #f0f4fe;
+  color: #3a4bf0;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;          /* réduit */
+}
+
+.avatar {
+  width: 56px;
+  height: 56px;
+  background: #3a4bf0;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.3rem;
+  color: white;
+  box-shadow: 0 6px 12px rgba(58, 75, 240, 0.2);
+}
+
+.employee-info h4 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #1c1e2b;
+  margin: 0;
+}
+
+.employee-info .role {
+  color: #7f85a9;
+  font-size: 0.9rem;
+  margin-top: 4px;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 12px;            /* plus compact */
+  border-radius: 40px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 8px 0 12px 0;         /* ajusté */
+  background: transparent;       /* pas de fond pour "Inactif" */
+}
+
+.status-inactive {
+ background: #f5e3e3;
+  color: #c23d3d;
+}
+
+.status-active {
+  background: #e3f5e9;
+  color: #1f8b4c;
+}
+
+.status-pause {
+  background: #fff0e0;
+  color: #b45b0a;
+}
+
+/* Suppression de la bordure au-dessus des contacts */
+.contact-details {
+  border-top: none;
+  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;                     /* réduit l'écart entre les lignes */
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #2d3042;
+  font-size: 0.9rem;
+}
+
+.contact-item i {
+  width: 20px;
+  color: #8f9bb5;
+  font-size: 1rem;
+}
+
+.contact-item a {
+  color: #2d3042;
+  text-decoration: none;
+  border-bottom: 1px dashed transparent;
+}
+
+.contact-item a:hover {
+  border-bottom-color: #3a4bf0;
+}
+
+/* Modal des actions (réutilisation des styles précédents) */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(1px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-card {
+  background: white;
+  border-radius: 40px;
+  padding: 32px;
+  width: 100%;
+  max-width: 450px;
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.modal-header h3 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1c1e2b;
+  margin: 0;
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  font-size: 2.5rem;
+  color: #8f9bb5;
+  cursor: pointer;
+  line-height: 1;
+  transition: color 0.2s;
+}
+.modal-close:hover {
+  color: #3a4bf0;
+}
+
+.actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.action-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #f8fafd;
+  border: none;
+  border-radius: 60px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #2d3042;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  width: 100%;
+  text-align: left;
+}
+
+.action-item i {
+  font-size: 1.2rem;
+  color: #7f85a9;
+  width: 24px;
+}
+
+.action-item:hover {
+  background: #f0f4fe;
+  color: #3a4bf0;
+}
+
+.action-item:hover i {
+  color: #3a4bf0;
+}
+
+.action-item.delete:hover {
+  background: #fee9e7;
+  color: #c23d3d;
+}
+
+.action-item.delete:hover i {
+  color: #c23d3d;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .modal-card {
+    margin: 16px;
+    padding: 24px;
+  }
+}
+
+/* Calendrier */
+.month-selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.month-nav {
+  background: transparent;
+  border: 1px solid #edf2f9;
+  border-radius: 30px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.month-nav:hover {
+  background: #f0f4fe;
+  color: #3a4bf0;
+}
+
+.month-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #1c1e2b;
+}
+
+.calendar-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.calendar-table th {
+  color: #7f85a9;
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 8px 4px;
+}
+
+.calendar-table td {
+  padding: 10px 4px;
+  font-size: 1rem;
+  color: #2d3042;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.calendar-table td:hover:not(.empty) {
+  background: #f0f4fe;
+}
+
+.calendar-table td.selected {
+  background: #3a4bf0;
+  color: white;
+  font-weight: 600;
+}
+
+.calendar-table td.empty {
+  cursor: default;
+  color: #ccc;
+}
+
+.selected-details {
+  margin-top: 20px;
+}
+
+.selected-date {
+  font-size: 1rem;
+  color: #4a4e6b;
+  margin-bottom: 20px;
+}
+
+.selected-date strong {
+  color: #1c1e2b;
+  font-weight: 600;
+}
+
+.presence-details {
+  background: #f8fafd;
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.detail-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #edf2f9;
+}
+
+.detail-row:last-child {
+  border-bottom: none;
+}
+
+.detail-row i {
+  font-size: 1.2rem;
+  color: #7f85a9;
+  width: 24px;
+}
+
+.detail-row .detail-value {
+  margin-left: auto;
+  font-weight: 600;
+  color: #1c1e2b;
+}
+
+.pauses-section {
+  background: #f0f4fe;
+  border-radius: 20px;
+  padding: 16px;
+}
+
+.pauses-title {
+  font-weight: 600;
+  color: #1c1e2b;
+  margin-bottom: 12px;
+}
+
+.pause-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  color: #2d3042;
+}
+
+.pause-duration {
+  font-weight: 600;
+  color: #3a4bf0;
+}

@@ -1,0 +1,30 @@
+{
+  "kind": "collectionType",
+  "collectionName": "destinataire_messages",
+  "info": {
+    "singularName": "destinataire-message",
+    "pluralName": "destinataire-messages",
+    "displayName": "DestinataireMessage"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "estLu": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::message.message",
+      "inversedBy": "destinataire_messages"
+    },
+    "destinataire": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user",
+      "inversedBy": "destinataire_messages"
+    }
+  }
+}

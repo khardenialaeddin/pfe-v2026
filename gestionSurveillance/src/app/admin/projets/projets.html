@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IOWatch · Projets</title>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+</head>
+<body>
+  <!-- SIDEBAR (identique, avec Projets actif) -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-area">
+        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+        <div class="logo-text">
+          IOWATCH <span>Admin Panel</span>
+        </div>
+      </div>
+      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+    </div>
+     <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <!-- Tableau de bord (actif) -->
+        <li class="nav-item ">
+          <a class="nav-link" (click)="toDashbord()">
+            <i class="bi bi-columns-gap"></i>
+            <span>Tableau de bord</span>
+          </a>
+        </li>
+        <!-- Projets -->
+        <li class="nav-item active">
+          <a class="nav-link">
+             <i class="bi bi-kanban"></i>
+            <span>Projets</span>
+          </a>
+        </li>
+        <!-- Employés -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToEmployee()">
+            <i class="bi bi-people"></i>
+            <span>Employés</span>
+          </a>
+        </li>
+        <!-- Demandes de pause (3) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toPauses()">
+            <i class="bi bi-cup-hot"></i>
+            <span>Demandes de pause</span>
+            <span class="badge">3</span>
+          </a>
+        </li>
+        <!-- Demandes de congés (3) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToConges()">
+            <i class="bi bi-calendar-event"></i>
+            <span>Demandes de congés</span>
+            <span class="badge">3</span>
+          </a>
+        </li>
+        <!-- Surveillance -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToSurveillance()">
+            <i class="bi bi-laptop"></i>
+            <span>Surveillance</span>
+          </a>
+        </li>
+        <!-- Notifications (icône différente pour coller à l'usage) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toNotifications()">
+            <i class="bi bi-bell"></i>
+            <span>Notifications</span>
+            <span class="badge">2</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="logout-btn" (click)="logout()">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Déconnexion</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT : PAGE PROJETS -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Projets</h1>
+      <button class="btn-add">
+        <i class="bi bi-plus-circle"></i>
+        Nouveau projet
+      </button>
+    </div>
+
+    <div class="section-subtitle">Gérer tous vos projets</div>
+
+    <!-- Indicateurs rapides (type dashboard) -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-title">Projets actifs</div>
+        <div class="stat-value">3</div>
+        <div class="stat-desc"><i class="bi bi-arrow-up" style="color: #2cc56e;"></i> +1 cette semaine</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Employés affectés</div>
+        <div class="stat-value">15</div>
+        <div class="stat-desc"><i class="bi bi-person-check" style="color: #3a4bf0;"></i> sur 5 projets</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Rapports récents</div>
+        <div class="stat-value">8</div>
+        <div class="stat-desc"><i class="bi bi-file-text" style="color: #ef4b6b;"></i> cette semaine</div>
+      </div>
+    </div>
+
+    <!-- Barre de filtres (comme dans l'image) -->
+    <div class="filters-bar">
+      <div class="filter-item">
+        <i class="bi bi-calendar3"></i>
+        <select>
+          <option>Toutes les dates</option>
+          <option>Cette semaine</option>
+          <option>Ce mois</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <i class="bi bi-person"></i>
+        <select>
+          <option>Tous les employés</option>
+          <option>Marie Dupont</option>
+          <option>Jean Martin</option>
+        </select>
+      </div>
+      <div style="flex:1;"></div>
+      <span class="badge" style="background:#3a4bf0;">4 rapports</span>
+    </div>
+
+    <!-- Liste des projets -->
+    <div class="projects-grid">
+      <!-- Carte projet : Refonte site web client -->
+      <div class="project-card">
+        <div class="project-header">
+          <h3>Refonte site web client</h3>
+          <div class="project-icon"><i class="bi bi-code-slash"></i></div>
+        </div>
+        <div class="project-description">Modernisation complète du site web</div>
+        <div class="project-meta">
+          <div class="meta-item"><i class="bi bi-file-text"></i> 4 rapports</div>
+          <div class="meta-item"><i class="bi bi-clock"></i> 120h</div>
+          <div class="meta-item"><i class="bi bi-people"></i> 5 employés</div>
+        </div>
+        <!-- Actions : modifier, supprimer, rapports -->
+        <div class="project-actions">
+          <div class="action-icon" title="Modifier"><i class="bi bi-pencil"></i></div>
+          <div class="action-icon" title="Supprimer"><i class="bi bi-trash"></i></div>
+          <div class="action-icon" title="Voir les rapports"><i class="bi bi-file-text"></i></div>
+        </div>
+      </div>
+
+      <!-- Carte projet : Application mobile -->
+      <div class="project-card">
+        <div class="project-header">
+          <h3>Application mobile</h3>
+          <div class="project-icon"><i class="bi bi-phone"></i></div>
+        </div>
+        <div class="project-description">Développement de l'application iOS/Android</div>
+        <div class="project-meta">
+          <div class="meta-item"><i class="bi bi-file-text"></i> 2 rapports</div>
+          <div class="meta-item"><i class="bi bi-clock"></i> 80h</div>
+          <div class="meta-item"><i class="bi bi-people"></i> 3 employés</div>
+        </div>
+        <div class="project-actions">
+          <div class="action-icon" title="Modifier"><i class="bi bi-pencil"></i></div>
+          <div class="action-icon" title="Supprimer"><i class="bi bi-trash"></i></div>
+          <div class="action-icon" title="Voir les rapports"><i class="bi bi-file-text"></i></div>
+        </div>
+      </div>
+
+      <!-- Carte projet : Migration cloud -->
+      <div class="project-card">
+        <div class="project-header">
+          <h3>Migration cloud</h3>
+          <div class="project-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+        </div>
+        <div class="project-description">Migration des serveurs vers AWS</div>
+        <div class="project-meta">
+          <div class="meta-item"><i class="bi bi-file-text"></i> 6 rapports</div>
+          <div class="meta-item"><i class="bi bi-clock"></i> 200h</div>
+          <div class="meta-item"><i class="bi bi-people"></i> 4 employés</div>
+        </div>
+        <div class="project-actions">
+          <div class="action-icon" title="Modifier"><i class="bi bi-pencil"></i></div>
+          <div class="action-icon" title="Supprimer"><i class="bi bi-trash"></i></div>
+          <div class="action-icon" title="Voir les rapports"><i class="bi bi-file-text"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Totaux (bas de page) -->
+    <div class="totals-row">
+      <div class="total-item">
+        <div class="total-label">Total rapports</div>
+        <div class="total-value">12</div>
+      </div>
+      <div class="total-item">
+        <div class="total-label">Heures totales</div>
+        <div class="total-value">400</div>
+      </div>
+      <div class="total-item">
+        <div class="total-label">Employés actifs</div>
+        <div class="total-value">15</div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

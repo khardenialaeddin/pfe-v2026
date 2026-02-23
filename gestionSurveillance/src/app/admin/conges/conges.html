@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IOWatch · Demandes de congés</title>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+</head>
+<body>
+  <!-- SIDEBAR (identique, avec Demandes de congés actif et badge 3) -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-area">
+        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+        <div class="logo-text">
+          IOWATCH <span>Admin Panel</span>
+        </div>
+      </div>
+      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+    </div>
+     <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToDashbord()">
+            <i class="bi bi-columns-gap"></i>
+            <span>Tableau de bord</span>
+          </a>
+        </li>
+        <!-- Projets -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toProjets()">
+            <i class="bi bi-kanban"></i>
+            <span>Projets</span>
+          </a>
+        </li>
+        <!-- Employés -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToEmployee()">
+            <i class="bi bi-people"></i>
+            <span>Employés</span>
+          </a>
+        </li>
+        <!-- Demandes de pause (3) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toPauses()">
+            <i class="bi bi-cup-hot"></i>
+            <span>Demandes de pause</span>
+            <span class="badge">3</span>
+          </a>
+        </li>
+        <!-- Demandes de congés (3) -->
+        <li class="nav-item active">
+          <a class="nav-link">
+            <i class="bi bi-calendar-event"></i>
+            <span>Demandes de congés</span>
+            <span class="badge">3</span>
+          </a>
+        </li>
+        <!-- Surveillance -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="ToSurveillance()">
+            <i class="bi bi-laptop"></i>
+            <span>Surveillance</span>
+          </a>
+        </li>
+        <!-- Notifications (icône différente pour coller à l'usage) -->
+        <li class="nav-item">
+          <a class="nav-link" (click)="toNotifications()">
+            <i class="bi bi-bell"></i>
+            <span>Notifications</span>
+            <span class="badge">2</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="logout-btn" (click)="logout()">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Déconnexion</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT : PAGE DEMANDES DE CONGÉS -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Demandes de Congés</h1>
+    </div>
+
+    <div class="section-subtitle">Gérez les demandes de congés des employés</div>
+
+    <!-- Statistiques -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value">5</div>
+        <div class="stat-label">Total demandes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">3</div>
+        <div class="stat-label">En attente</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">1</div>
+        <div class="stat-label">Approuvés</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">1</div>
+        <div class="stat-label">Refusés</div>
+      </div>
+    </div>
+
+    <!-- Barre de recherche -->
+    <div class="search-bar">
+      <div class="search-wrapper">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Rechercher par nom d'employé ou motif...">
+      </div>
+    </div>
+
+    <!-- Liste des demandes -->
+    <div class="requests-grid">
+      <!-- Demande 1 : Jean Dupont -->
+      <div class="leave-card">
+        <div class="card-row">
+          <div class="employee-info">
+            <div class="avatar">JD</div>
+            <div class="employee-details">
+              <h4>Jean Dupont</h4>
+              <div class="emp-id">EMP001</div>
+            </div>
+          </div>
+          <span class="status-badge">En attente</span>
+          <span class="leave-type"><i class="bi bi-briefcase"></i> Congé payé</span>
+        </div>
+
+        <div class="dates">
+          <div class="date-range">
+            <i class="bi bi-calendar3"></i>
+            <span>15/03/2026 - 22/03/2026</span>
+          </div>
+          <div class="days">
+            <i class="bi bi-sun"></i> 8 jours
+          </div>
+        </div>
+
+        <div class="reason">
+          <i class="bi bi-chat-quote"></i> Motif:
+          <p>Vacances en famille à la montagne. Réservation effectuée depuis décembre.</p>
+        </div>
+
+        <div class="submitted">
+          <i class="bi bi-clock-history"></i> Soumis le 18/02/2026
+        </div>
+
+        <div class="action-buttons">
+          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
+          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
+        </div>
+      </div>
+
+      <!-- Deuxième exemple : Sophie Martin -->
+      <div class="leave-card">
+        <div class="card-row">
+          <div class="employee-info">
+            <div class="avatar">SM</div>
+            <div class="employee-details">
+              <h4>Sophie Martin</h4>
+              <div class="emp-id">EMP008</div>
+            </div>
+          </div>
+          <span class="status-badge">Approuvée</span>
+          <span class="leave-type"><i class="bi bi-briefcase"></i> RTT</span>
+        </div>
+
+        <div class="dates">
+          <div class="date-range">
+            <i class="bi bi-calendar3"></i>
+            <span>10/03/2026 - 12/03/2026</span>
+          </div>
+          <div class="days">
+            <i class="bi bi-sun"></i> 3 jours
+          </div>
+        </div>
+
+        <div class="reason">
+          <i class="bi bi-chat-quote"></i> Motif:
+          <p>RTT (sans motif spécifique).</p>
+        </div>
+
+        <div class="submitted">
+          <i class="bi bi-clock-history"></i> Soumis le 01/03/2026
+        </div>
+
+        <div class="action-buttons">
+          <!-- On garde les boutons même si déjà approuvée, mais on pourrait les désactiver. Pour l'exemple on les laisse. -->
+          <button class="btn-approve" disabled style="opacity:0.5; cursor:not-allowed;"><i class="bi bi-check-circle"></i> Approuver</button>
+          <button class="btn-reject" disabled style="opacity:0.5; cursor:not-allowed;"><i class="bi bi-x-circle"></i> Refuser</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

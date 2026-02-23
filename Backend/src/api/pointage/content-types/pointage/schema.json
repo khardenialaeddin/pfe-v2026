@@ -1,0 +1,50 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pointages",
+  "info": {
+    "singularName": "pointage",
+    "pluralName": "pointages",
+    "displayName": "pointage"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "dateEtHeure": {
+      "type": "datetime"
+    },
+    "affectation": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::affectation.affectation",
+      "inversedBy": "pointages"
+    },
+    "typePointage": {
+      "type": "enumeration",
+      "enum": [
+        "entree",
+        "sortie",
+        "pause"
+      ]
+    },
+    "motifPause": {
+      "type": "string"
+    },
+    "typePause": {
+      "type": "string"
+    },
+    "rapport": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::rapport.rapport",
+      "mappedBy": "pointage"
+    },
+    "employe_activites": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::employe-activite.employe-activite",
+      "mappedBy": "id_entree"
+    }
+  }
+}

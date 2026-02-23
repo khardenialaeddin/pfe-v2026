@@ -1,0 +1,33 @@
+{
+  "kind": "collectionType",
+  "collectionName": "affectations",
+  "info": {
+    "singularName": "affectation",
+    "pluralName": "affectations",
+    "displayName": "Affectation"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "employe": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe.employe",
+      "inversedBy": "affectations"
+    },
+    "projet": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::projet.projet",
+      "inversedBy": "affectations"
+    },
+    "pointages": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::pointage.pointage",
+      "mappedBy": "affectation"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "rapports",
+  "info": {
+    "singularName": "rapport",
+    "pluralName": "rapports",
+    "displayName": "rapport"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "contenu": {
+      "type": "string"
+    },
+    "heureTravaille": {
+      "type": "string"
+    },
+    "pointage": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::pointage.pointage",
+      "inversedBy": "rapport"
+    }
+  }
+}

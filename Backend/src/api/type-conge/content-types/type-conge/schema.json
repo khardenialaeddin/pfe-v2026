@@ -1,0 +1,30 @@
+{
+  "kind": "collectionType",
+  "collectionName": "type_conges",
+  "info": {
+    "singularName": "type-conge",
+    "pluralName": "type-conges",
+    "displayName": "typeConge"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "type": {
+      "type": "string"
+    },
+    "solde_restants": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::solde-restant.solde-restant",
+      "mappedBy": "type_conge"
+    },
+    "conges": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::conge.conge",
+      "mappedBy": "type_conge"
+    }
+  }
+}

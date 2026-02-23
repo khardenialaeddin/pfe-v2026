@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "employe_activites",
+  "info": {
+    "singularName": "employe-activite",
+    "pluralName": "employe-activites",
+    "displayName": "EmployeActivite"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "estActif": {
+      "type": "boolean"
+    },
+    "id_entree": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::pointage.pointage",
+      "inversedBy": "employe_activites"
+    },
+    "captures": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::capture.capture",
+      "mappedBy": "employe_activite"
+    },
+    "souris_activities": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::souris-activity.souris-activity",
+      "mappedBy": "employe_activite"
+    }
+  }
+}

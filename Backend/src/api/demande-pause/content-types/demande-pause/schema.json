@@ -1,0 +1,39 @@
+{
+  "kind": "collectionType",
+  "collectionName": "demande_pauses",
+  "info": {
+    "singularName": "demande-pause",
+    "pluralName": "demande-pauses",
+    "displayName": "demandePause"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "duree": {
+      "type": "string"
+    },
+    "raison": {
+      "type": "string"
+    },
+    "statut": {
+      "type": "string"
+    },
+    "dateDemande": {
+      "type": "datetime"
+    },
+    "employe": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe.employe",
+      "inversedBy": "demande_pauses"
+    },
+    "admin": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::admin.admin",
+      "inversedBy": "demande_pauses"
+    }
+  }
+}

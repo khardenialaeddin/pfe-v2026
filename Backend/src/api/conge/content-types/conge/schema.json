@@ -1,0 +1,46 @@
+{
+  "kind": "collectionType",
+  "collectionName": "conges",
+  "info": {
+    "singularName": "conge",
+    "pluralName": "conges",
+    "displayName": "conge"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "dateDebut": {
+      "type": "date"
+    },
+    "dateFin": {
+      "type": "date"
+    },
+    "raison": {
+      "type": "string"
+    },
+    "justificatif": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    },
+    "dateDemande": {
+      "type": "date"
+    },
+    "statut": {
+      "type": "string"
+    },
+    "type_conge": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::type-conge.type-conge",
+      "inversedBy": "conges"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "kind": "collectionType",
+  "collectionName": "admins",
+  "info": {
+    "singularName": "admin",
+    "pluralName": "admins",
+    "displayName": "Admin"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "demande_pauses": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::demande-pause.demande-pause",
+      "mappedBy": "admin"
+    }
+  }
+}

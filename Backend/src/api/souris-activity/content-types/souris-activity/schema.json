@@ -1,0 +1,33 @@
+{
+  "kind": "collectionType",
+  "collectionName": "souris_activities",
+  "info": {
+    "singularName": "souris-activity",
+    "pluralName": "souris-activities",
+    "displayName": "SourisActivity"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "coordonnees_X": {
+      "type": "integer"
+    },
+    "coordonnees_Y": {
+      "type": "integer"
+    },
+    "datetime": {
+      "type": "datetime"
+    },
+    "seuilSouris": {
+      "type": "string"
+    },
+    "employe_activite": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe-activite.employe-activite",
+      "inversedBy": "souris_activities"
+    }
+  }
+}

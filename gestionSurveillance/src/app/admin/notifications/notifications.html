@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IOWatch · Notifications</title>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+</head>
+<body>
+  <!-- SIDEBAR (identique, avec Notifications actif et badge 2) -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-area">
+        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+        <div class="logo-text">
+          IOWATCH <span>Admin Panel</span>
+        </div>
+      </div>
+      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+    </div>
+    <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <li class="nav-item"><a class="nav-link" (click)="ToDashbord()">
+            <i class="bi bi-columns-gap"></i>
+            <span>Tableau de bord</span></a>
+        </li>
+        <li class="nav-item"><a class="nav-link" (click)="toProjets()">
+            <i class="bi bi-kanban"></i>
+            <span>Projets</span></a>
+        </li>
+        <li class="nav-item"><a class="nav-link" (click)="ToEmployee()">
+            <i class="bi bi-people"></i>
+            <span>Employés</span></a>
+        </li>
+        <li class="nav-item"><a class="nav-link" (click)="toPauses()">
+            <i class="bi bi-cup-hot"></i>
+            <span>Demandes de pause</span><span class="badge">3</span></a>
+        </li>
+        <li class="nav-item"><a class="nav-link" (click)="ToConges()">
+            <i class="bi bi-calendar-event"></i>
+            <span>Demandes de congés</span><span class="badge">3</span></a>
+        </li>
+        <li class="nav-item"><a class="nav-link" (click)="ToSurveillance()">
+            <i class="bi bi-laptop"></i>
+            <span>Surveillance</span></a>
+        </li>
+        <li class="nav-item active"><a class="nav-link">
+            <i class="bi bi-bell"></i>
+            <span>Notifications</span><span class="badge">2</span></a>
+        </li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="logout-btn" (click)="logout()"><i class="bi bi-box-arrow-right"></i><span>Déconnexion</span></a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT : PAGE NOTIFICATIONS -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Notifications</h1>
+      <button class="btn-add">
+        <i class="bi bi-send"></i>
+        Nouvelle notification
+      </button>
+    </div>
+
+    <div class="section-subtitle">Gérer et envoyer des notifications</div>
+
+    <!-- Statistiques -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value">12</div>
+        <div class="stat-label">Envoyées aujourd'hui</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">5</div>
+        <div class="stat-label">Alertes actives</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">89%</div>
+        <div class="stat-label">Taux de lecture</div>
+      </div>
+    </div>
+
+    <!-- Historique -->
+    <div class="history-title">Historique des notifications</div>
+    <div class="notifications-list">
+      <!-- Notification 1 : Marie Dupont -->
+      <div class="notification-item">
+        <div class="notification-icon"><i class="bi bi-person-circle"></i></div>
+        <div class="notification-content">
+          <div class="notification-sender">Marie Dupont</div>
+          <div class="notification-message">Réunion d'équipe à 14h00</div>
+        </div>
+        <div class="notification-badge">Envoyée</div>
+        <div class="notification-time"><i class="bi bi-clock"></i> 12:30</div>
+      </div>
+
+      <!-- Notification 2 : System (alerte) -->
+      <div class="notification-item">
+        <div class="notification-icon"><i class="bi bi-shield-shaded"></i></div>
+        <div class="notification-content">
+          <div class="notification-sender">System</div>
+          <div class="notification-message">Jean Martin - Pas de mouvement souris détecté</div>
+        </div>
+        <div class="notification-badge badge-system">Alerte système</div>
+        <div class="notification-time"><i class="bi bi-clock"></i> 11:15</div>
+      </div>
+
+      <!-- Notification 3 : Tous les employés -->
+      <div class="notification-item">
+        <div class="notification-icon"><i class="bi bi-megaphone"></i></div>
+        <div class="notification-content">
+          <div class="notification-sender">Tous les employés</div>
+          <div class="notification-message">Nouvelle politique de travail à distance mise à jour</div>
+        </div>
+        <div class="notification-badge">Envoyée</div>
+        <div class="notification-time"><i class="bi bi-clock"></i> 09:45</div>
+      </div>
+
+      <!-- Notification 4 : System (retour de pause) -->
+      <div class="notification-item">
+        <div class="notification-icon"><i class="bi bi-shield-shaded"></i></div>
+        <div class="notification-content">
+          <div class="notification-sender">System</div>
+          <div class="notification-message">Sophie Bernard - Retour de pause en retard</div>
+        </div>
+        <div class="notification-badge badge-system">Alerte système</div>
+        <div class="notification-time"><i class="bi bi-clock"></i> 08:20</div>
+      </div>
+    </div>
+
+    <!-- Indicateurs de temps (comme sur l'image) -->
+    <div class="pagination-indicator">
+      <div class="page-chip"><i class="bi bi-1-circle"></i> y a 21h</div>
+      <div class="page-chip"><i class="bi bi-2-circle"></i> y a 22h</div>
+      <div class="page-chip"><i class="bi bi-3-circle"></i> y a 23h</div>
+    </div>
+  </main>
+</body>
+</html>

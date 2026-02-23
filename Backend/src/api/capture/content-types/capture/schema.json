@@ -1,0 +1,33 @@
+{
+  "kind": "collectionType",
+  "collectionName": "captures",
+  "info": {
+    "singularName": "capture",
+    "pluralName": "captures",
+    "displayName": "Capture"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "chemin": {
+      "type": "string"
+    },
+    "dateCapture": {
+      "type": "datetime"
+    },
+    "seuilCapture": {
+      "type": "string"
+    },
+    "tauxSimilarite": {
+      "type": "float"
+    },
+    "employe_activite": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe-activite.employe-activite",
+      "inversedBy": "captures"
+    }
+  }
+}

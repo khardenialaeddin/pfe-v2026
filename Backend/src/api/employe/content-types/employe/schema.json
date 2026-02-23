@@ -1,0 +1,61 @@
+{
+  "kind": "collectionType",
+  "collectionName": "employes",
+  "info": {
+    "singularName": "employe",
+    "pluralName": "employes",
+    "displayName": "employe"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "departement": {
+      "type": "string"
+    },
+    "localisation": {
+      "type": "string"
+    },
+    "matricule": {
+      "type": "string",
+      "required": false,
+      "unique": true
+    },
+    "poste": {
+      "type": "string"
+    },
+    "statut": {
+      "type": "string"
+    },
+    "users_permissions_user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "nomComplet": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "affectations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::affectation.affectation",
+      "mappedBy": "employe"
+    },
+    "demande_pauses": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::demande-pause.demande-pause",
+      "mappedBy": "employe"
+    },
+    "solde_restants": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::solde-restant.solde-restant",
+      "mappedBy": "employe"
+    }
+  }
+}

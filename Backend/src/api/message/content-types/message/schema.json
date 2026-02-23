@@ -1,0 +1,39 @@
+{
+  "kind": "collectionType",
+  "collectionName": "messages",
+  "info": {
+    "singularName": "message",
+    "pluralName": "messages",
+    "displayName": "Message"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "sujet": {
+      "type": "string"
+    },
+    "contenu": {
+      "type": "text"
+    },
+    "dateEnvoi": {
+      "type": "datetime"
+    },
+    "priorite": {
+      "type": "string"
+    },
+    "expediteur": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user",
+      "inversedBy": "messages"
+    },
+    "destinataire_messages": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::destinataire-message.destinataire-message",
+      "mappedBy": "message"
+    }
+  }
+}

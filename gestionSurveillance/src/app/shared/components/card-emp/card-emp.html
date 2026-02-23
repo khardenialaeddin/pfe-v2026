@@ -1,0 +1,73 @@
+<div class="employee-card">
+  <!-- Bouton menu (trois points) -->
+  <button class="card-menu" (click)="openActionsModal()">
+    <i class="bi bi-three-dots-vertical"></i>
+  </button>
+
+  <!-- En-tête avec avatar -->
+  <div class="card-header">
+    <div class="avatar">{{ initials }}</div>
+    <div class="employee-info">
+      <h4>{{ employee.nomComplet }}</h4>
+      <div class="role">{{ employee.poste }}</div>
+    </div>
+  </div>
+
+  <!-- Badge de statut -->
+  <div class="status-badge" [ngClass]="{'status-active': employee.statut === 'Actif', 'status-inactive': employee.statut === 'Inactif', 'status-pause': employee.statut === 'En pause'}">
+    {{ employee.statut }}
+  </div>
+
+  <!-- Nombre de projets 
+  <div class="projects-count">
+    <i class="bi bi-folder"></i> {{ employee.projects }} projets
+  </div>
+  -->
+
+ <div class="contact-details">
+    <div class="contact-item">
+      <i class="bi bi-envelope"></i>
+      <a [href]="'mailto:' + employee.users_permissions_user?.email">{{ employee.users_permissions_user?.email }}</a>
+    </div>
+    
+    <div class="contact-item" *ngIf="employee.localisation">
+      <i class="bi bi-geo-alt"></i>
+      <span>{{ employee.localisation }}</span>
+    </div>
+
+    <div class="contact-item" *ngIf="employee.phone">
+      <i class="bi bi-telephone"></i>
+      <span>{{ employee.phone }}</span>
+    </div>
+  </div>
+
+  <ng-content select=".extra-info"></ng-content>
+</div>
+
+<!-- Dialogue modal des actions -->
+<div class="modal-overlay" *ngIf="showActionsModal" (click)="closeOnOverlay($event)">
+  <div class="modal-card actions-modal">
+    <div class="modal-header">
+      <h3>Actions pour {{ employee.nomComplet }}</h3>
+      <button class="modal-close" (click)="closeActionsModal()">&times;</button>
+    </div>
+    <div class="actions-list">
+      <button class="action-item" (click)="onEdit()">
+        <i class="bi bi-pencil"></i> Modifier les données
+      </button>
+      <button class="action-item" (click)="onViewCalendar()">
+    <i class="bi bi-calendar"></i> Consulter le calendrier
+  </button>
+      <button class="action-item" (click)="onSuspend()">
+        <i class="bi bi-pause-circle"></i> Suspendre le compte
+      </button>
+      <button class="action-item delete" (click)="onDeleteEmployee(employee)">
+        <i class="bi bi-trash"></i> Supprimer le compte
+      </button>
+    </div>
+  </div>
+</div>
+
+
+
+
