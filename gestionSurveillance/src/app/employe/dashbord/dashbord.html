@@ -20,10 +20,10 @@
     </div>
     <div class="nav-links">
       <span class="nav-item active"><i class="fa-solid fa-house"></i>Tableau de bord</span>
-      <span class="nav-item"><i class="fa-solid fa-clock"></i>Pointage</span>
-      <span class="nav-item"><i class="fa-solid fa-file-alt"></i>Rapports</span>
-      <span class="nav-item"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
-      <span class="nav-item"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointage</span>
+      <span class="nav-item" (click)="toRapports()"><i class="fa-solid fa-file-alt"></i>Rapports</span>
+      <span class="nav-item" (click)="ToConges()"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
+      <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
     </div>
   </header>
 
@@ -37,9 +37,12 @@
       <div class="date">mardi 24 février 2026</div>
     </div>
     <div class="admin-button">
-      <span><i class="bi bi-send"></i></span> Contacter l'admin
+      <button class="btn-add" (click)="showDialog()"><i class="bi bi-send"></i> contacter l'administrateur
+    </button>
     </div>
   </div>
+
+
    <!-- alert  -->
     <div class="alert-reminder">
     <div class="alert-icon">

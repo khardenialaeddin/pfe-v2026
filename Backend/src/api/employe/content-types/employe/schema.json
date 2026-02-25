@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "employes",
   "info": {
@@ -51,12 +51,15 @@
       "target": "api::demande-pause.demande-pause",
       "mappedBy": "employe"
     },
-    "solde_restants": {
+    "type_conge": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::type-conge.type-conge"
+    },
+    "conges": {
       "type": "relation",
       "relation": "oneToMany",
-      "target": "api::solde-restant.solde-restant",
-      "mappedBy": "employe"
+      "target": "api::conge.conge"
     }
   }
 }
-

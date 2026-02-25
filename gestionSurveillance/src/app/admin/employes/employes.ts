@@ -133,7 +133,8 @@ employes: any[] = [];
     email: this.email,
     password: generatedPassword,
     confirmed: true,
-    role: 1
+    role: 1,
+    fonction:'Employe'
   };
 
   this.employeService.createUser(userPayload).pipe(

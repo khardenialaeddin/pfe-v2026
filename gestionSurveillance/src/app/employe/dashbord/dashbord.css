@@ -118,47 +118,59 @@
   }
 
   /* ----- SECTION BIENVENUE + ADMIN ----- */
-  .welcome-row {
+  /* Ligne de bienvenue (Conteneur principal) */
+.welcome-row {
     display: flex;
-    justify-content: space-between;
+    justify-content: space-between; /* Bonjour à gauche, Bouton à droite */
     align-items: center;
-    border-radius: 28px;
-    padding: 1.2rem 2rem;
-    margin-bottom: 2rem;
-  }
+    padding: 20px 0;
+    margin-bottom: 20px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
 
-  .welcome-greeting h2 {
-    font-size: 1.9rem;
+/* Texte de bienvenue */
+.welcome-greeting h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.welcome-greeting .date {
+    font-size: 14px;
+    color: #64748b;
+    margin-top: 4px;
+    text-transform: capitalize; /* Pour "Mercredi..." */
+}
+
+/* Bouton Nouvelle demande (Style sombre SaaS) */
+.btn-add {
+    background-color: #0f172a; /* Bleu nuit très foncé */
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 10px;
     font-weight: 600;
-    color: #1d2f4a;
-    line-height: 1.2;
-  }
-
-  .welcome-greeting .date {
-    color: #61799e;
-    font-weight: 450;
-    font-size: 1.1rem;
-    margin-top: 6px;
-  }
-
-  .admin-button {
-    background: #031029;
-    border: 1px solid #cdddf5;
-    padding: 0.9rem 1.5rem;
-    border-radius: 14px;
-    font-weight: 600;
-    font-size: 1rem;
-    color: #ffffff;
+    font-size: 14px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    transition: 0.15s;
-    cursor: default;
-  }
+    gap: 8px; /* Espace entre l'icône et le texte */
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
 
-  .admin-button span {
-    font-size: 1.3rem;
-  }
+/* Effets du bouton */
+.btn-add:hover {
+    background-color: #1e293b; /* Légèrement plus clair au survol */
+    transform: translateY(-1px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.btn-add i {
+    font-size: 18px; /* Taille de l'icône + */
+}
+
 
   /* ----- HEURE + POINTAGE ----- */
   .time-action-card {

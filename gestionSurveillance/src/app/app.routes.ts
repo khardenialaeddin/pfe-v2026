@@ -7,6 +7,9 @@ import { Projets } from './admin/projets/projets';
 import { Conges } from './admin/conges/conges';
 import { Pauses } from './admin/pauses/pauses';
 import { Notifications } from './admin/notifications/notifications';
+import { CongesEmp } from './employe/conges/conges';
+import { Pointages } from './employe/pointages/pointages';
+import { Rapports } from './employe/rapports/rapports';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -32,6 +35,9 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: DashbordEmp },
+      {path: 'conges', component: CongesEmp },
+      {path: 'pointage', component: Pointages },
+      {path: 'rapport', component: Rapports },
     ]
   },
 

@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "conges",
   "info": {
@@ -36,12 +36,8 @@
     "statut": {
       "type": "string"
     },
-    "type_conge": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::type-conge.type-conge",
-      "inversedBy": "conges"
+    "type": {
+      "type": "string"
     }
   }
 }
-

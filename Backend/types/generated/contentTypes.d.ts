@@ -594,10 +594,7 @@ export interface ApiCongeConge extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     raison: Schema.Attribute.String;
     statut: Schema.Attribute.String;
-    type_conge: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::type-conge.type-conge'
-    >;
+    type: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -729,6 +726,7 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       'oneToOne',
       'plugin::users-permissions.user'
     >;
+    conges: Schema.Attribute.Relation<'oneToMany', 'api::conge.conge'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -749,11 +747,11 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
     phone: Schema.Attribute.String;
     poste: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
-    solde_restants: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::solde-restant.solde-restant'
-    >;
     statut: Schema.Attribute.String;
+    type_conge: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::type-conge.type-conge'
+    >;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -904,40 +902,6 @@ export interface ApiRapportRapport extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiSoldeRestantSoldeRestant
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'solde_restants';
-  info: {
-    displayName: 'soldeRestant';
-    pluralName: 'solde-restants';
-    singularName: 'solde-restant';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::solde-restant.solde-restant'
-    > &
-      Schema.Attribute.Private;
-    publishedAt: Schema.Attribute.DateTime;
-    soldeRestant: Schema.Attribute.Integer;
-    type_conge: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::type-conge.type-conge'
-    >;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
 export interface ApiSourisActivitySourisActivity
   extends Struct.CollectionTypeSchema {
   collectionName: 'souris_activities';
@@ -977,7 +941,7 @@ export interface ApiSourisActivitySourisActivity
 export interface ApiTypeCongeTypeConge extends Struct.CollectionTypeSchema {
   collectionName: 'type_conges';
   info: {
-    displayName: 'typeConge';
+    displayName: 'type_conges';
     pluralName: 'type-conges';
     singularName: 'type-conge';
   };
@@ -985,7 +949,6 @@ export interface ApiTypeCongeTypeConge extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
-    conges: Schema.Attribute.Relation<'oneToMany', 'api::conge.conge'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -995,12 +958,10 @@ export interface ApiTypeCongeTypeConge extends Struct.CollectionTypeSchema {
       'api::type-conge.type-conge'
     > &
       Schema.Attribute.Private;
+    maladie: Schema.Attribute.Integer;
+    paye: Schema.Attribute.Integer;
     publishedAt: Schema.Attribute.DateTime;
-    solde_restants: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::solde-restant.solde-restant'
-    >;
-    type: Schema.Attribute.String;
+    sans_solde: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1536,7 +1497,6 @@ declare module '@strapi/strapi' {
       'api::pointage.pointage': ApiPointagePointage;
       'api::projet.projet': ApiProjetProjet;
       'api::rapport.rapport': ApiRapportRapport;
-      'api::solde-restant.solde-restant': ApiSoldeRestantSoldeRestant;
       'api::souris-activity.souris-activity': ApiSourisActivitySourisActivity;
       'api::type-conge.type-conge': ApiTypeCongeTypeConge;
       'plugin::content-releases.release': PluginContentReleasesRelease;
