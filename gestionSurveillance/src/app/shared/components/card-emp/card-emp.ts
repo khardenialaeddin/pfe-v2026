@@ -33,7 +33,6 @@ export class CardEmp {
 
 
   get initials(): string {
-    console.log('Employee data in CardEmp:', this.employee);
    const name = this.employee?.nomComplet;
   if (!name) return '??';
   

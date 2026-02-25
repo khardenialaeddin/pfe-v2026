@@ -467,12 +467,13 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiAdminAdmin extends Struct.CollectionTypeSchema {
-  collectionName: 'admins';
+export interface ApiAdministrateurAdministrateur
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'administrateurs';
   info: {
-    displayName: 'Admin';
-    pluralName: 'admins';
-    singularName: 'admin';
+    displayName: 'Administrateur';
+    pluralName: 'administrateurs';
+    singularName: 'administrateur';
   };
   options: {
     draftAndPublish: false;
@@ -486,12 +487,19 @@ export interface ApiAdminAdmin extends Struct.CollectionTypeSchema {
       'api::demande-pause.demande-pause'
     >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<'oneToMany', 'api::admin.admin'> &
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::administrateur.administrateur'
+    > &
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    users_permissions_user: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::users-permissions.user'
+    >;
   };
 }
 
@@ -608,7 +616,10 @@ export interface ApiDemandePauseDemandePause
     draftAndPublish: false;
   };
   attributes: {
-    admin: Schema.Attribute.Relation<'manyToOne', 'api::admin.admin'>;
+    administrateur: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::administrateur.administrateur'
+    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -714,6 +725,10 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::affectation.affectation'
     >;
+    compte: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::users-permissions.user'
+    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -742,10 +757,6 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    users_permissions_user: Schema.Attribute.Relation<
-      'oneToOne',
-      'plugin::users-permissions.user'
-    >;
   };
 }
 
@@ -847,7 +858,7 @@ export interface ApiProjetProjet extends Struct.CollectionTypeSchema {
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     datelimite: Schema.Attribute.Date;
-    decription: Schema.Attribute.Text;
+    description: Schema.Attribute.Text;
     idprojet: Schema.Attribute.String & Schema.Attribute.Unique;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -1513,7 +1524,7 @@ declare module '@strapi/strapi' {
       'admin::transfer-token': AdminTransferToken;
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
-      'api::admin.admin': ApiAdminAdmin;
+      'api::administrateur.administrateur': ApiAdministrateurAdministrateur;
       'api::affectation.affectation': ApiAffectationAffectation;
       'api::capture.capture': ApiCaptureCapture;
       'api::conge.conge': ApiCongeConge;

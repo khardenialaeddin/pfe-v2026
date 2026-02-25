@@ -101,11 +101,12 @@
     <div class="search-bar">
       <div class="search-wrapper">
         <i class="bi bi-search"></i>
-        <input type="text" placeholder="Rechercher un employé..." value="Rechercher un employé...">
+        <input type="text" placeholder="Rechercher un employé...">
       </div>
     </div>
 
-    <div class="employees-grid">
+<!-- Grille des employés (affichée seulement s'il y a des employés) -->
+<div class="employees-grid" *ngIf="employes && employes.length > 0; else noEmployees">
   <app-card-emp 
     *ngFor="let emp of employes" 
     [employee]="emp"
@@ -115,79 +116,200 @@
     (delete)="onDeleteEmployee(emp)">
     
     <div class="contact-details">
-      <div class="contact-item"><i class="bi bi-envelope"></i> {{emp.email}}</div>
+      <div class="contact-item"><i class="bi bi-envelope"></i> {{emp.compte?.email}}</div>
       <div class="contact-item"><i class="bi bi-phone"></i> {{emp.phone}}</div>
       <div class="contact-item"><i class="bi bi-geo-alt"></i> {{emp.location}}</div>
     </div>
-  </app-card-emp> </div>
+  </app-card-emp>
+</div>
 
+<!-- Message si aucun employé -->
+<ng-template #noEmployees>
+  <div class="no-employees">   
+    <i class="bi bi-person-x"></i>
+    <p>Aucun employé disponible</p>
+    <button class="btn-primary" (click)="showDialog()">Créer un employé</button>
+  </div>
+</ng-template>
 
 
 <!-- POPUP D'AJOUT EMPLOYÉ -->
 <div class="modal-overlay" *ngIf="displayModal" (click)="closeDialogOnOverlay($event)">
-  <div class="modal-card">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+    <!-- Header avec icône -->
     <div class="modal-header">
-      <h2>Nouvel employé</h2>
-      <button class="modal-close" (click)="closeDialog()">&times;</button>
+      <div class="header-title-group">
+        <div class="icon-wrapper">
+          <i class="bi bi-person-plus"></i>
+        </div>
+        <div class="text-group">
+          <h2>Nouvel employé</h2>
+          <p>Ajoutez un nouveau collaborateur à l'équipe</p>
+        </div>
+      </div>
+      <button class="close-btn" (click)="closeDialog()" aria-label="Fermer">
+        <i class="bi bi-x-lg"></i>
+      </button>
     </div>
-    <form (ngSubmit)="saveEmployee()" #empForm="ngForm">
-      <!-- Nom complet -->
-      <div class="form-group">
-        <label for="nomComplet">Nom complet</label>
-        <input type="text" id="nomComplet" [(ngModel)]="nomComplet" name="nomComplet" placeholder="Ex: Marie Dupont" required>
-      </div>
 
-      <!-- Email -->
-      <div class="form-group">
-        <label for="email">Email</label>
-        <input type="email" id="email" [(ngModel)]="email" name="email" placeholder="nom@entreprise.com" required>
-      </div>
+    <!-- Corps du formulaire -->
+    <div class="modal-body">
+      <form (ngSubmit)="saveEmployee()" #empForm="ngForm">
+        <!-- Nom complet -->
+        <div class="form-group">
+          <label for="nomComplet">Nom complet</label>
+          <input
+            type="text"
+            id="nomComplet"
+            [(ngModel)]="nomComplet"
+            name="nomComplet"
+            placeholder="Ex: Marie Dupont"
+            class="form-control"
+            required
+            #nomCtrl="ngModel"
+            [class.is-invalid]="nomCtrl.invalid && nomCtrl.touched"
+          />
+          <div class="error" *ngIf="nomCtrl.invalid && nomCtrl.touched">
+            <small>Le nom complet est requis</small>
+          </div>
+        </div>
 
-      <!-- Téléphone -->
-      <div class="form-group">
-        <label for="phone">Téléphone</label>
-        <input type="tel" id="phone" [(ngModel)]="phone" name="phone" placeholder="+33 6 12 34 56 78" required>
-      </div>
+        <!-- Email -->
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            [(ngModel)]="email"
+            name="email"
+            placeholder="nom@entreprise.com"
+            class="form-control"
+            required
+            email
+            #emailCtrl="ngModel"
+            [class.is-invalid]="emailCtrl.invalid && emailCtrl.touched"
+          />
+          <div class="error" *ngIf="emailCtrl.invalid && emailCtrl.touched">
+            <small *ngIf="emailCtrl.errors?.['required']">L'email est requis</small>
+            <small *ngIf="emailCtrl.errors?.['email']">Format d'email invalide</small>
+          </div>
+        </div>
 
-      <!-- Poste -->
-      <div class="form-group">
-        <label for="position">Poste</label>
-        <input type="text" id="position" [(ngModel)]="position" name="position" placeholder="Ex: Développeur Frontend" required>
-      </div>
+        <!-- Téléphone -->
+        <div class="form-group">
+          <label for="phone">Téléphone</label>
+          <input
+            type="tel"
+            id="phone"
+            [(ngModel)]="phone"
+            name="phone"
+            placeholder="+33 6 12 34 56 78"
+            class="form-control"
+            required
+            #phoneCtrl="ngModel"
+            [class.is-invalid]="phoneCtrl.invalid && phoneCtrl.touched"
+          />
+          <div class="error" *ngIf="phoneCtrl.invalid && phoneCtrl.touched">
+            <small>Le téléphone est requis</small>
+          </div>
+        </div>
 
-      <!-- Département (select) -->
-      <div class="form-group">
-        <label for="department">Département</label>
-        <select id="department" [(ngModel)]="department" name="department">
-          <option value="" disabled selected>Sélectionner...</option>
-          <option value="Tech">Tech</option>
-          <option value="Design">Design</option>
-          <option value="Management">Management</option>
-          <option value="Marketing">Marketing</option>
-          <option value="Ventes">Ventes</option>
-        </select>
-      </div>
+        <!-- Poste -->
+        <div class="form-group">
+          <label for="position">Poste</label>
+          <input
+            type="text"
+            id="position"
+            [(ngModel)]="position"
+            name="position"
+            placeholder="Ex: Développeur Frontend"
+            class="form-control"
+            required
+            #posteCtrl="ngModel"
+            [class.is-invalid]="posteCtrl.invalid && posteCtrl.touched"
+          />
+          <div class="error" *ngIf="posteCtrl.invalid && posteCtrl.touched">
+            <small>Le poste est requis</small>
+          </div>
+        </div>
 
-      <!-- Localisation -->
-      <div class="form-group">
-        <label for="localisation">Localisation</label>
-        <input type="text" id="localisation" [(ngModel)]="localisation" name="localisation" placeholder="Ex: Paris">
-      </div>
+        <!-- Département (select) -->
+        <div class="form-group">
+          <label for="department">Département</label>
+          <select
+            id="department"
+            [(ngModel)]="department"
+            name="department"
+            class="form-control"
+            required
+            #deptCtrl="ngModel"
+            [class.is-invalid]="deptCtrl.invalid && deptCtrl.touched"
+          >
+            <option value="" disabled selected>Sélectionner...</option>
+            <option value="Tech">Tech</option>
+            <option value="Design">Design</option>
+            <option value="Management">Management</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Ventes">Ventes</option>
+          </select>
+          <div class="error" *ngIf="deptCtrl.invalid && deptCtrl.touched">
+            <small>Le département est requis</small>
+          </div>
+        </div>
 
-      <!-- Message d'information -->
-      <div class="info-message">
-        <i class="bi bi-info-circle-fill"></i>
-        Un email avec les identifiants de connexion sera envoyé à l'employé après la création du compte.
-      </div>
+        <!-- Localisation (optionnelle) -->
+        <div class="form-group">
+          <label for="localisation">Localisation</label>
+          <input
+            type="text"
+            id="localisation"
+            [(ngModel)]="localisation"
+            name="localisation"
+            placeholder="Ex: Paris"
+            class="form-control"
+          />
+        </div>
 
-      <!-- Boutons -->
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" (click)="closeDialog()">Annuler</button>
-        <button type="submit" class="btn-primary" [disabled]="empForm.invalid">Créer le compte</button>
-      </div>
-    </form>
+        <!-- Message d'information -->
+        <div class="info-message">
+          <i class="bi bi-info-circle-fill"></i>
+          Un email avec les identifiants de connexion sera envoyé à l'employé après la création du compte.
+        </div>
+
+        <!-- Boutons -->
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="closeDialog()">Annuler</button>
+          <button type="submit" class="btn-primary" [disabled]="empForm.invalid">Créer le compte</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
+
+
+<div class="modal-overlay" *ngIf="showDeleteConfirm" (click)="cancelDelete()">
+  <div class="modal-container delete-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header danger">
+      <div class="header-title-group">
+        <div class="icon-wrapper warning">
+          <i class="bi bi-exclamation-triangle"></i>
+        </div>
+        <div class="text-group">
+          <h2>Confirmer la suppression</h2>
+          <p>Êtes-vous sûr de vouloir supprimer l'employé <strong>{{ employeToDelete?.nomComplet }}</strong> ?</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="cancelDelete()">Annuler</button>
+      <button class="btn-danger" (click)="confirmDelete()">
+        <i class="bi bi-trash"></i> Supprimer définitivement
+      </button>
+    </div>
+  </div>
+</div>
+
    
 
   </main>

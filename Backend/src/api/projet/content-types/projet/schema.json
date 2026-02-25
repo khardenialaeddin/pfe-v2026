@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "projets",
   "info": {
@@ -18,7 +18,7 @@
     "titre": {
       "type": "string"
     },
-    "decription": {
+    "description": {
       "type": "text"
     },
     "datelimite": {
@@ -32,3 +32,4 @@
     }
   }
 }
+

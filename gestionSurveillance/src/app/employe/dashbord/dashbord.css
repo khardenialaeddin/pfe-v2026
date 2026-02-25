@@ -1,0 +1,545 @@
+
+
+
+  .app-container {
+    max-width: 1440px;
+    width: 100%;
+  }
+
+  /* ----- HEADER (navigation) ----- */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  body {
+    background: #f2f5fa;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  /* ----- HEADER indépendant (pleine largeur) ----- */
+  .navbar {
+    width: 100%;
+    background: white;
+    border-bottom: 1px solid #eef2f9;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    padding: 0.6rem 2rem;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+  }
+
+  .brand-logo {
+    width: 44px;
+    height: 44px;
+    background: #1a3152;
+    border-radius: 12px;
+    margin-right: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    font-size: 1.3rem;
+  }
+
+.brand-logo img {
+  background-color: #ffffff;
+  border-radius: 8px;
+  width: 75%;
+  height: 75%;
+  object-fit: contain;
+}
+
+  .brand-titles {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .brand-main {
+    font-weight: 700;
+    font-size: 1.8rem;
+    color: #162b4a;
+  }
+
+  .brand-sub {
+    font-weight: 400;
+    font-size: 1rem;
+    color: #61799e;
+    margin-top: 2px;
+  }
+
+  /* Navigation avec icônes */
+  .nav-links {
+    display: flex;
+    gap: 1.2rem;
+    align-items: center;
+  }
+
+  .nav-item {
+    padding: 0.5rem 1.2rem;
+    border-radius: 40px;
+    font-weight: 500;
+    color: #2f405e;
+    cursor: default;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;  /* espace entre l'icône et le texte */
+  }
+
+  .nav-item.active {
+    background: #1a3152;
+    color: white;
+    font-weight: 500;
+    box-shadow: 0 4px 10px rgba(26,49,82,0.2);
+  }
+
+  .nav-item i {
+    font-size: 1.1rem; /* taille harmonieuse */
+  }
+
+  .nav-item:not(.active):hover {
+    background: #f0f4fe;
+  }
+
+  /* ----- SECTION BIENVENUE + ADMIN ----- */
+  .welcome-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 28px;
+    padding: 1.2rem 2rem;
+    margin-bottom: 2rem;
+  }
+
+  .welcome-greeting h2 {
+    font-size: 1.9rem;
+    font-weight: 600;
+    color: #1d2f4a;
+    line-height: 1.2;
+  }
+
+  .welcome-greeting .date {
+    color: #61799e;
+    font-weight: 450;
+    font-size: 1.1rem;
+    margin-top: 6px;
+  }
+
+  .admin-button {
+    background: #031029;
+    border: 1px solid #cdddf5;
+    padding: 0.9rem 1.5rem;
+    border-radius: 14px;
+    font-weight: 600;
+    font-size: 1rem;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: 0.15s;
+    cursor: default;
+  }
+
+  .admin-button span {
+    font-size: 1.3rem;
+  }
+
+  /* ----- HEURE + POINTAGE ----- */
+  .time-action-card {
+    background: linear-gradient(135deg, #101727, #1d315f);
+    border-radius: 28px;
+    padding: 2rem 2.4rem;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #f9fbff;
+  }
+
+  .time-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .time-label {
+    font-weight: 500;
+    color: #9fb4ff;
+    font-size: 0.95rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+  }
+
+  .time-value {
+    font-weight: 700;
+    font-size: 3.1rem;
+    letter-spacing: 4px;
+    color: #ffffff;
+    line-height: 1.1;
+  }
+
+  .pointer-button {
+    background: #ffffff;
+    border: none;
+    color: #1a3152;
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 0.85rem 2.3rem;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 16px 35px rgba(0, 0, 0, 0.22);
+    cursor: default;
+    transition: 0.15s;
+  }
+
+  .pointer-button span {
+    font-size: 1.5rem;
+  }
+
+  /* ----- STATISTIQUES (activité + vue ensemble) ----- */
+  .stats-row {
+    display: flex;
+    gap: 2rem;
+    margin-bottom: 2.5rem;
+    flex-wrap: wrap;
+  }
+
+  .stat-card {
+    background: white;
+    border-radius: 28px;
+    padding: 1.8rem 2.2rem;
+    flex: 1 1 300px;
+    border: 1px solid #e7ecf5;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.02);
+  }
+
+  .stat-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #56719c;
+    margin-bottom: 1.6rem;
+  }
+
+  .activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .activity-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.05rem;
+    border-bottom: 1px dashed #dfe7f2;
+    padding-bottom: 0.6rem;
+  }
+
+  .activity-main {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .activity-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: #e5f8ee;
+    color: #15a765;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .activity-item .label {
+    color: #3d5477;
+    font-weight: 470;
+  }
+
+  .activity-item .value {
+    font-weight: 650;
+    color: #172d4a;
+  }
+
+  .mini-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.4rem 1.6rem;
+  }
+
+  .mini-item {
+    background: #f2f5ff;
+    border-radius: 18px;
+    padding: 0.9rem 1rem;
+  }
+
+  .mini-item:nth-child(2) {
+    background: #ecfdf3;
+  }
+
+  .mini-item:nth-child(3) {
+    background: #fef3ff;
+  }
+
+  .mini-item:nth-child(4) {
+    background: #eff6ff;
+  }
+
+  .mini-item .nb {
+    font-size: 2.1rem;
+    font-weight: 700;
+    color: #172f51;
+    line-height: 1.1;
+  }
+
+  .mini-item .desc {
+    font-size: 0.78rem;
+    color: #60799c;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-top: 6px;
+  }
+
+  /* ----- PROJETS AFFECTES ----- */
+  .section-title {
+    font-size: 1.7rem;
+    font-weight: 600;
+    color: #142845;
+    margin: 2.2rem 0 1.5rem 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 2rem;
+  }
+
+  .project-card {
+    background: white;
+    border-radius: 28px;
+    padding: 1.8rem 1.6rem;
+    border: 1px solid #e3eaf3;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.02);
+    transition: 0.15s;
+  }
+
+  .project-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.2rem;
+  }
+
+  .project-name {
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: #12243f;
+  }
+
+  .priority {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    background: #f1f5fc;
+    padding: 5px 12px;
+    border-radius: 30px;
+  }
+
+  .priority-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+  }
+
+  .priority.high .priority-dot { background: #cf3e3e; }
+  .priority.medium .priority-dot { background: #d97827; }
+  .priority.low .priority-dot { background: #2f9e6f; }
+
+  .reports-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f7fafe;
+    padding: 1rem 1.3rem;
+    border-radius: 20px;
+    margin-bottom: 1rem;
+    font-size: 0.94rem;
+    color: #1b3b62;
+    font-weight: 500;
+  }
+
+  .reports-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .reports-title {
+    font-weight: 600;
+    color: #1a2e4a;
+  }
+
+  .reports-sub {
+    font-size: 0.8rem;
+    color: #7385a8;
+  }
+
+  .reports-stats {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .reports-count {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  .reports-badge {
+    font-size: 0.8rem;
+    background: #e3edff;
+    color: #24458f;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .last-report {
+    background: #f0f5ff;
+    border-radius: 18px;
+    padding: 1rem;
+    margin: 1rem 0 0.8rem;
+    border-left: 4px solid #738fb0;
+  }
+
+  .last-report-date {
+    font-weight: 600;
+    color: #16345b;
+    display: flex;
+    gap: 8px;
+    font-size: 0.9rem;
+    margin-bottom: 5px;
+  }
+
+  .last-report-desc {
+    color: #1f385b;
+    font-size: 1rem;
+    margin-bottom: 5px;
+  }
+
+  .last-report-time {
+    font-size: 0.9rem;
+    color: #4f6d92;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .deadline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid #e2eaf5;
+    padding-top: 0.8rem;
+    margin-top: 0.5rem;
+    font-size: 0.95rem;
+  }
+
+  .deadline-date {
+    background: #e7eefb;
+    padding: 5px 16px;
+    border-radius: 30px;
+    font-weight: 600;
+    color: #153057;
+  }
+
+  /* ----- surveillance footer ----- */
+  
+  .alert-reminder {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    background: #eef4ff;
+    border: 1px solid #c7d9ff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin: 30px 0;
+  
+    color: #1e3a8a;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  
+  /* Icône gauche */
+  .alert-icon {
+    background: #dbeafe;
+    color: #2563eb;
+  
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+  
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  
+  /* Contenu */
+  .alert-content {
+    flex: 1;
+  }
+  
+  /* Titre */
+  .alert-title {
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 6px;
+  
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .alert-title i {
+    color: #f59e0b; /* icône ampoule */
+  }
+  
+  /* Texte */
+  .alert-text {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #1e40af;
+  }

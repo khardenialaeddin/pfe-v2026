@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "captures",
   "info": {
@@ -31,3 +31,4 @@
     }
   }
 }
+

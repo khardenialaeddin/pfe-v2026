@@ -29,6 +29,7 @@
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
+    "@emailjs/browser": "^4.4.1",
     "@primeuix/themes": "^2.0.3",
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.1",

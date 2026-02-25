@@ -1,30 +1,33 @@
-import { User } from './User';
+import { Compte } from './User';
 
 export class Employe {
  id: number;
-  nom: string;
+  nomComplet: string;
   matricule: string;
   poste: string;
   departement: string;
   localisation: string;
-  user: User | null;
+  phone: string;
+  compte: Compte | null;
   statut: string ;
 
 
     constructor(id: number,
-        nom: string,
+        nomComplet: string,
         matricule: string,
         poste: string,
         departement: string,
         localisation: string,
-        user: User | null , statut: string) {
+        phone: string,
+        compte: Compte | null , statut: string) {
         this.id = id;
-        this.nom = nom;
+        this.nomComplet = nomComplet;
         this.matricule = matricule;
         this.poste = poste;
         this.departement = departement;
         this.localisation = localisation;
-        this.user = user;
+        this.phone = phone;
+        this.compte = compte;
         this.statut = statut;
     }
 

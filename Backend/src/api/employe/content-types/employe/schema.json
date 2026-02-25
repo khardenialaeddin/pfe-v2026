@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "employes",
   "info": {
@@ -28,7 +28,7 @@
     "statut": {
       "type": "string"
     },
-    "users_permissions_user": {
+    "compte": {
       "type": "relation",
       "relation": "oneToOne",
       "target": "plugin::users-permissions.user"
@@ -59,3 +59,4 @@
     }
   }
 }
+

@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "pointages",
   "info": {
@@ -48,3 +48,4 @@
     }
   }
 }
+

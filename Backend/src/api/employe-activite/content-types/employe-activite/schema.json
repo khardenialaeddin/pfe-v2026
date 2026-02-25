@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "employe_activites",
   "info": {
@@ -34,3 +34,4 @@
     }
   }
 }
+

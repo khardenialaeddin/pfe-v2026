@@ -1,0 +1,26 @@
+﻿{
+  "kind": "collectionType",
+  "collectionName": "administrateurs",
+  "info": {
+    "singularName": "administrateur",
+    "pluralName": "administrateurs",
+    "displayName": "Administrateur"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "demande_pauses": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::demande-pause.demande-pause",
+      "mappedBy": "administrateur"
+    },
+    "users_permissions_user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

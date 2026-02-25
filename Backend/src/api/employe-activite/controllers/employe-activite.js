@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /**
  * employe-activite controller

@@ -3,8 +3,12 @@ import { Component, Inject, PLATFORM_ID } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClientModule } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { Employe } from '../../Services/employe';
+import { EmployeService } from '../../Services/employe';
 import { CardEmp } from '../../shared/components/card-emp/card-emp';
+import { switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { MailService } from '../../mail-service';
+import { Employe } from '../../Models/Employe';
 
 
 @Component({
@@ -24,14 +28,22 @@ nomComplet: string = '';
 position: string = '';
 email: string = '';
 phone: string = '';
+newEmployeData: any = {};
 
 
 employes: any[] = [];
 
+  idemploye: string = '';
+  ARTtId: string = '';
+  docId: string = '';
 
-  constructor(
+  showDeleteConfirm: boolean = false;
+  employeToDelete: Employe | null = null;
+
+
+  constructor(private MailService: MailService,
     private router: Router,
-    private employeService: Employe,
+    private employeService: EmployeService,
     @Inject(PLATFORM_ID) private platformId: Object
   
   ) {
@@ -112,22 +124,54 @@ employes: any[] = [];
     this.localisation = '';
   }
 
-  saveEmployee() {
-    // Logique d'ajout (appel service)
-    console.log('Nouvel employé:', {
-      nom: this.nomComplet,
-      email: this.email,
-      phone: this.phone,
-      poste: this.position,
-      departement: this.department,
-      localisation: this.localisation
-    });
+ saveEmployee() {
 
+  const generatedPassword = this.phone + "IOWATCH";
 
-    // Après succès, fermer le popup
-    this.closeDialog();
-    // Optionnel: rafraîchir la liste
-  }
+  const userPayload = {
+    username: this.nomComplet.replace(/\s/g, '').toLowerCase(),
+    email: this.email,
+    password: generatedPassword,
+    confirmed: true,
+    role: 1
+  };
+
+  this.employeService.createUser(userPayload).pipe(
+    switchMap((userCreated) => {
+      console.log('Utilisateur créé, ID:', userCreated.id);
+
+      this.newEmployeData = {
+        nomComplet: this.nomComplet,
+        departement: this.department,
+        localisation: this.localisation,
+        poste: this.position,
+        statut: 'Actif',
+        phone: this.phone
+        // ✅ pas de solde_restants ici, non encore travaillé
+      };
+
+      return this.employeService.addEmploye(this.newEmployeData, userCreated.id);
+    })
+  ).subscribe({
+    next: (res) => {
+      console.log('Employé créé et lié au compte !', res);
+      this.MailService.sendAccountEmail(
+        this.email,
+        this.nomComplet,
+        generatedPassword
+      );
+      this.loadEmployes();
+      this.closeDialog();
+    },
+    error: (err) => {
+      console.error('Erreur création employé:', err);
+      // ✅ Logger le détail de l'erreur Strapi
+      if (err.error?.error) {
+        console.error('Détail Strapi:', err.error.error.message);
+      }
+    }
+  });
+}
 
 
 
@@ -144,8 +188,72 @@ employes: any[] = [];
   }
 
   onDeleteEmployee(emp: any) {
-    console.log('Suppression de', emp);
-    // Logique pour supprimer l'employé de la liste
+   this.employeToDelete = emp;
+  this.showDeleteConfirm = true;
   }
+  
+  // Annuler
+  cancelDelete() {
+    this.showDeleteConfirm = false;
+    this.employeToDelete = null;
+  }
+  
+confirmDelete() {
+  if (!this.employeToDelete) return;
+
+  const employe = this.employes.find(
+    (emp) => emp.id === this.employeToDelete?.id
+  );
+
+  if (!employe) {
+    console.error('Employé introuvable dans la liste');
+    return;
+  }
+
+  this.docId = employe.documentId;
+
+  if (!this.docId) {
+    console.error('documentId manquant sur l\'employé');
+    return;
+  }
+
+  // ✅ Récupérer userId AVANT la suppression
+  const userId = this.employeToDelete.compte?.id;
+  console.log(`Suppression de : ${this.employeToDelete.nomComplet}, userId: ${userId}`);
+
+  // ✅ Supprimer l'employé PUIS le compte utilisateur
+  this.employeService.deleteEmploye(this.docId).pipe(
+    switchMap(() => {
+      console.log('Employé supprimé, suppression du compte...');
+      if (userId) {
+        return this.employeService.deleteUser(userId);
+      } else {
+        console.warn('Aucun compte lié à cet employé');
+        return of(null); // ✅ import { of } from 'rxjs'
+      }
+    })
+  ).subscribe({
+    next: () => {
+      console.log('Suppression totale réussie (Employé + Compte)');
+      this.loadEmployes();
+      this.cancelDelete();
+    },
+    error: (err) => {
+      console.error('Erreur lors de la suppression:', err);
+      if (err.error?.error) {
+        console.error('Détail Strapi:', err.error.error.message);
+      }
+      this.loadEmployes();
+      this.cancelDelete();
+    }
+  });
+}
+
+   loadEmployes(): void {
+  this.employeService.GetAll().subscribe((res) => {
+    this.employes = res.data;
+    console.log('Nouveau total des employés:', this.employes.length);
+  });
+}
 
 }

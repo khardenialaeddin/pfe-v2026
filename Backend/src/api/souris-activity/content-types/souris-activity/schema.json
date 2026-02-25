@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "souris_activities",
   "info": {
@@ -31,3 +31,4 @@
     }
   }
 }
+

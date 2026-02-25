@@ -1,1 +1,230 @@
-<h1>bonjour </h1>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RemoteWatch · Espace Employé</title>
+</head>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<body>
+
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <img src="assets/images/logo.png" alt="RemoteWatch Logo">
+      </div>
+      <div class="brand-titles">
+        <span class="brand-main">RemoteWatch</span>
+        <span class="brand-sub">Espace Employé</span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <span class="nav-item active"><i class="fa-solid fa-house"></i>Tableau de bord</span>
+      <span class="nav-item"><i class="fa-solid fa-clock"></i>Pointage</span>
+      <span class="nav-item"><i class="fa-solid fa-file-alt"></i>Rapports</span>
+      <span class="nav-item"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
+      <span class="nav-item"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+    </div>
+  </header>
+
+
+<div class="app-container">
+
+  <!-- Bonjour Employé + date + bouton Contacter l'admin -->
+  <div class="welcome-row">
+    <div class="welcome-greeting">
+      <h2>Bonjour, Employé 👋</h2>
+      <div class="date">mardi 24 février 2026</div>
+    </div>
+    <div class="admin-button">
+      <span><i class="bi bi-send"></i></span> Contacter l'admin
+    </div>
+  </div>
+   <!-- alert  -->
+    <div class="alert-reminder">
+    <div class="alert-icon">
+      <i class="bi bi-info-circle"></i>
+    </div>
+    <div class="alert-content">
+      <div class="alert-title">
+        Système de surveillance actif
+      </div>
+      <p class="alert-text">
+        Votre activité est surveillée pour assurer la productivité. Des captures d'écran sont prises toutes les 15 minutes et les mouvements de souris sont suivis.
+      </p>
+    </div>
+  </div>
+
+
+  <!-- Heure actuelle + bouton Pointer arrivée -->
+  <div class="time-action-card">
+    <div class="time-container">
+      <span class="time-label">Heure actuelle</span>
+      <span class="time-value">19:22:16</span>
+    </div>
+    <div class="pointer-button">
+      <span>⏱️</span> Pointer arrivée
+    </div>
+  </div>
+
+  <!-- Cartes activités (conformes à la capture) -->
+  <div class="stats-row">
+    <!-- Activité aujourd'hui -->
+    <div class="stat-card">
+      <div class="stat-title">Activité aujourd'hui</div>
+      <div class="activity-list">
+        <div class="activity-item">
+          <div class="activity-main">
+            <div class="activity-dot">✓</div>
+            <span class="label">Pointage arrivée</span>
+          </div>
+          <span class="value">08:00</span>
+        </div>
+        <div class="activity-item">
+          <div class="activity-main">
+            <div class="activity-dot">✓</div>
+            <span class="label">Pause (15 min)</span>
+          </div>
+          <span class="value">10:30</span>
+        </div>
+        <div class="activity-item">
+          <div class="activity-main">
+            <div class="activity-dot">✓</div>
+            <span class="label">Pause déjeuner (45 min)</span>
+          </div>
+          <span class="value">12:00</span>
+        </div>
+      </div>
+    </div>
+    <!-- Vue d'ensemble -->
+    <div class="stat-card">
+      <div class="stat-title">Vue d'ensemble</div>
+      <div class="mini-grid">
+        <div class="mini-item"><span class="nb">10</span><span class="desc">Rapports cette semaine</span></div>
+        <div class="mini-item"><span class="nb">17</span><span class="desc">Tâches accomplies</span></div>
+        <div class="mini-item"><span class="nb">40</span><span class="desc">Tâches totales</span></div>
+        <div class="mini-item"><span class="nb">4</span><span class="desc">Projets actifs</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mes Projets Affectés (détails des captures) -->
+  <div class="section-title">📋 Mes Projets Affectés</div>
+  <div class="projects-grid">
+
+    <!-- Refonte site web client -->
+    <div class="project-card">
+      <div class="project-header">
+        <span class="project-name">Refonte site web client</span>
+        <span class="priority high"><span class="priority-dot"></span> Haute</span>
+      </div>
+      <div class="reports-row">
+        <div class="reports-main">
+          <span class="reports-title">Rapports soumis</span>
+          <span class="reports-sub">Cette semaine</span>
+        </div>
+        <div class="reports-stats">
+          <span class="reports-count">12</span>
+          <span class="reports-badge">3 rapports</span>
+        </div>
+      </div>
+      <div class="last-report">
+        <div class="last-report-date">📅 16 Fév 2026</div>
+        <div class="last-report-desc">Intégration des nouvelles maquettes responsive…</div>
+        <div class="last-report-time">⏱️ 7h 30min</div>
+      </div>
+      <div class="deadline">
+        <span class="deadline-label">Échéance</span>
+        <span class="deadline-date">15 Fév 2026</span>
+      </div>
+    </div>
+
+    <!-- Application mobile interne -->
+    <div class="project-card">
+      <div class="project-header">
+        <span class="project-name">Application mobile interne</span>
+        <span class="priority medium"><span class="priority-dot"></span> Moyenne</span>
+      </div>
+      <div class="reports-row">
+        <div class="reports-main">
+          <span class="reports-title">Rapports soumis</span>
+          <span class="reports-sub">Cette semaine</span>
+        </div>
+        <div class="reports-stats">
+          <span class="reports-count">8</span>
+          <span class="reports-badge">2 rapports</span>
+        </div>
+      </div>
+      <div class="last-report">
+        <div class="last-report-date">📅 15 Fév 2026</div>
+        <div class="last-report-desc">Développement de la fonctionnalité de notification push…</div>
+        <div class="last-report-time">⏱️ 6h 15min</div>
+      </div>
+      <div class="deadline">
+        <span class="deadline-label">Échéance</span>
+        <span class="deadline-date">28 Fév 2026</span>
+      </div>
+    </div>
+
+    <!-- Migration base de données -->
+    <div class="project-card">
+      <div class="project-header">
+        <span class="project-name">Migration base de données</span>
+        <span class="priority high"><span class="priority-dot"></span> Haute</span>
+      </div>
+      <div class="reports-row">
+        <div class="reports-main">
+          <span class="reports-title">Rapports soumis</span>
+          <span class="reports-sub">Cette semaine</span>
+        </div>
+        <div class="reports-stats">
+          <span class="reports-count">15</span>
+          <span class="reports-badge">4 rapports</span>
+        </div>
+      </div>
+      <div class="last-report">
+        <div class="last-report-date">📅 16 Fév 2026</div>
+        <div class="last-report-desc">Migration des tables utilisateurs et sessions…</div>
+        <div class="last-report-time">⏱️ 8h 00min</div>
+      </div>
+      <div class="deadline">
+        <span class="deadline-label">Échéance</span>
+        <span class="deadline-date">15 Fév 2026</span>
+      </div>
+    </div>
+
+    <!-- Système de gestion documentaire -->
+    <div class="project-card">
+      <div class="project-header">
+        <span class="project-name">Système de gestion documentaire</span>
+        <span class="priority low"><span class="priority-dot"></span> Basse</span>
+      </div>
+      <div class="reports-row">
+        <div class="reports-main">
+          <span class="reports-title">Rapports soumis</span>
+          <span class="reports-sub">Cette semaine</span>
+        </div>
+        <div class="reports-stats">
+          <span class="reports-count">5</span>
+          <span class="reports-badge">1 rapport</span>
+        </div>
+      </div>
+      <div class="last-report">
+        <div class="last-report-date">📅 14 Fév 2026</div>
+        <div class="last-report-desc">Configuration de l'espace de stockage cloud…</div>
+        <div class="last-report-time">⏱️ 5h 45min</div>
+      </div>
+      <div class="deadline">
+        <span class="deadline-label">Échéance</span>
+        <span class="deadline-date">20 Fév 2026</span>
+      </div>
+    </div>
+  </div>
+
+
+
+
+
+</div>
+</body>
+</html>

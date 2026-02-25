@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "rapports",
   "info": {
@@ -25,3 +25,4 @@
     }
   }
 }
+

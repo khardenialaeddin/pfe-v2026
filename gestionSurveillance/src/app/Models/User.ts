@@ -1,4 +1,4 @@
-export class User {
+export class Compte {
   id: number;
   username: string;
   email: string;
@@ -30,8 +30,8 @@ export class User {
         this.updatedAt = updatedAt;
     }
 
-    equals(other: User): boolean {
-        if (!(other instanceof User)) {
+    equals(other: Compte): boolean {
+        if (!(other instanceof Compte)) {
             return false;
         }
         return this.id === other.id;

@@ -29,10 +29,10 @@
       "target": "api::employe.employe",
       "inversedBy": "demande_pauses"
     },
-    "admin": {
+    "administrateur": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::admin.admin",
+      "target": "api::administrateur.administrateur",
       "inversedBy": "demande_pauses"
     }
   }

@@ -21,7 +21,6 @@
     </div>
      <nav class="sidebar-nav">
       <ul class="nav-list">
-        <!-- Tableau de bord (actif) -->
         <li class="nav-item ">
           <a class="nav-link" (click)="toDashbord()">
             <i class="bi bi-columns-gap"></i>
@@ -87,10 +86,10 @@
   <main class="main-content">
     <div class="page-header">
       <h1>Projets</h1>
-      <button class="btn-add">
-        <i class="bi bi-plus-circle"></i>
-        Nouveau projet
-      </button>
+      <button class="btn-add" (click)="onOpenModal()">
+  <i class="bi bi-plus-circle"></i>
+  Nouveau projet
+</button>
     </div>
 
     <div class="section-subtitle">Gérer tous vos projets</div>
@@ -99,14 +98,17 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-title">Projets actifs</div>
-        <div class="stat-value">3</div>
+        <div class="stat-value">{{ projects.length }}</div>
         <div class="stat-desc"><i class="bi bi-arrow-up" style="color: #2cc56e;"></i> +1 cette semaine</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-title">Employés affectés</div>
-        <div class="stat-value">15</div>
-        <div class="stat-desc"><i class="bi bi-person-check" style="color: #3a4bf0;"></i> sur 5 projets</div>
+          <div class="stat-card">
+      <div class="stat-title">Employés affectés</div>
+      <div class="stat-value">{{ totalAffectations }}</div>
+      <div class="stat-desc">
+        <i class="bi bi-person-check" style="color: #3a4bf0;"></i> 
+        sur {{ projects.length }} projets
       </div>
+    </div>
       <div class="stat-card">
         <div class="stat-title">Rapports récents</div>
         <div class="stat-value">8</div>
@@ -137,81 +139,200 @@
     </div>
 
     <!-- Liste des projets -->
-    <div class="projects-grid">
-      <!-- Carte projet : Refonte site web client -->
-      <div class="project-card">
-        <div class="project-header">
-          <h3>Refonte site web client</h3>
-          <div class="project-icon"><i class="bi bi-code-slash"></i></div>
+   <!-- Grille des projets -->
+<div *ngIf="projects && projects.length > 0; else noProjects" class="projects-grid">
+  <div class="project-card" *ngFor="let project of projects">
+    <div class="project-header">
+      <h3>{{ project.titre }}</h3>
+      <div class="project-icon">
+        <i class="bi bi-person-workspace"></i>
+      </div>
+    </div>
+    <div class="project-description">{{ project.description }}</div>
+    <div class="project-meta">
+      <div class="meta-item">
+        <i class="bi bi-file-text"></i> 4 rapports
+      </div>
+      <div class="meta-item">
+        <i class="bi bi-clock"></i> 8h
+      </div>
+      <div class="meta-item">
+          <i class="bi bi-people"></i> 
+              {{ project.affectations?.length || 0 }} employés
         </div>
-        <div class="project-description">Modernisation complète du site web</div>
-        <div class="project-meta">
-          <div class="meta-item"><i class="bi bi-file-text"></i> 4 rapports</div>
-          <div class="meta-item"><i class="bi bi-clock"></i> 120h</div>
-          <div class="meta-item"><i class="bi bi-people"></i> 5 employés</div>
+      <br>
+      <div class="meta-item">
+        <i class="bi bi-calendar3"></i> {{ project.datelimite }}
+      </div>
+    </div>
+    <div class="project-actions">
+      <div class="action-icon" (click)="onEdit(project)" title="Modifier">
+        <i class="bi bi-pencil"></i>
+      </div>
+      <div class="action-icon" (click)="onDelete(project)" title="Supprimer">
+        <i class="bi bi-trash"></i>
+      </div>
+      <div class="action-icon" (click)="onViewReports(project)" title="Voir les rapports">
+        <i class="bi bi-file-text"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Message si aucun projet -->
+<ng-template #noProjects>
+  <div class="no-projects">
+    <i class="bi bi-folder-x"></i>
+    <p>Aucun projet disponible</p>
+    <button class="btn-primary" (click)="onOpenModal()">Créer un projet</button>
+  </div>
+</ng-template>
+
+      
+
+<div class="modal-overlay" *ngIf="showModal" (click)="onClose()">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="header-title-group">
+        <div class="icon-wrapper">
+          <i class="bi bi-kanban"></i>
         </div>
-        <!-- Actions : modifier, supprimer, rapports -->
-        <div class="project-actions">
-          <div class="action-icon" title="Modifier"><i class="bi bi-pencil"></i></div>
-          <div class="action-icon" title="Supprimer"><i class="bi bi-trash"></i></div>
-          <div class="action-icon" title="Voir les rapports"><i class="bi bi-file-text"></i></div>
+        <div class="text-group">
+          <h2>Nouveau projet</h2>
+          <p>Configurez les détails de votre future mission</p>
         </div>
       </div>
+      <button class="close-btn" (click)="onClose()" aria-label="Fermer">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
 
-      <!-- Carte projet : Application mobile -->
-      <div class="project-card">
-        <div class="project-header">
-          <h3>Application mobile</h3>
-          <div class="project-icon"><i class="bi bi-phone"></i></div>
+    <div class="modal-body">
+      <form (ngSubmit)="onSubmit(projectForm)" #projectForm="ngForm" novalidate>
+        <!-- TITRE -->
+        <div class="form-group">
+          <label for="titre">Titre</label>
+          <input
+            type="text"
+            id="titre"
+            name="titre"
+            [(ngModel)]="titre"
+            #titreCtrl="ngModel"
+            required
+            minlength="3"
+            maxlength="50"
+            placeholder="Ex: Projet de développement"
+            class="form-control"
+            [class.is-invalid]="titreCtrl.invalid && titreCtrl.touched"
+          />
+          <div class="error" *ngIf="titreCtrl.invalid && titreCtrl.touched">
+            <small *ngIf="titreCtrl.errors?.['required']">Le titre est obligatoire.</small>
+            <small *ngIf="titreCtrl.errors?.['minlength']">Minimum 3 caractères.</small>
+            <small *ngIf="titreCtrl.errors?.['maxlength']">Maximum 50 caractères.</small>
+          </div>
         </div>
-        <div class="project-description">Développement de l'application iOS/Android</div>
-        <div class="project-meta">
-          <div class="meta-item"><i class="bi bi-file-text"></i> 2 rapports</div>
-          <div class="meta-item"><i class="bi bi-clock"></i> 80h</div>
-          <div class="meta-item"><i class="bi bi-people"></i> 3 employés</div>
-        </div>
-        <div class="project-actions">
-          <div class="action-icon" title="Modifier"><i class="bi bi-pencil"></i></div>
-          <div class="action-icon" title="Supprimer"><i class="bi bi-trash"></i></div>
-          <div class="action-icon" title="Voir les rapports"><i class="bi bi-file-text"></i></div>
-        </div>
-      </div>
 
-      <!-- Carte projet : Migration cloud -->
-      <div class="project-card">
-        <div class="project-header">
-          <h3>Migration cloud</h3>
-          <div class="project-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+        <!-- DESCRIPTION -->
+        <div class="form-group">
+          <label>Description</label>
+          <textarea
+            name="description"
+            [(ngModel)]="description"
+            #descCtrl="ngModel"
+            required
+            minlength="10"
+            class="form-control"
+            [class.is-invalid]="descCtrl.invalid && descCtrl.touched"
+          ></textarea>
+          <div class="error" *ngIf="descCtrl.invalid && descCtrl.touched">
+            <small *ngIf="descCtrl.errors?.['required']">Description obligatoire.</small>
+            <small *ngIf="descCtrl.errors?.['minlength']">Minimum 10 caractères.</small>
+          </div>
         </div>
-        <div class="project-description">Migration des serveurs vers AWS</div>
-        <div class="project-meta">
-          <div class="meta-item"><i class="bi bi-file-text"></i> 6 rapports</div>
-          <div class="meta-item"><i class="bi bi-clock"></i> 200h</div>
-          <div class="meta-item"><i class="bi bi-people"></i> 4 employés</div>
+
+        <!-- DATE -->
+        <div class="form-group">
+          <label>Date limite</label>
+          <input
+            type="date"
+            name="dateLimite"
+            [(ngModel)]="dateLimite"
+            #dateCtrl="ngModel"
+            required
+            [min]="today"
+            class="form-control"
+            [class.is-invalid]="dateCtrl.invalid && dateCtrl.touched"
+          />
+          <div class="error" *ngIf="dateCtrl.invalid && dateCtrl.touched">
+            <small>Date invalide ou antérieure à aujourd’hui.</small>
+          </div>
         </div>
-        <div class="project-actions">
-          <div class="action-icon" title="Modifier"><i class="bi bi-pencil"></i></div>
-          <div class="action-icon" title="Supprimer"><i class="bi bi-trash"></i></div>
-          <div class="action-icon" title="Voir les rapports"><i class="bi bi-file-text"></i></div>
+
+        <!-- EMPLOYÉS -->
+        <div class="form-group">
+          <label>
+            Affecter des employés ({{ selectedCount }} sélectionnée{{ selectedCount > 1 ? 's' : '' }})
+          </label>
+          <div class="employees-grid">
+            <div class="employee-item" *ngFor="let emp of employes">
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [checked]="isEmployeeSelected(emp.id)"
+                  (change)="toggleEmployee(emp.id)"
+                />
+                <span class="employee-initials">{{ getinitials(emp.nomComplet) }}</span>
+                <span class="employee-name">{{ emp.nomComplet }}</span>
+              </label>
+            </div>
+          </div>
+          <small class="error" *ngIf="selectedCount === 0 && formSubmitted">
+            Sélectionnez au moins un employé.
+          </small>
+        </div>
+
+        <!-- ACTIONS -->
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="onClose()">Annuler</button>
+          <button
+            type="submit"
+            class="btn-primary"
+            [disabled]="projectForm.invalid || selectedCount === 0"
+          >
+            Créer le projet
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" *ngIf="showDeleteConfirm" (click)="cancelDelete()">
+  <div class="modal-container delete-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header danger">
+      <div class="header-title-group">
+        <div class="icon-wrapper warning">
+          <i class="bi bi-exclamation-triangle"></i>
+        </div>
+        <div class="text-group">
+          <h2>Confirmer la suppression</h2>
+          <p>Êtes-vous sûr de vouloir supprimer le projet <strong>{{ projectToDelete?.titre }}</strong> ?</p>
         </div>
       </div>
     </div>
 
-    <!-- Totaux (bas de page) -->
-    <div class="totals-row">
-      <div class="total-item">
-        <div class="total-label">Total rapports</div>
-        <div class="total-value">12</div>
-      </div>
-      <div class="total-item">
-        <div class="total-label">Heures totales</div>
-        <div class="total-value">400</div>
-      </div>
-      <div class="total-item">
-        <div class="total-label">Employés actifs</div>
-        <div class="total-value">15</div>
-      </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="cancelDelete()">Annuler</button>
+      <button class="btn-danger" (click)="confirmDelete()">
+        <i class="bi bi-trash"></i> Supprimer définitivement
+      </button>
     </div>
+  </div>
+</div>
+
+
+
+
   </main>
 </body>
 </html>

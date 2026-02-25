@@ -1,4 +1,4 @@
-{
+﻿{
   "kind": "collectionType",
   "collectionName": "solde_restants",
   "info": {
@@ -28,3 +28,4 @@
     }
   }
 }
+
