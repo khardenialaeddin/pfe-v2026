@@ -54,19 +54,19 @@
   <!-- Statistiques -->
   <div class="stats-grid">
     <div class="stat-card">
-      <div class="stat-value">4</div>
+      <div class="stat-value">{{conges.length}}</div>
       <div class="stat-label">Total demandes</div>
     </div>
     <div class="stat-card">
-      <div class="stat-value">1</div>
+      <div class="stat-value">{{getEnAttenteCount()}}</div>
       <div class="stat-label">En attente</div>
     </div>
     <div class="stat-card">
-      <div class="stat-value">2</div>
+      <div class="stat-value">{{getApprouvesCount()}}</div>
       <div class="stat-label">Approuvés</div>
     </div>
     <div class="stat-card">
-      <div class="stat-value">14</div>
+      <div class="stat-value">{{getJoursApprouvesCount()}}</div>
       <div class="stat-label">Jours approuvés</div>
     </div>
   </div>
@@ -85,39 +85,48 @@
     </div>
   </div>
 
-  <!-- Carte de demande (exemple unique, correspondant à la photo) -->
-  <div class="demand-card">
+  
+<div class="demands-container">
+  <div *ngFor="let conge of conges" class="demand-card" [ngClass]="getStatusBorderClass(conge.statut)">
+    
     <div class="demand-header">
-      <div class="demand-title">
-        <i class="fa-solid fa-umbrella-beach"></i> Congé payé
+      <div class="demand-type-group">
+        <span class="type-emoji">{{ getTypeEmoji(conge.type) }}</span>
+        <h3 class="demand-title">Congé {{ conge.type | titlecase }}</h3>
+        <span class="status-badge" [ngClass]="getStatusClass(conge.statut)">
+          <i [class]="getStatusIcon(conge.statut)"></i> 
+          {{ conge.statut }}
+        </span>
       </div>
-      <span class="status-badge"><i class="fa-regular fa-circle-check"></i> Approuvé</span>
+      <div class="demand-sub-dates">
+        <i class="bi bi-calendar3"></i> Du {{ conge.dateDebut | date:'dd/MM/yyyy' }} au {{ conge.dateFin | date:'dd/MM/yyyy' }}
+        <span class="duration-pill"><i class="bi bi-clock"></i> {{ calculateDuration(conge.dateDebut, conge.dateFin) }} jours</span>
+      </div>
     </div>
 
-    <div class="demand-dates">
-      <span><i class="fa-regular fa-calendar"></i> Du 10/03/2026 au 20/03/2026</span>
-      <span class="demand-duration"><i class="fa-regular fa-clock"></i> 11 jours</span>
+    <div class="motif-section">
+      <label>Motif :</label>
+      <p>{{ conge.raison || 'Aucun motif précisé' }}</p>
     </div>
 
-    <div class="demand-motif">
-      <div class="motif-label"><i class="fa-regular fa-note-sticky"></i> Motif :</div>
-      <div class="motif-text">Vacances en famille à l’étranger. Voyage prévu depuis plusieurs mois.</div>
+    <div class="demand-meta-footer">
+      <span>Soumis le {{ conge.dateDemande | date:'dd/MM/yyyy' }}</span>
+      <span class="separator" *ngIf="conge.statut !== 'En attente'"> • </span>
+      <span *ngIf="conge.statut !== 'En attente'"> Traité le {{ conge.updatedAt | date:'dd/MM/yyyy' }}</span>
     </div>
 
-    <div class="demand-meta">
-      <span><i class="fa-regular fa-calendar-check"></i> Soumis le 15/02/2026</span>
-      <span><i class="fa-regular fa-calendar-check"></i> Traité le 16/02/2026</span>
-    </div>
-
-    <!-- Commentaire admin -->
-    <div class="admin-comment">
-      <strong><i class="fa-regular fa-message"></i> Commentaire de l’administrateur :</strong>
-      Demande approuvée. Bon voyage !
+    <div *ngIf="conge.commentaire_admin" class="admin-reply-box">
+      <div class="admin-avatar">
+        <i class="bi bi-person"></i>
+      </div>
+      <div class="admin-msg-content">
+        <label>Commentaire de l'administrateur :</label>
+        <p>{{ conge.commentaire_admin }}</p>
+      </div>
     </div>
   </div>
 </div>
-
-
+</div>
 
 <!-- POPUP DE DEMANDE DE CONGÉ -->
 <div class="modal-overlay" *ngIf="displayModal" (click)="closeDialogOnOverlay($event)">
@@ -143,19 +152,19 @@
         <div class="radio-grid">
           <div class="radio-card" [class.active]="type === 'paye'" (click)="type = 'paye'">
             <span class="card-emoji">🏖️</span>
-            <span class="card-title">Congé payé</span>
+            <span class="card-title">Congé payé ({{employe.type_conge?.paye}} jours)</span>
             <span class="card-desc">Congé annuel rémunéré</span>
           </div>
 
           <div class="radio-card" [class.active]="type === 'maladie'" (click)="type = 'maladie'">
             <span class="card-emoji">🤒</span>
-            <span class="card-title">Congé maladie</span>
+            <span class="card-title">Congé maladie ({{employe.type_conge?.maladie}} jours)</span>
             <span class="card-desc">Justificatif médical obligatoire</span>
           </div>
 
           <div class="radio-card" [class.active]="type === 'sans-solde'" (click)="type = 'sans-solde'">
             <span class="card-emoji">💼</span>
-            <span class="card-title">Congé sans solde</span>
+            <span class="card-title">Congé sans solde ({{employe.type_conge?.sans_solde}})</span>
             <span class="card-desc">Congé non rémunéré</span>
           </div>
         </div>
@@ -181,7 +190,7 @@
   <label class="section-label">Justificatif médical * (Photo ou PDF)</label>
   
   <div class="upload-box">
-    <input type="file" id="fileInput" (change)="onFileSelected($event)" hidden #fileInput>
+    <input type="file" id="fileInput"  (change)="onFileSelected($event)" hidden #fileInput>
     <div class="upload-content" (click)="fileInput.click()">
       <div class="upload-icon">
         <i class="bi bi-cloud-arrow-up"></i>
@@ -208,15 +217,25 @@
   </div>
 </div>
 
-        <div class="info-alert">
-          <i class="bi bi-exclamation-circle-fill"></i>
-          <div class="alert-content">
-            <strong>Important:</strong> Votre demande doit être approuvée par l'administrateur avant votre départ en congé.
-            <p>Il est recommandé de soumettre votre demande au moins 2 semaines à l'avance.</p>
-          </div>
-        </div>
+
+<div class="info-alert">
+  <i class="bi bi-exclamation-circle-fill"></i>
+  <div class="alert-content">
+    <strong>Important</strong>
+    <p>Votre demande doit être approuvée par l'administrateur. Il est recommandé de soumettre votre demande 2 semaines à l'avance.</p>
+  </div>
+</div>
+
+<div *ngIf="message" class="status-message" [ngClass]="getMessageClass()">
+  <div class="msg-content">
+    <i [class]="getMessageIcon()"></i>
+    <span>{{ message }}</span>
+  </div>
+</div>
+
 
         <div class="modal-footer">
+          
           <button type="button" class="btn-cancel" (click)="closeDialog()">Annuler</button>
           <button type="submit" class="btn-submit" [disabled]="congeForm.invalid">
             <i class="bi bi-send"></i> Envoyer la demande

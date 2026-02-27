@@ -1,3 +1,5 @@
+
+import { Type_conge } from './Type_conge';
 import { Compte } from './User';
 
 export class Employe {
@@ -10,6 +12,7 @@ export class Employe {
   phone: string;
   compte: Compte | null;
   statut: string ;
+  Type_conge: Type_conge;
 
 
     constructor(id: number,
@@ -19,7 +22,7 @@ export class Employe {
         departement: string,
         localisation: string,
         phone: string,
-        compte: Compte | null , statut: string) {
+        compte: Compte | null , statut: string, type_conge: Type_conge) {
         this.id = id;
         this.nomComplet = nomComplet;
         this.matricule = matricule;
@@ -29,6 +32,7 @@ export class Employe {
         this.phone = phone;
         this.compte = compte;
         this.statut = statut;
+        this.Type_conge = type_conge;
     }
 
     equals(other: Employe): boolean {

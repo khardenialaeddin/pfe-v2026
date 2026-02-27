@@ -1,5 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { Observable  } from 'rxjs';
 
 @Injectable({
   providedIn: 'root',
@@ -12,10 +13,58 @@ export class CongesService {
     }),
   };
 
-  private apiUrl = 'http://localhost:1337/api/conges';
+  private apiUrl = 'http://localhost:1337/api/conges?populate=*';
 
   constructor(private http: HttpClient) {}
 
-  
-  
+
+  getConges() {
+    return this.http.get ('http://localhost:1337/api/conges?populate=*');
+  }
+
+  getCongesByEmploye(idemploye: any) {
+    return this.http.get(`http://localhost:1337/api/conges?populate=*&filters[employe][id][$eq]=${idemploye}`);
+  }
+
+  createConge(data: any): Observable<any> {
+    const token = localStorage.getItem('token');
+
+    return this.http.post(
+      'http://localhost:1337/api/conges',
+      { data },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+  }
+
+  uploadJustificatif(congeId: number, file: File): Observable<any> {
+    const token = localStorage.getItem('token');
+
+    const formData = new FormData();
+    formData.append('files', file);
+    formData.append('ref', 'api::conge.conge');
+    formData.append('refId', String(congeId));
+    formData.append('field', 'justificatif');
+
+    return this.http.post(
+      'http://localhost:1337/api/upload',
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+  }
+
+  updateConge(id: string, congeData: any) {
+    return this.http.put(`${this.apiUrl}/${id}`, congeData, this.httpOptions);
+  }
+
+
+
 }

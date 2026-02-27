@@ -320,128 +320,131 @@
 
 
     /* ----- Carte de demande ----- */
-    .demand-card {
-      background: white;
-      border-radius: 28px;
-      padding: 1.8rem 2rem;
-      border: 1px solid #e9eef7;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.02);
-      margin-bottom: 2rem;
-    }
+.demand-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+  position: relative;
+}
 
-    .demand-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 1rem;
-    }
+/* Bordures colorées selon le statut */
+.border-success { border: 1px solid #10b981; }
+.border-danger { border: 1px solid #ef4444; }
+.border-pending { border: 1px solid #3b82f6; }
 
-    .demand-title {
-      font-size: 1.6rem;
-      font-weight: 600;
-      color: #1d2f4a;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+.demand-type-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
 
-    .demand-title i {
-      color: #456e9c;
-      font-size: 1.8rem;
-    }
+.type-emoji { font-size: 1.5rem; }
 
-    .status-badge {
-      background: #e1f7e1;
-      color: #1e7a44;
-      font-weight: 600;
-      font-size: 0.9rem;
-      padding: 0.4rem 1.2rem;
-      border-radius: 40px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
+.demand-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0;
+}
 
-    .status-badge i {
-      font-size: 1rem;
-    }
+.demand-sub-dates {
+  font-size: 0.9rem;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
 
-    .demand-dates {
-      display: flex;
-      align-items: center;
-      gap: 2rem;
-      margin-bottom: 1rem;
-      color: #2f405e;
-      font-size: 1.1rem;
-    }
+.duration-pill {
+  background: #f3f4f6;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-weight: 500;
+}
 
-    .demand-dates i {
-      color: #61799e;
-      width: 24px;
-    }
+/* Style du motif */
+.motif-section {
+  background: #f9fafb;
+  border-radius: 10px;
+  padding: 12px 15px;
+  margin: 15px 0;
+}
 
-    .demand-duration {
-      background: #f1f6fd;
-      padding: 0.3rem 1rem;
-      border-radius: 30px;
-      font-weight: 600;
-      color: #1d2f4a;
-    }
+.motif-section label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #374151;
+  margin-bottom: 4px;
+}
 
-    .demand-motif {
-      margin: 1.5rem 0 1rem 0;
-      background: #f9fbfe;
-      padding: 1.2rem 1.5rem;
-      border-radius: 20px;
-      border-left: 4px solid #809ab3;
-    }
+.motif-section p {
+  margin: 0;
+  color: #4b5563;
+  font-size: 0.9rem;
+}
 
-    .motif-label {
-      font-weight: 600;
-      color: #2d405f;
-      margin-bottom: 0.5rem;
-    }
+/* Footer de la carte */
+.demand-meta-footer {
+  font-size: 0.8rem;
+  color: #9ca3af;
+  margin-bottom: 10px;
+}
 
-    .motif-text {
-      color: #1d2f4a;
-      line-height: 1.5;
-    }
+/* Boite de réponse Admin */
+.admin-reply-box {
+  display: flex;
+  gap: 12px;
+  background: rgb(255, 255, 255);
+  border-top: 1px solid #d4fbe1;
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 15px;
+}
 
-    .demand-meta {
-      display: flex;
-      gap: 2rem;
-      color: #6a7f9e;
-      font-size: 0.95rem;
-      margin: 1rem 0 1.5rem 0;
-    }
+.separator{
+  margin: 10px;
+}
 
-    .demand-meta i {
-      margin-right: 5px;
-    }
+.admin-avatar {
+  width: 32px;
+  height: 32px;
+  background: #ffffff;
+  border: 1px solid #dcfce7;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #10b981;
+}
 
-    .admin-comment {
-      background: #f2f4f8;
-      border-radius: 18px;
-      padding: 1rem 1.5rem;
-      border: 1px solid #e0e6f0;
-      color: #2c405e;
-    }
+.admin-msg-content label {
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: #065f46;
+}
 
-    .admin-comment strong {
-      color: #1d2f4a;
-      display: block;
-      margin-bottom: 0.5rem;
-    }
+.admin-msg-content p {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: #047857;
+}
 
-
-    /* ----- Ajustements responsifs ----- */
-    @media (max-width: 700px) {
-      .stats-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-
+/* Badges de statut */
+.status-badge {
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.badge-success { background: #dcfce7; color: #10b981; }
+.badge-danger { background: #fee2e2; color: #ef4444; }
+.badge-primary { background: #dbeafe; color: #3b82f6; }
 
 /* --- OVERLAY & CONTAINER --- */
 .modal-overlay {
@@ -467,6 +470,65 @@
 }
 
 /* --- HEADER --- */
+.status-message {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-top: 10px;
+  margin-bottom: 20px;
+  font-weight: 500;
+  font-size: 0.95rem;
+  position: relative;
+  animation: slideIn 0.3s ease-out;
+}
+
+/* Animation d'apparition */
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Variantes de couleurs */
+.msg-success {
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #34d399;
+}
+
+.msg-error {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #f87171;
+}
+
+.msg-info {
+  background-color: #e0f2fe;
+  color: #075985;
+  border: 1px solid #38bdf8;
+}
+
+/* Icône et bouton fermer */
+.status-message i {
+  margin-right: 12px;
+  font-size: 1.2rem;
+}
+
+.msg-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+  margin-left: auto;
+  line-height: 1;
+  opacity: 0.6;
+}
+
+.msg-close:hover {
+  opacity: 1;
+}
+
 .modal-header {
     display: flex;
     justify-content: space-between;
@@ -623,32 +685,72 @@
 .upload-content p { margin: 0; font-weight: 600; color: #334155; }
 .upload-content span { font-size: 12px; color: #94a3b8; }
 
-/* --- ALERTS SYSTEM --- */
+/* --- MESSAGES DE STATUT FLOTTANTS --- */
+.status-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-radius: 10px;
+  margin-bottom: 24px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); /* Ombre légère pour le relief */
+  animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.msg-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Couleurs Douces (Style SaaS) */
+.msg-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.msg-error   { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.msg-info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+/* --- ALERTE D'INFO FIXE --- */
 .info-alert {
-    display: flex;
-    gap: 14px;
-    padding: 16px;
-    border-radius: 12px;
-    margin-top: 16px;
-    font-size: 13px;
-    line-height: 1.5;
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 /* Default (Info/Yellow) */
+
 .info-alert { background: #fffbeb; border: 1px solid #fef3c7; color: #92400e; }
+
 .info-alert i { color: #f59e0b; font-size: 18px; }
 
+
 /* Danger (Red) */
+
 .info-alert.danger { background: #fff1f2; border: 1px solid #fda4af; color: #9f1239; }
+
 .info-alert.danger i { color: #e11d48; }
 
-/* Warning-alt (Orange) */
-.info-alert.warning-alt { background: #fff7ed; border: 1px solid #ffedd5; color: #9a3412; }
-.info-alert.warning-alt i { color: #f97316; }
+.alert-content strong {
+  color: #1e293b;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
 
-.alert-content strong { display: block; margin-bottom: 2px; }
-.alert-content p { margin: 0; opacity: 0.9; }
-
+.alert-content p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
 /* --- FOOTER --- */
 
 /* --- ANIMATIONS --- */
@@ -676,7 +778,7 @@
 }
 
 .btn-submit {
-    background: #7c8594; /* Couleur gris-bleu du footer sur l'image */
+    background: #153d83; /* Couleur gris-bleu du footer sur l'image */
     border: none;
     color: white;
     padding: 10px 25px;
@@ -688,5 +790,5 @@
     font-weight: 500;
 }
 
-.btn-submit:hover { background: #64748b; }
+.btn-submit:hover { background: #07387c; }
 .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }

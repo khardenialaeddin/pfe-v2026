@@ -5,10 +5,11 @@ import { HttpClientModule } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { EmployeService } from '../../Services/employe';
 import { CardEmp } from '../../shared/components/card-emp/card-emp';
-import { switchMap } from 'rxjs/operators';
+import { catchError, switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { MailService } from '../../mail-service';
 import { Employe } from '../../Models/Employe';
+import id from '@angular/common/locales/extra/id';
 
 
 @Component({
@@ -32,6 +33,7 @@ newEmployeData: any = {};
 
 
 employes: any[] = [];
+soldes: any[] = [];
 
   idemploye: string = '';
   ARTtId: string = '';
@@ -124,18 +126,28 @@ employes: any[] = [];
     this.localisation = '';
   }
 
+
  saveEmployee() {
 
-  const generatedPassword = this.phone + "IOWATCH";
+  const generatedPassword = this.phone + "iowatch";
 
   const userPayload = {
     username: this.nomComplet.replace(/\s/g, '').toLowerCase(),
     email: this.email,
     password: generatedPassword,
+    blocked: false,
     confirmed: true,
     role: 1,
-    fonction:'Employe'
+    fonction: 'Employe'
   };
+
+  const soldePayload = {
+    paye: 18,
+    maladie: 6,
+    sans_solde: 'illimité'
+  };
+
+  let employeCreatedId: number; 
 
   this.employeService.createUser(userPayload).pipe(
     switchMap((userCreated) => {
@@ -147,33 +159,40 @@ employes: any[] = [];
         localisation: this.localisation,
         poste: this.position,
         statut: 'Actif',
-        phone: this.phone
-        // ✅ pas de solde_restants ici, non encore travaillé
+        phone: this.phone,
       };
-
       return this.employeService.addEmploye(this.newEmployeData, userCreated.id);
+    }),
+
+    switchMap((employeRes) => {
+      console.log('Employé créé:', employeRes);
+      
+      employeCreatedId = employeRes?.data?.id;
+      console.log('Employé créé ID:', employeCreatedId, '— création du solde...');
+
+      if (!employeCreatedId) {
+        console.warn('ID employé manquant, solde ignoré');
+        return of(null);
+      }
+      console.log('Solde créé pour employé ID:', employeCreatedId , 'soldeData:', soldePayload);
+      return this.employeService.createSoldeInitial(employeCreatedId, soldePayload);
+      
     })
   ).subscribe({
     next: (res) => {
-      console.log('Employé créé et lié au compte !', res);
-      this.MailService.sendAccountEmail(
-        this.email,
-        this.nomComplet,
-        generatedPassword
-      );
+      console.log('Processus complet : Utilisateur + Employé + Solde créés');
+      this.MailService.sendAccountEmail(this.email, this.nomComplet, generatedPassword);
       this.loadEmployes();
       this.closeDialog();
     },
     error: (err) => {
       console.error('Erreur création employé:', err);
-      // ✅ Logger le détail de l'erreur Strapi
       if (err.error?.error) {
         console.error('Détail Strapi:', err.error.error.message);
       }
     }
   });
 }
-
 
 
   onEditEmployee(emp: any) {
@@ -198,63 +217,65 @@ employes: any[] = [];
     this.showDeleteConfirm = false;
     this.employeToDelete = null;
   }
+ 
   
 confirmDelete() {
   if (!this.employeToDelete) return;
 
-  const employe = this.employes.find(
-    (emp) => emp.id === this.employeToDelete?.id
-  );
+  const employe = this.employes.find(emp => emp.id === this.employeToDelete?.id);
+  const solde = this.soldes.find(s => s.employe?.id === this.employeToDelete?.id);
 
   if (!employe) {
-    console.error('Employé introuvable dans la liste');
+    console.error("Employé introuvable");
     return;
   }
 
-  this.docId = employe.documentId;
+    console.log("Employé trouvé:", employe);
+    console.log("Solde associé:", solde);
+    console.log("Démarrage de la suppression pour l'employé ID:", employe);
+    console.log("Démarrage de la suppression pour le solde ID:", this.employeToDelete);
 
-  if (!this.docId) {
-    console.error('documentId manquant sur l\'employé');
-    return;
-  }
 
-  // ✅ Récupérer userId AVANT la suppression
-  const userId = this.employeToDelete.compte?.id;
-  console.log(`Suppression de : ${this.employeToDelete.nomComplet}, userId: ${userId}`);
+  const docId = employe.documentId;
+  const userId = employe.compte?.id;
+  const soldeId = employe.type_conge?.documentId; 
 
-  // ✅ Supprimer l'employé PUIS le compte utilisateur
-  this.employeService.deleteEmploye(this.docId).pipe(
+  console.log(`Démarrage suppression - Employé: ${docId}, User: ${userId}, Solde: ${soldeId}`);
+
+  this.employeService.deleteEmploye(docId).pipe(
     switchMap(() => {
-      console.log('Employé supprimé, suppression du compte...');
-      if (userId) {
-        return this.employeService.deleteUser(userId);
-      } else {
-        console.warn('Aucun compte lié à cet employé');
-        return of(null); // ✅ import { of } from 'rxjs'
-      }
+      // Si on a un utilisateur, on le supprime, sinon on passe à la suite
+      return userId ? this.employeService.deleteUser(userId) : of(null);
+    }),
+    switchMap(() => {
+      return soldeId ? this.employeService.deleteSolde(soldeId) : of(null);
+    }),
+    catchError(err => {
+      console.error("Erreur dans la chaîne de suppression:", err);
+      return of(null);
     })
   ).subscribe({
     next: () => {
-      console.log('Suppression totale réussie (Employé + Compte)');
-      this.loadEmployes();
-      this.cancelDelete();
-    },
-    error: (err) => {
-      console.error('Erreur lors de la suppression:', err);
-      if (err.error?.error) {
-        console.error('Détail Strapi:', err.error.error.message);
-      }
-      this.loadEmployes();
+      console.log('Suppression totale réussie');
+      this.loadEmployes(); 
       this.cancelDelete();
     }
   });
 }
+
 
    loadEmployes(): void {
   this.employeService.GetAll().subscribe((res) => {
     this.employes = res.data;
     console.log('Nouveau total des employés:', this.employes.length);
   });
+
+   this.employeService.getSoldes().subscribe((res) => {
+    this.soldes = res.data;
+    console.log('Nouveau total des soldes:', this.soldes.length);
+  });
+
+
 }
 
 }

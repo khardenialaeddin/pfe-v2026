@@ -38,6 +38,15 @@
     },
     "type": {
       "type": "string"
+    },
+    "employe": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe.employe",
+      "inversedBy": "conges"
+    },
+    "commentaire_admin": {
+      "type": "string"
     }
   }
 }

@@ -19,6 +19,12 @@
     },
     "sans_solde": {
       "type": "string"
+    },
+    "employe": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::employe.employe",
+      "inversedBy": "type_conge"
     }
   }
 }
