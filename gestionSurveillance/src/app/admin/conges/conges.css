@@ -246,7 +246,7 @@
   box-shadow: 0 0 0 3px rgba(239, 75, 107, 0.4);
 }
 
-    /* ========== MAIN CONTENT ========== */
+    /* ========== MAIN CONTENT ======================================================= */
     .main-content {
       flex: 1;
       padding: 32px 40px;
@@ -275,7 +275,7 @@
       padding-bottom: 12px;
     }
 
-    /* Cartes de statistiques */
+    /* Cartes de statistiques ***********************************************************/
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -307,221 +307,444 @@
       margin-top: 6px;
     }
 
-    /* Barre de recherche */
-    .search-bar {
-      max-width: 500px;
-      margin-bottom: 32px;
-    }
+        /* ----- Barre de recherche ----- */
 
-    .search-wrapper {
-      display: flex;
-      align-items: center;
-      background: white;
-      border: 1px solid #e2e9f2;
-      border-radius: 60px;
-      padding: 0 20px;
-      transition: 0.2s;
-    }
+.search-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 20px;
+    background-color: #ffffff;
+    border: 1px solid #eef2f6;
+    margin-bottom: 1rem;
+    border-radius: 12px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
 
-    .search-wrapper:focus-within {
-      border-color: #3a4bf0;
-      box-shadow: 0 0 0 4px rgba(58, 75, 240, 0.1);
-    }
+/* Barre de recherche (partie gauche) */
+.search-bar {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    background: #ffffff;
+    border: 1px solid #dce4ed;
+    border-radius: 8px;
+    margin-right: 1rem;
+    padding: 8px;
+    transition: border-color 0.3s;
+}
 
-    .search-wrapper i {
-      color: #8f9bb5;
-      font-size: 1.2rem;
-    }
+.search-bar:focus-within {
+    border-color: #3b4252; 
+}
 
-    .search-wrapper input {
-      width: 100%;
-      padding: 16px 12px;
-      border: none;
-      background: transparent;
-      font-size: 1rem;
-      outline: none;
-    }
+.search-bar i {
+    color: #94a3b8; /* Couleur de l'icône loupe */
+    margin-right: 10px;
+    font-size: 16px;
+}
 
-    .search-wrapper input::placeholder {
-      color: #a7b2ce;
-    }
+.search-bar input {
+    border: none;
+    outline: none;
+    width: 100%;
+    font-size: 15px;
+    color: #64748b;
+}
 
-    /* Liste des demandes de congés */
-    .requests-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
+.search-bar input::placeholder {
+    color: #94a3b8;
+}
 
-    .leave-card {
-      background: white;
-      border-radius: 24px;
-      padding: 24px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
-      border: 1px solid #edf2f9;
-      transition: transform 0.15s;
-    }
+/* Groupe des onglets/filtres (partie droite) */
+.filter-tabs {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
 
-    .leave-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.04);
-    }
+.filter-tab {
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+}
 
-    .card-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      align-items: center;
-      justify-content: space-between;
-    }
+/* État : TOUS (Sombre) */
+.filter-tab.active {
+    background-color: #0f172a; /* Bleu très foncé / Noir */
+    color: white;
+}
 
-    .employee-info {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      min-width: 250px;
-    }
+/* État : EN ATTENTE (Bleu clair) */
+.filter-tab:nth-child(2) {
+    background-color: #eff6ff;
+    color: #2563eb;
+}
 
-    .avatar {
-      width: 56px;
-      height: 56px;
-      background: #3a4bf0;
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 1.3rem;
-      color: white;
-      box-shadow: 0 6px 12px rgba(58, 75, 240, 0.2);
-    }
+/* État : APPROUVÉS (Vert clair) */
+.filter-tab:nth-child(3) {
+    background-color: #f0fdf4;
+    color: #16a34a;
+}
 
-    .employee-details h4 {
-      font-size: 1.2rem;
-      font-weight: 600;
-      color: #1c1e2b;
-    }
+/* État : REFUSÉS (Rouge clair) */
+.filter-tab:nth-child(4) {
+    background-color: #fef2f2;
+    color: #dc2626;
+}
 
-    .employee-details .emp-id {
-      color: #7f85a9;
-      font-size: 0.85rem;
-    }
+/* Effet au survol pour l'interactivité */
+.filter-tab:hover {
+    opacity: 0.8;
+    transform: translateY(-1px);
+}
 
-    .status-badge {
-      padding: 6px 14px;
-      border-radius: 40px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      background: #fff0d9;
-      color: #b45b0a;
-      white-space: nowrap;
-    }
+    /* Liste des demandes de congés***************************************************** */
 
-    .leave-type {
-      background: #f0f4fe;
-      color: #3a4bf0;
-      padding: 4px 12px;
-      border-radius: 40px;
-      font-size: 0.85rem;
-      font-weight: 500;
-    }
 
-    .dates {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-      color: #2d3042;
-    }
+/* --- Conteneur Principal --- */
+.requests-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  background-color: #f8fafc;
+}
 
-    .date-range {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: #f2f5f9;
-      padding: 6px 14px;
-      border-radius: 40px;
-    }
+/* --- Style de la Carte --- */
+.leave-card {
+  background: white;
+  border: 1px solid #d1e1f8; /* Bordure bleue très claire par défaut */
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+  position: relative;
+}
 
-    .date-range i {
-      color: #7f85a9;
-    }
+/* --- États de Bordures Dynamiques (Photos Sophie Bernard) --- */
+.leave-card.card-status-approved {
+  border: 2px solid #bbf7d0 !important; /* Vert pastel */
+}
 
-    .days {
-      font-weight: 600;
-      color: #1c1e2b;
-    }
+.leave-card.card-status-rejected {
+  border: 2px solid #fecaca !important; /* Rouge pastel */
+}
 
-    .reason {
-      margin: 16px 0 12px;
-      padding: 16px;
-      background: #f8fafd;
-      border-radius: 16px;
-      color: #2d3042;
-      line-height: 1.5;
-      border: 1px solid #edf2f9;
-    }
+/* --- Header Profil --- */
+.card-header-row {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
 
-    .reason p {
-      margin-top: 6px;
-      color: #4a4e6b;
-    }
+.avatar-container {
+  width: 48px;
+  height: 48px;
+  background: #f1f5f9;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  margin-right: 16px;
+}
 
-    .submitted {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: #7f85a9;
-      font-size: 0.9rem;
-      margin-bottom: 16px;
-    }
+.profile-text h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1e293b;
+}
 
-    .action-buttons {
-      display: flex;
-      gap: 12px;
-      justify-content: flex-end;
-    }
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
 
-    .btn-approve {
-      background: #e3f5e9;
-      color: #1f8b4c;
-      border: none;
-      border-radius: 40px;
-      padding: 10px 24px;
-      font-weight: 600;
-      font-size: 0.9rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      cursor: default;
-      transition: background 0.2s;
-    }
+/* --- Badges & Tags --- */
+.id-badge {
+  background: #e2e8f0;
+  color: #64748b;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 
-    .btn-approve:hover {
-      background: #c8e6d0;
-    }
+.status-pill {
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Assurez-vous d'avoir ces styles */
+.status-pill {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
 
-    .btn-reject {
-      background: #fee9e7;
-      color: #c23d3d;
-      border: none;
-      border-radius: 40px;
-      padding: 10px 24px;
-      font-weight: 600;
-      font-size: 0.9rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      cursor: default;
-      transition: background 0.2s;
-    }
+.status-pill.pending {
+    background-color: #fef3c7;
+    color: #d97706; /* Orange/Ambre */
+}
 
-    .btn-reject:hover {
-      background: #fcd4d0;
-    }
+.status-pill.approved {
+    background-color: #dcfce7;
+    color: #16a34a; /* Vert */
+}
 
-    @media (max-width: 900px) {
-      .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
+.status-pill.rejected {
+    background-color: #fee2e2;
+    color: #dc2626; /* Rouge */
+}
+
+
+.leave-category {
+  color: #3b82f6;
+  background: #eff6ff;
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+/* --- Barre d'infos Dates --- */
+.leave-info-bar-mini {
+  display: flex;
+  gap: 16px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+/* --- Section Motif --- */
+.reason-section {
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+}
+
+.reason-label {
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+
+.reason-text {
+  color: #475569;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* --- Zone Justificatif (Style Marie Martin) --- */
+.attachment-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.attachment-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #166534;
+  font-weight: 600;
+}
+
+.btn-download {
+  background-color: #00a843; /* Vert identique au bouton Approuver */
+  color: white;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+/* --- Dates et Commentaires --- */
+.submission-date {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 12px;
+}
+
+.admin-comment-section {
+  padding: 12px 0;
+  color: #166534;
+}
+
+.comment-header {
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.comment-text {
+  margin: 0;
+  padding-left: 28px;
+  color: #475569;
+}
+
+/* --- Boutons d'Action Larges (Jean Dupont) --- */
+.action-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.btn-approve, .btn-reject {
+  height: 48px;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: white;
+  cursor: pointer;
+}
+
+.btn-approve { background-color: #00a843; } /* Vert Photo */
+.btn-reject { background-color: #e60000; }  /* Rouge Photo */
+
+
+
+
+/******************************************************************************************/
+/* Le fond qui couvre tout l'écran */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.6); /* Bleu très foncé transparent */
+  backdrop-filter: blur(4px); /* Effet de flou sur l'arrière-plan */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  animation: fadeIn 0.2s ease-out;
+}
+
+/* La carte du pop-up */
+.modal-card {
+  background: #ffffff;
+  width: 90%;
+  max-width: 450px;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  transform: translateY(0);
+  animation: slideUp 0.3s ease-out;
+}
+
+.modal-title {
+  font-size: 1.4rem;
+  color: #1e293b;
+  font-weight: 700;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.modal-subtitle {
+  color: #64748b;
+  text-align: center;
+  line-height: 1.6;
+  margin-bottom: 24px;
+}
+
+.duration-badge {
+  display: inline-block;
+  background: #f1f5f9;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  color: #334155;
+  margin-top: 8px;
+}
+
+/* Style du champ commentaire */
+.form-group label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 100px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  font-family: inherit;
+  resize: none;
+  transition: border 0.2s;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+/* Actions */
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.modal-actions button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.btn-secondary { background: #f1f5f9; color: #475569; }
+.btn-success { background: #10b981; color: white; }
+.btn-danger { background: #ef4444; color: white; }
+
+.btn-secondary:hover { background: #e2e8f0; }
+.modal-actions button:hover { transform: translateY(-2px); opacity: 0.9; }
+
+/* Animations */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }

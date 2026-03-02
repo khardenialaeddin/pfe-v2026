@@ -61,9 +61,17 @@ export class CongesService {
     );
   }
 
-  updateConge(id: string, congeData: any) {
-    return this.http.put(`${this.apiUrl}/${id}`, congeData, this.httpOptions);
-  }
+  // AVANT (Incorrect) : ${this.apiUrl}?populate=*/${id}
+// APRÈS (Correct) :
+updateConge(id: string | number, congeData: any): Observable<any> {
+  // L'ID doit être juste après /conges/
+  return this.http.put(`http://localhost:1337/api/conges/${id}`, congeData, {
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${localStorage.getItem('token')}`
+    }
+  });
+}
 
 
 

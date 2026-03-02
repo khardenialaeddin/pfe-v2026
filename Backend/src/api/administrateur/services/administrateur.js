@@ -1,3 +1,3 @@
-'use strict';
+﻿'use strict';
 const { createCoreService } = require('@strapi/strapi').factories;
 module.exports = createCoreService('api::administrateur.administrateur');

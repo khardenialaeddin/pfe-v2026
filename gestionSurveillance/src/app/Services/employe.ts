@@ -65,14 +65,12 @@ createSoldeInitial(employeId: number, soldeData: any): Observable<any> {
   return this.http.post(soldeUrl, payload, this.httpOptions);
 }
 
+// Dans employe.service.ts
 updateSolde(soldeId: any, soldeData: any): Observable<any> {
   const soldeUrl = `http://localhost:1337/api/type-conges/${soldeId}`;
+  
   const payload = {
-    data: {                         
-      paye: soldeData.paye,
-      maladie: soldeData.maladie,
-      sans_solde: soldeData.sans_solde
-    }
+    data: soldeData 
   };
   return this.http.put(soldeUrl, payload, this.httpOptions);
 }

@@ -49,13 +49,15 @@
             <span class="badge">3</span>
           </a>
         </li>
-        <!-- Demandes de congés (3) -->
-        <li class="nav-item active">
-          <a class="nav-link">
-            <i class="bi bi-calendar-event"></i>
-            <span>Demandes de congés</span>
-            <span class="badge">3</span>
-          </a>
+       <li class="nav-item active">
+        <a class="nav-link">
+          <i class="bi bi-calendar-event"></i>
+          <span>Demandes de congés</span>
+          
+          <span class="badge" *ngIf="getEnAttenteCount() > 0">
+            {{ getEnAttenteCount() }}
+          </span>
+        </a>
         </li>
         <!-- Surveillance -->
         <li class="nav-item">
@@ -93,112 +95,152 @@
     <!-- Statistiques -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-value">5</div>
+        <div class="stat-value">{{conges.length }}</div>
         <div class="stat-label">Total demandes</div>
       </div>
       <div class="stat-card">
-        <div class="stat-value">3</div>
+        <div class="stat-value">{{getEnAttenteCount()}}</div>
         <div class="stat-label">En attente</div>
       </div>
       <div class="stat-card">
-        <div class="stat-value">1</div>
+        <div class="stat-value">{{getApprouvesCount()}}</div>
         <div class="stat-label">Approuvés</div>
       </div>
       <div class="stat-card">
-        <div class="stat-value">1</div>
+        <div class="stat-value">{{getRefusesCount()}}</div>
         <div class="stat-label">Refusés</div>
       </div>
     </div>
 
-    <!-- Barre de recherche -->
+   <!-- Barre de recherche et filtres (exactement comme sur l'image) -->
+  <div class="search-section">
     <div class="search-bar">
-      <div class="search-wrapper">
-        <i class="bi bi-search"></i>
-        <input type="text" placeholder="Rechercher par nom d'employé ou motif...">
-      </div>
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" placeholder="Rechercher une demande...">
     </div>
+    <div class="filter-tabs">
+      <span class="filter-tab active">Tous</span>
+      <span class="filter-tab">En attente</span>
+      <span class="filter-tab">Approuvés</span>
+      <span class="filter-tab">Refusés</span>
+    </div>
+  </div>
+  
 
     <!-- Liste des demandes -->
-    <div class="requests-grid">
-      <!-- Demande 1 : Jean Dupont -->
-      <div class="leave-card">
-        <div class="card-row">
-          <div class="employee-info">
-            <div class="avatar">JD</div>
-            <div class="employee-details">
-              <h4>Jean Dupont</h4>
-              <div class="emp-id">EMP001</div>
-            </div>
+<div class="requests-grid">
+<div class="leave-card" *ngFor="let conge of conges" 
+     [class.card-status-approved]="conge.statut === 'Approuvé'"
+     [class.card-status-rejected]="conge.statut === 'Réfusé'">
+    
+    <div class="card-header-row">
+        <div class="avatar-container">
+          <span class="emoji-icon" [ngSwitch]="conge.type">
+            <span *ngSwitchCase="'paye'">🏖️</span>
+            <span *ngSwitchCase="'maladie'">🤒</span>
+            <span *ngSwitchCase="'sans-solde'">💼</span>
+            <span *ngSwitchDefault>📝</span>
+          </span>
+        </div>
+        <div class="profile-text">
+          <div class="name-line">
+            <h4>{{ conge.employe?.nomComplet }}</h4>
+            <span class="id-badge">{{ conge.employe?.matricule }}</span>
+            
+            <span class="status-pill" [ngClass]="{
+              'pending': conge.statut === 'En attente',
+              'approved': conge.statut === 'Approuvé',
+              'rejected': conge.statut === 'Réfusé'
+            }">
+              <i class="bi" [ngClass]="{
+                'bi-clock': conge.statut === 'En attente',
+                'bi-check-circle': conge.statut === 'Approuvé',
+                'bi-x-circle': conge.statut === 'Réfusé'
+              }"></i> 
+              {{ conge.statut }}
+            </span>
           </div>
-          <span class="status-badge">En attente</span>
-          <span class="leave-type"><i class="bi bi-briefcase"></i> Congé payé</span>
-        </div>
-
-        <div class="dates">
-          <div class="date-range">
-            <i class="bi bi-calendar3"></i>
-            <span>15/03/2026 - 22/03/2026</span>
+          <div class="leave-category">Congé {{ conge.type }}</div>
+          
+          <div class="leave-info-bar-mini">
+             <i class="bi bi-calendar3"></i> Du {{ conge.dateDebut | date:'dd/MM/yyyy' }} au {{ conge.dateFin | date:'dd/MM/yyyy' }}
+             <span class="duration-tag"><i class="bi bi-clock-history"></i> {{ calculerJours(conge.dateDebut, conge.dateFin) }} jours</span>
           </div>
-          <div class="days">
-            <i class="bi bi-sun"></i> 8 jours
-          </div>
-        </div>
-
-        <div class="reason">
-          <i class="bi bi-chat-quote"></i> Motif:
-          <p>Vacances en famille à la montagne. Réservation effectuée depuis décembre.</p>
-        </div>
-
-        <div class="submitted">
-          <i class="bi bi-clock-history"></i> Soumis le 18/02/2026
-        </div>
-
-        <div class="action-buttons">
-          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
-          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
-        </div>
-      </div>
-
-      <!-- Deuxième exemple : Sophie Martin -->
-      <div class="leave-card">
-        <div class="card-row">
-          <div class="employee-info">
-            <div class="avatar">SM</div>
-            <div class="employee-details">
-              <h4>Sophie Martin</h4>
-              <div class="emp-id">EMP008</div>
-            </div>
-          </div>
-          <span class="status-badge">Approuvée</span>
-          <span class="leave-type"><i class="bi bi-briefcase"></i> RTT</span>
-        </div>
-
-        <div class="dates">
-          <div class="date-range">
-            <i class="bi bi-calendar3"></i>
-            <span>10/03/2026 - 12/03/2026</span>
-          </div>
-          <div class="days">
-            <i class="bi bi-sun"></i> 3 jours
-          </div>
-        </div>
-
-        <div class="reason">
-          <i class="bi bi-chat-quote"></i> Motif:
-          <p>RTT (sans motif spécifique).</p>
-        </div>
-
-        <div class="submitted">
-          <i class="bi bi-clock-history"></i> Soumis le 01/03/2026
-        </div>
-
-        <div class="action-buttons">
-          <!-- On garde les boutons même si déjà approuvée, mais on pourrait les désactiver. Pour l'exemple on les laisse. -->
-          <button class="btn-approve" disabled style="opacity:0.5; cursor:not-allowed;"><i class="bi bi-check-circle"></i> Approuver</button>
-          <button class="btn-reject" disabled style="opacity:0.5; cursor:not-allowed;"><i class="bi bi-x-circle"></i> Refuser</button>
-        </div>
       </div>
     </div>
+
+    <div class="reason-section">
+      <div class="reason-label">Motif :</div>
+      <p class="reason-text">{{ conge.raison }}</p>
+    </div>
+
+    <div class="attachment-box" *ngIf="conge.justificatif">
+      <div class="attachment-info">
+        <i class="bi bi-file-earmark-check"></i>
+        <span>Justificatif médical fourni</span>
+      </div>
+      <a [href]="getAttachmentUrl(conge.justificatif.url)" target="_blank" class="btn-download">
+        <i class="bi bi-download"></i> Télécharger
+      </a>
+    </div>
+
+    <div class="submission-date">
+      Soumis le {{ conge.dateDemande | date:'dd/MM/yyyy' }} 
+      <span *ngIf="conge.updatedAt && conge.statut !== 'En attente'"> 
+        • Traité le {{ conge.updatedAt | date:'dd/MM/yyyy' }}
+      </span>
+    </div>
+
+    <div class="admin-comment-section" *ngIf="conge.statut !== 'En attente' && conge.commentaire_admin">
+       <div class="comment-header">
+         <i class="bi bi-chat-left-text"></i> Votre commentaire :
+       </div>
+       <p class="comment-text">{{ conge.commentaire_admin }}</p>
+    </div>
+
+   <div class="action-buttons" *ngIf="conge.statut === 'En attente'">
+      <button class="btn-approve" (click)="openDialog(conge, 'approuver')">
+        <i class="bi bi-check2-circle"></i> Approuver
+      </button>
+      <button class="btn-reject" (click)="openDialog(conge, 'refuser')">
+        <i class="bi bi-x-circle"></i> Refuser
+      </button>
+    </div>
+  </div>
+</div>
+
+
+
+
+<!------------------------------------------------------------------------>
+
+<div class="modal-overlay" *ngIf="displayModal" (click)="closeDialog()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-content">
+      <h2 class="modal-title">
+        {{ modeAction === 'approuver' ? 'Approuver la demande' : 'Refuser la demande' }}
+      </h2>
+      
+      <p class="modal-subtitle">
+        Demande de <strong>{{ nom }}</strong> pour <strong>{{ jours }} jours</strong>
+      </p>
+
+      <div class="form-group">
+        <label>Commentaire</label>
+        <textarea [(ngModel)]="commentaireAdmin" placeholder="Note pour l'employé..."></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" (click)="displayModal = false">Annuler</button>
+        <button [ngClass]="modeAction === 'approuver' ? 'btn-success' : 'btn-danger'" (click)="confirmer()">
+          Confirmer {{ modeAction === 'approuver' ? 'l\'approbation' : 'le refus' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
   </main>
 </body>
 </html>
