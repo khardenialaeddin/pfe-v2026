@@ -1,5 +1,5 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, Inject, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, NgZone, PLATFORM_ID, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClientModule } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -9,12 +9,17 @@ import { catchError, switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { MailService } from '../../mail-service';
 import { Employe } from '../../Models/Employe';
-import id from '@angular/common/locales/extra/id';
+import { Affectation } from '../../Services/affectation';
+import { SocketService } from '../../Services2/socket-service';
+import { CustomNotification } from '../../custom-notification/custom-notification';
+import { CalendrierPresence } from '../../calendrier-presence/calendrier-presence';
 
 
 @Component({
   selector: 'app-employes',
-  imports: [CommonModule, FormsModule,HttpClientModule,CardEmp],
+  imports: [CommonModule, FormsModule, HttpClientModule, CardEmp,CustomNotification,
+    CalendrierPresence
+  ],
   templateUrl: './employes.html',
   styleUrl: './employes.css',
 })
@@ -22,18 +27,27 @@ export class Employes {
 
   user: any = {};
   displayModal: boolean = false;
+  message: string = '';
 
-localisation: string = '';
-department: string = ''; 
-nomComplet: string = '';
-position: string = '';
-email: string = '';
-phone: string = '';
-newEmployeData: any = {};
+  localisation: string = '';
+  department: string = '';
+  nomComplet: string = '';
+  position: string = '';
+  email: string = '';
+  phone: string = '';
+  newEmployeData: any = {};
+  affectations:any;
+
+  displayEditModal = false;
+  selectedEmployee: any = {};
 
 
-employes: any[] = [];
-soldes: any[] = [];
+  searchTerm: string = '';
+  selectedDept: string = '';
+  allEmployes: any[] = [];
+  employes: any[] = [];
+  soldesConges: any[] = [];
+  soldesPauses: any[] = [];
 
   idemploye: string = '';
   ARTtId: string = '';
@@ -41,13 +55,21 @@ soldes: any[] = [];
 
   showDeleteConfirm: boolean = false;
   employeToDelete: Employe | null = null;
+  showAffecteWarning: boolean = false;
+  projetsAffectes: any[] = [];
 
+  showCalendrier = false;
+  employeSelectionne: any = null;
 
-  constructor(private MailService: MailService,
+  constructor(private socketService: SocketService,
+      private ngZone: NgZone,
+      private cdr: ChangeDetectorRef,
+    private Affectation : Affectation,
+    private MailService: MailService,
     private router: Router,
     private employeService: EmployeService,
     @Inject(PLATFORM_ID) private platformId: Object
-  
+
   ) {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
@@ -58,19 +80,20 @@ soldes: any[] = [];
     }
   }
 
-  ToDashbord(){this.router.navigate(['/admin/dashboard']);}
+  ToDashbord() { this.router.navigate(['/admin/dashboard']); }
 
-  ToSurveillance(){}
+  ToSurveillance() { }
 
-  ToConges(){this.router.navigate(['/admin/conges']);}
+  ToConges() { this.router.navigate(['/admin/conges']); }
 
-  toPauses(){this.router.navigate(['/admin/pauses']);}
+  toPauses() { this.router.navigate(['/admin/pauses']); }
 
-  toProjets(){this.router.navigate(['/admin/projets']);}
+  toProjets() { this.router.navigate(['/admin/projets']); }
 
-  toNotifications(){ this.router.navigate(['/admin/notifications']);}
+  toNotifications() { this.router.navigate(['/admin/notifications']); }
 
-   //log out 
+  /////////////////log out //////////////////////////////////////////////////////////////
+
   logout() {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem('user');
@@ -79,7 +102,8 @@ soldes: any[] = [];
     }
   }
 
-
+  ////////////////////ngOnInit/////////////////////////////////////////////////////////////////////
+    @ViewChild('notif') notification!: CustomNotification
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
@@ -87,22 +111,84 @@ soldes: any[] = [];
       if (!this.user) {
         this.router.navigate(['/login']);
       }
+      this.loadEmployes();
 
-      this.employeService.GetAll().subscribe({
-      next: (res) => {
-        this.employes = res.data;
-      },
-      error: (err) => {
-        console.error('Error loading employes:', err);
-        this.employes = [];
-      }
-    });
+       this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
+        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
+        this.ngZone.run(() => {
+          const nouveauConge = {
+            ...data,
+            employe: {
+              nomComplet: data.employeNom,
+              id: data.employeId,
+              matricule: data.matricule,
+            },
+            statut: 'En attente',
+            dateDemande: new Date().toISOString(),
+            type: data.type,
+            dateDebut: data.dateDebut,
+            dateFin: data.dateFin,
+            raison: data.raison,
+            documentId: data.documentId,
+          };
+          if (this.notification) {
+            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
+          }
 
+          // Force la détection de changements
+          this.cdr.detectChanges();
+        });
+      });
 
     }
   }
 
-   showDialog() {
+  // Modifier loadEmployes — resynchroniser allEmployes aussi
+  loadEmployes(): void {
+    this.employeService.GetAll().subscribe((res) => {
+      this.allEmployes = res.data;
+      this.employes = [...this.allEmployes];
+      this.filterEmployes(); // réappliquer les filtres en cours
+      console.log('Nouveau total des employés:', this.employes.length);
+    });
+
+    this.employeService.getSoldes().subscribe((res) => {
+      this.soldesConges = res.data;
+      console.log('Nouveau total des soldes congés :', this.soldesConges.length);
+    });
+
+    this.Affectation.getAll().subscribe((res) => {
+      this.affectations = res.data;
+      console.log('Nouveau total des affectations:', this.affectations.length);
+    });
+  }
+
+  // Méthode de filtrage
+  filterEmployes(): void {
+    const term = this.searchTerm.toLowerCase().trim();
+    const dept = this.selectedDept;
+
+    this.employes = this.allEmployes.filter(emp => {
+      const fullName = `${emp.nomComplet ?? ''}`.toLowerCase();
+
+      const matchSearch = !term || fullName.includes(term);
+      const matchDept = !dept || emp.departement === dept;
+
+      return matchSearch && matchDept;
+    });
+  }
+
+  // (optionnel) reset complet
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.selectedDept = '';
+    this.employes = [...this.allEmployes];
+  }
+
+  /////////////////dialogue d'ajout///////////////////////////////////////////////////////
+
+  showDialog() {
     this.displayModal = true;
   }
 
@@ -124,158 +210,245 @@ soldes: any[] = [];
     this.position = '';
     this.department = '';
     this.localisation = '';
+    this.message = '';
   }
 
-
- saveEmployee() {
-
-  const generatedPassword = this.phone + "iowatch";
-
-  const userPayload = {
-    username: this.nomComplet.replace(/\s/g, '').toLowerCase(),
-    email: this.email,
-    password: generatedPassword,
-    blocked: false,
-    confirmed: true,
-    role: 1,
-    fonction: 'Employe'
-  };
-
-  const soldePayload = {
-    paye: 18,
-    maladie: 6,
-    sans_solde: 'illimité'
-  };
-
-  let employeCreatedId: number; 
-
-  this.employeService.createUser(userPayload).pipe(
-    switchMap((userCreated) => {
-      console.log('Utilisateur créé, ID:', userCreated.id);
-
-      this.newEmployeData = {
-        nomComplet: this.nomComplet,
-        departement: this.department,
-        localisation: this.localisation,
-        poste: this.position,
-        statut: 'Actif',
-        phone: this.phone,
-      };
-      return this.employeService.addEmploye(this.newEmployeData, userCreated.id);
-    }),
-
-    switchMap((employeRes) => {
-      console.log('Employé créé:', employeRes);
-      
-      employeCreatedId = employeRes?.data?.id;
-      console.log('Employé créé ID:', employeCreatedId, '— création du solde...');
-
-      if (!employeCreatedId) {
-        console.warn('ID employé manquant, solde ignoré');
-        return of(null);
-      }
-      console.log('Solde créé pour employé ID:', employeCreatedId , 'soldeData:', soldePayload);
-      return this.employeService.createSoldeInitial(employeCreatedId, soldePayload);
-      
-    })
-  ).subscribe({
-    next: (res) => {
-      console.log('Processus complet : Utilisateur + Employé + Solde créés');
-      this.MailService.sendAccountEmail(this.email, this.nomComplet, generatedPassword);
-      this.loadEmployes();
-      this.closeDialog();
-    },
-    error: (err) => {
-      console.error('Erreur création employé:', err);
-      if (err.error?.error) {
-        console.error('Détail Strapi:', err.error.error.message);
-      }
+saveEmployee() {
+    if (!this.nomComplet || !this.email || !this.phone) {
+      this.message = "Veuillez remplir tous les champs obligatoires.";
+      return;
     }
-  });
+
+    const emailExists = this.employes.some((e: any) => e.compte.email === this.email);
+    const phoneExists = this.employes.some((e: any) => e.phone === this.phone);
+
+    if (emailExists) {
+      this.message = "Cet email est déjà utilisé par un autre compte.";
+      return;
+    }
+
+    if (phoneExists) {
+      this.message = "Ce numéro de téléphone est déjà enregistré.";
+      return;
+    }
+
+    this.message = "";
+
+    const generatedPassword = this.phone + "iowatch";
+
+    const userPayload = {
+      username: this.nomComplet.replace(/\s/g, '').toLowerCase(),
+      email: this.email,
+      password: generatedPassword,
+      blocked: false,
+      confirmed: true,
+      role: 1,
+      fonction: 'Employe'
+    };
+
+    const soldeCongePayload = {
+      paye: 18,
+      maladie: 6,
+      sans_solde: 'illimité'
+    };
+
+    let employeCreatedId: number;
+
+    this.employeService.createUser(userPayload).pipe(
+      switchMap((userCreated) => {
+        console.log('Utilisateur créé, ID:', userCreated.id);
+        this.newEmployeData = {
+          nomComplet: this.nomComplet,
+          departement: this.department,
+          localisation: this.localisation,
+          poste: this.position,
+          statut: 'Inactif',
+          phone: this.phone,
+        };
+        return this.employeService.addEmploye(this.newEmployeData, userCreated.id);
+      }),
+
+      switchMap((employeRes) => {
+        employeCreatedId = employeRes?.data?.id;
+        console.log('Employé créé ID:', employeCreatedId, '— création du solde congé...');
+
+        if (!employeCreatedId) {
+          console.warn('ID employé manquant, solde ignoré');
+          return of(null);
+        }
+        return this.employeService.createSoldeInitial(employeCreatedId, soldeCongePayload);
+      }),
+
+    ).subscribe({
+      next: () => {
+        console.log('Processus complet : Utilisateur + Employé + Soldes créés ( congés + pauses ) ');
+        this.MailService.sendAccountEmail(this.email, this.nomComplet, generatedPassword);
+        this.loadEmployes();
+        this.closeDialog();
+      },
+      error: (err) => {
+        console.error('Erreur création employé:', err);
+        if (err.error?.error) {
+          console.error('Détail Strapi:', err.error.error.message);
+        }
+      }
+    });
+  }
+
+  //////////////dialogue de modification //////////////////////////////////////////////////
+
+  onEditEmployee(emp: any) {
+    this.selectedEmployee = emp;
+    this.displayEditModal = true;
+    console.log(this.selectedEmployee)
+  }
+
+  updateEmployee() {
+    const id = this.selectedEmployee.documentId;
+    const updateData = {
+      nomComplet: this.selectedEmployee.nomComplet,
+      phone: this.selectedEmployee.phone,
+      poste: this.selectedEmployee.poste,
+      departement: this.selectedEmployee.departement,
+      localisation: this.selectedEmployee.localisation
+    };
+
+    this.employeService.updateEmploye(id, updateData).subscribe({
+      next: () => {
+        this.loadEmployes(); // Recharger la liste
+        this.closeEditDialog();
+      },
+      error: (err) => {
+        this.message = "Erreur lors de la mise à jour.";
+      }
+    });
+  }
+
+  closeEditDialog() {
+    this.displayEditModal = false;
+    this.message = '';
+  }
+
+  closeEditDialogOnOverlay(event: MouseEvent): void {
+    const target = event.target as HTMLElement;
+
+    if (target.classList.contains('modal-overlay')) {
+      this.closeEditDialog();
+    }
+  }
+
+  //////////////////calendrier de l'employe /////////////////////////////////////////////////
+
+onViewCalendar(emp: any) {
+  this.employeSelectionne = emp;
+  this.showCalendrier = true;
+}
+
+closeCalendrier(event: any) {
+  if (event.target.classList.contains('cal-overlay')) {
+    this.showCalendrier = false;
+  }
 }
 
 
-  onEditEmployee(emp: any) {
-    console.log('Edition de', emp);
-  }
+  ////////////////delete employe dialogue /////////////////////////////////////////////////
 
-  onViewCalendar(emp: any) {
-    console.log('Calendrier de', emp);
-  }
-
-  onSuspendEmployee(emp: any) {
-    console.log('Suspension de', emp);
-  }
-
-  onDeleteEmployee(emp: any) {
-   this.employeToDelete = emp;
-  this.showDeleteConfirm = true;
-  }
+  onDeleteEmployee(emp: any): void {
+  const affectations = this.affectations || [];
   
+  const affectationsEmploye = affectations.filter(
+    (a: any) => a.employe?.id === emp.id
+  );
+
+  console.log('=== emp.id ===', emp.id);
+  console.log('=== affectations de cet employé ===', affectationsEmploye);
+
+  if (affectationsEmploye.length > 0) {
+    this.projetsAffectes = affectationsEmploye
+      .map((a: any) => a.projet)
+      .filter((p: any) => p !== null && p !== undefined);
+
+    console.log('=== projets affectés ===', this.projetsAffectes);
+    this.showAffecteWarning = true;
+    return;
+  }
+
+  this.employeToDelete = emp;
+  this.showDeleteConfirm = true;
+}
+
   // Annuler
   cancelDelete() {
     this.showDeleteConfirm = false;
     this.employeToDelete = null;
   }
- 
-  
-confirmDelete() {
-  if (!this.employeToDelete) return;
 
-  const employe = this.employes.find(emp => emp.id === this.employeToDelete?.id);
-  const solde = this.soldes.find(s => s.employe?.id === this.employeToDelete?.id);
 
-  if (!employe) {
-    console.error("Employé introuvable");
-    return;
-  }
+  confirmDelete() {
+    if (!this.employeToDelete) return;
+
+    const employe = this.employes.find(emp => emp.id === this.employeToDelete?.id);
+    const soldeConges = this.soldesConges.find(s => s.employe?.id === this.employeToDelete?.id);
+    const soldePause = this.soldesPauses.find(s => s.employe?.id === this.employeToDelete?.id);
+
+    if (!employe) {
+      console.error("Employé introuvable");
+      return;
+    }
+
 
     console.log("Employé trouvé:", employe);
-    console.log("Solde associé:", solde);
+    console.log("Solde congés associé:", soldeConges);
+    console.log("Solde pauses associé:", soldePause);
     console.log("Démarrage de la suppression pour l'employé ID:", employe);
     console.log("Démarrage de la suppression pour le solde ID:", this.employeToDelete);
 
 
-  const docId = employe.documentId;
-  const userId = employe.compte?.id;
-  const soldeId = employe.type_conge?.documentId; 
+    const docId = employe.documentId;
+    const userId = employe.compte?.id;
+    const soldeCongeId = employe.type_conge?.documentId;
+    const soldePauseId = employe.soldes_pause?.documentId;
 
-  console.log(`Démarrage suppression - Employé: ${docId}, User: ${userId}, Solde: ${soldeId}`);
+    console.log(`Démarrage suppression - Employé: ${docId}, User: ${userId}, Solde Congés: ${soldeCongeId}, Solde Pauses: ${soldePauseId}`);
 
-  this.employeService.deleteEmploye(docId).pipe(
-    switchMap(() => {
-      // Si on a un utilisateur, on le supprime, sinon on passe à la suite
-      return userId ? this.employeService.deleteUser(userId) : of(null);
-    }),
-    switchMap(() => {
-      return soldeId ? this.employeService.deleteSolde(soldeId) : of(null);
-    }),
-    catchError(err => {
-      console.error("Erreur dans la chaîne de suppression:", err);
-      return of(null);
-    })
-  ).subscribe({
-    next: () => {
-      console.log('Suppression totale réussie');
-      this.loadEmployes(); 
-      this.cancelDelete();
+    this.employeService.deleteEmploye(docId).pipe(
+      switchMap(() => {
+        // Si on a un utilisateur, on le supprime, sinon on passe à la suite
+        return userId ? this.employeService.deleteUser(userId) : of(null);
+      }),
+      switchMap(() => {
+        return soldeCongeId ? this.employeService.deleteSolde(soldeCongeId) : of(null);
+      }),
+
+      catchError(err => {
+        console.error("Erreur dans la chaîne de suppression:", err);
+        return of(null);
+      })
+    ).subscribe({
+      next: () => {
+        console.log('Suppression totale réussie');
+        this.loadEmployes();
+        this.cancelDelete();
+      }
+    });
+  }
+
+  //////////////////////select des actions /////////////////////////////////////////////////
+ 
+  handleEmployeeAction(action: string, emp: any) {
+    switch (action) {
+      case 'edit':
+        this.onEditEmployee(emp);
+        break;
+      case 'calendar':
+        this.onViewCalendar(emp);
+        break;
+      case 'delete':
+        this.onDeleteEmployee(emp);
+        break;
     }
-  });
-}
+  }
 
 
-   loadEmployes(): void {
-  this.employeService.GetAll().subscribe((res) => {
-    this.employes = res.data;
-    console.log('Nouveau total des employés:', this.employes.length);
-  });
-
-   this.employeService.getSoldes().subscribe((res) => {
-    this.soldes = res.data;
-    console.log('Nouveau total des soldes:', this.soldes.length);
-  });
-
-
-}
 
 }

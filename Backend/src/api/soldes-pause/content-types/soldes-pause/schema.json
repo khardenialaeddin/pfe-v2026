@@ -1,0 +1,30 @@
+{
+  "kind": "collectionType",
+  "collectionName": "soldes_pauses",
+  "info": {
+    "singularName": "soldes-pause",
+    "pluralName": "soldes-pauses",
+    "displayName": "soldes_pauses"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "pauseRapide": {
+      "type": "integer"
+    },
+    "PauseDejeuner": {
+      "type": "integer"
+    },
+    "Autre": {
+      "type": "string"
+    },
+    "journee": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::journee.journee",
+      "mappedBy": "soldes_pause"
+    }
+  }
+}

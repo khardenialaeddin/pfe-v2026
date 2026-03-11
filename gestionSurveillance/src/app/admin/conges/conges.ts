@@ -1,29 +1,29 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Component, Inject, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, NgZone, PLATFORM_ID, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { EmployeService } from '../../Services/employe';
 import { CongesService } from '../../Services/conges';
-import { switchMap } from 'rxjs/internal/operators/switchMap';
-import { of } from 'rxjs';
+import { SocketService } from '../../Services2/socket-service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { CustomNotification } from '../../custom-notification/custom-notification';
 
 @Component({
   selector: 'app-conges',
-  imports: [CommonModule,FormsModule],
+  imports: [CommonModule, FormsModule, CustomNotification],
   templateUrl: './conges.html',
   styleUrl: './conges.css',
 })
 export class Conges {
-  
+
   user: any = {};
   employes: any[] = [];
-  selectedDemande:any;
-  commentaireAdmin:string='';
+  selectedDemande: any;
+  commentaireAdmin: string = '';
 
-  conge:any;
-  nom:any;
-  jours:any
+  conge: any;
+  nom: any;
+  jours: any
   modeAction: 'approuver' | 'refuser' | null = null;
 
   message: string = '';
@@ -32,39 +32,44 @@ export class Conges {
 
   type: string = 'paye';
 
-  searchTerm: string = '';
-  currentFilter: string = 'Tous';
+  searchQuery: string = '';
+  activeFilter: string = 'Tous';
 
-  conges:any[] = [];
+  conges: any[] = [];
 
 
-  constructor(private employeService: EmployeService,private congesService: CongesService,
-      private router: Router,@Inject(PLATFORM_ID) private platformId: Object
-            
-    ) {
-      if (isPlatformBrowser(this.platformId)) {
-        const userData = localStorage.getItem('user');
-        this.user = userData ? JSON.parse(userData) : null;
-        if (!this.user) {
-          this.router.navigate(['/login']);
-        }
+  constructor(
+    private employeService: EmployeService,
+    private congesService: CongesService,
+    private router: Router,
+    private socketService: SocketService,
+    private ngZone: NgZone,
+    private cdr: ChangeDetectorRef,
+    @Inject(PLATFORM_ID) private platformId: Object
+  ) {
+    if (isPlatformBrowser(this.platformId)) {
+      const userData = localStorage.getItem('user');
+      this.user = userData ? JSON.parse(userData) : null;
+      if (!this.user) {
+        this.router.navigate(['/login']);
       }
     }
+  }
 
 
-   ToEmployee(){this.router.navigate(['/admin/employes']);}
+  ToEmployee() { this.router.navigate(['/admin/employes']); }
 
-  ToSurveillance(){}
+  ToSurveillance() { }
 
-  ToDashbord(){this.router.navigate(['/admin/dashboard']);}
+  ToDashbord() { this.router.navigate(['/admin/dashboard']); }
 
-  toPauses(){this.router.navigate(['/admin/pauses']);}
+  toPauses() { this.router.navigate(['/admin/pauses']); }
 
-  toProjets(){this.router.navigate(['/admin/projets']);}
+  toProjets() { this.router.navigate(['/admin/projets']); }
 
-  toNotifications(){ this.router.navigate(['/admin/notifications']);}
+  toNotifications() { this.router.navigate(['/admin/notifications']); }
 
-   //log out 
+  ////////////log out /////////////////////////////////////////////////////////////////
   logout() {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem('user');
@@ -72,7 +77,8 @@ export class Conges {
       this.router.navigate(['/login']);
     }
   }
-  
+/////////////ng on init ///////////////////////////////////////////////////////
+  @ViewChild('notif') notification!: CustomNotification
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
@@ -80,53 +86,114 @@ export class Conges {
       if (!this.user) {
         this.router.navigate(['/login']);
       }
-      this.loadUserInfos();
+      this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
+        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
+        this.ngZone.run(() => {
+          const nouveauConge = {
+            ...data,
+            employe: {
+              nomComplet: data.employeNom,
+              id: data.employeId,
+              matricule: data.matricule,
+            },
+            statut: 'En attente',
+            dateDemande: new Date().toISOString(),
+            type: data.type,
+            dateDebut: data.dateDebut,
+            dateFin: data.dateFin,
+            raison: data.raison,
+            documentId: data.documentId,
+          };
 
+          // Nouvelle référence tableau → Angular ngFor détecte le changement
+          this.conges = [nouveauConge, ...this.conges];
+
+          if (this.notification) {
+            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
+          }
+
+          // Force la détection de changements
+          this.cdr.detectChanges();
+        });
+      });
+      this.employeService.GetAll().subscribe({
+        next: (response) => {
+          this.employes = response.data;
+          console.log("Employés chargés :", this.employes);
+        },
+        error: (err) => console.error(err)
+      });
+
+      this.congesService.getConges().subscribe({
+        next: (res: any) => {
+          console.log('Congés trouvés:', res);
+          this.conges = res.data;
+        },
+        error: (err) => {
+          console.error('Erreur lors de la récupération des congés:', err);
+        }
+      });
 
     }
-  
   }
 
 
- loadUserInfos() {
-  this.employeService.GetAll().subscribe({
-    next: (response) => {
-      this.employes = response.data; 
-      console.log("Employés chargés :", this.employes);
-    },
-    error: (err) => console.error(err)
+  onSearch(event: Event) {
+  this.searchQuery = (event.target as HTMLInputElement).value;
+}
+
+setFilter(filter: string) {
+  this.activeFilter = filter;
+}
+
+get filteredConges(): any[] {
+  if (!this.conges) return [];
+
+  return this.conges.filter(conge => {
+    // Filtre par statut
+    const filterMap: Record<string, string> = {
+      'Tous': '',
+      'En attente': 'En attente',
+      'Approuvés': 'Approuvé',
+      'Refusés': 'Réfusé'
+    };
+
+    const statutFiltre = filterMap[this.activeFilter];
+    const matchFilter = !statutFiltre || conge.statut === statutFiltre;
+
+    // Filtre par recherche (nom, type, statut)
+    const query = this.searchQuery.toLowerCase().trim();
+    const matchSearch = !query || [
+      conge.employe?.nomComplet,
+      conge.type,
+      conge.statut,
+      conge.raison
+    ].some(val => val?.toLowerCase().includes(query));
+
+    return matchFilter && matchSearch;
   });
-
-   this.congesService.getConges().subscribe({
-    next: (res: any) => {
-      console.log('Congés trouvés:', res);
-      this.conges = res.data;
-    },
-    error: (err) => {
-      console.error('Erreur lors de la récupération des congés:', err);
-    }
-  });
-
-
-
-}
-
-// Compte les demandes avec le statut 'En attente'
-getEnAttenteCount(): number {
-  return this.conges ? this.conges.filter(c => c.statut === 'En attente').length : 0;
-}
-
-// Compte les demandes avec le statut 'Approuvé'
-getApprouvesCount(): number {
-  return this.conges ? this.conges.filter(c => c.statut === 'Approuvé').length : 0;
 }
 
 
-// Compte les demandes avec le statut 'réfusé'
-getRefusesCount(): number {
-  return this.conges ? this.conges.filter(c => c.statut === 'Réfusé').length : 0;
-}
 
+  //////////////////////////// Compte les demandes avec le statut 'En attente'//////////
+  getEnAttenteCount(): number {
+    return this.conges ? this.conges.filter(c => c.statut === 'En attente').length : 0;
+  }
+
+  ////////////////////////////// Compte les demandes avec le statut 'Approuvé'///////////
+  getApprouvesCount(): number {
+    return this.conges ? this.conges.filter(c => c.statut === 'Approuvé').length : 0;
+  }
+
+
+  //////////////////////////////// Compte les demandes avec le statut 'réfusé'///////////
+  getRefusesCount(): number {
+    return this.conges ? this.conges.filter(c => c.statut === 'Réfusé').length : 0;
+  }
+
+  ///////////////dialogue de commentaire //////////////////////////////////////////////////
   closeDialog() {
     this.displayModal = false;
   }
@@ -140,107 +207,111 @@ getRefusesCount(): number {
   }
 
 
-openDialog(conge: any, mode: 'approuver' | 'refuser') {
-  this.selectedDemande = conge;
-  this.modeAction = mode;
-  
-  this.nom = conge.employe?.nomComplet;
-  this.jours = this.calculerJours(conge.dateDebut, conge.dateFin);
-  
-  this.displayModal = true;
-  this.commentaireAdmin = ''; 
-}
+  openDialog(conge: any, mode: 'approuver' | 'refuser') {
+    this.selectedDemande = conge;
+    this.modeAction = mode;
 
-confirmer() {
-  if (this.modeAction === 'approuver') {
-    this.confirmApprouver();
-  } else if (this.modeAction === 'refuser') {
-    this.confirmRefuser();
+    this.nom = conge.employe?.nomComplet;
+    this.jours = this.calculerJours(conge.dateDebut, conge.dateFin);
+
+    this.displayModal = true;
+    this.commentaireAdmin = '';
   }
-}
-
-confirmApprouver() {
-  if (!this.selectedDemande || !this.selectedDemande.employe) return;
-
-  const employeComplet = this.employes.find((e: any) => e.id === this.selectedDemande.employe.id);
-
-  if (!employeComplet || !employeComplet.type_conge) {
-    alert("Erreur : Impossible de récupérer le solde de l'employé.");
-    return;
-  }
-
-  const typeConge = this.selectedDemande.type; 
-  const nbJours = this.jours;
-  const soldeId = employeComplet.type_conge.documentId || employeComplet.type_conge.id;
-
-  // 2. Mise à jour du statut du congé d'abord
-  const congePayload = {
-    data: {
-      statut: 'Approuvé',
-      commentaire_admin: this.commentaireAdmin
+  ///////////////confirmation  //////////////////////////////////////////////////
+  confirmer() {
+    if (this.modeAction === 'approuver') {
+      this.confirmApprouver();
+    } else if (this.modeAction === 'refuser') {
+      this.confirmRefuser();
     }
-  };
+  }
 
-  this.congesService.updateConge(this.selectedDemande.documentId, congePayload).subscribe({
-    next: () => {
-      if (typeConge !== 'sans-solde' && employeComplet.type_conge[typeConge] !== undefined) {
-        
-        const nouveauSoldeValue = employeComplet.type_conge[typeConge] - nbJours;
+  confirmApprouver() {
+    if (!this.selectedDemande || !this.selectedDemande.employe) return;
 
-        const soldeData = { [typeConge]: nouveauSoldeValue };
+    const employeComplet = this.employes.find((e: any) => e.id === this.selectedDemande.employe.id);
 
-        this.employeService.updateSolde(soldeId, soldeData).subscribe({
-          next: () => {
-            employeComplet.type_conge[typeConge] = nouveauSoldeValue;
-            this.refreshLocalData('Approuvé');
-          }
-        });
-      } else {
-        this.refreshLocalData('Approuvé');
+    if (!employeComplet || !employeComplet.type_conge) {
+      alert("Erreur : Impossible de récupérer le solde de l'employé.");
+      return;
+    }
+
+    const typeConge = this.selectedDemande.type;
+    const nbJours = this.jours;
+    const soldeId = employeComplet.type_conge.documentId || employeComplet.type_conge.id;
+
+    // 2. Mise à jour du statut du congé d'abord
+    const congePayload = {
+      data: {
+        statut: 'Approuvé',
+        commentaire_admin: this.commentaireAdmin
       }
-    },
-    error: (err) => console.error("Erreur lors de l'approbation", err)
-  });
-}
+    };
+
+    this.congesService.updateConge(this.selectedDemande.documentId, congePayload).subscribe({
+      next: () => {
+        if (typeConge !== 'sans-solde' && employeComplet.type_conge[typeConge] !== undefined) {
+
+          const nouveauSoldeValue = employeComplet.type_conge[typeConge] - nbJours;
+
+          const soldeData = { [typeConge]: nouveauSoldeValue };
+
+          this.employeService.updateSolde(soldeId, soldeData).subscribe({
+            next: () => {
+              employeComplet.type_conge[typeConge] = nouveauSoldeValue;
+              this.refreshLocalData('Approuvé');
+            }
+          });
+        } else {
+          this.refreshLocalData('Approuvé');
+        }
+      },
+      error: (err) => console.error("Erreur lors de l'approbation", err)
+    });
+  }
+
+  /////////////// refuse demande  //////////////////////////////////////////////////
+
+  confirmRefuser() {
+
+    if (!this.selectedDemande || !this.selectedDemande.employe) return;
 
 
-confirmRefuser() {
+    const congePayload = {
+      data: {
+        statut: 'Réfusé',
+        commentaire_admin: this.commentaireAdmin
+      }
+    };
 
-   if (!this.selectedDemande || !this.selectedDemande.employe) return;
+    this.congesService.updateConge(this.selectedDemande.documentId, congePayload).subscribe({
+      next: () => this.refreshLocalData('Réfusé'),
+      error: (err) => console.error("Erreur lors du refus", err)
+    });
+  }
 
+  private refreshLocalData(nouveauStatut: string) {
+    this.selectedDemande.statut = nouveauStatut;
+    this.selectedDemande.commentaire_admin = this.commentaireAdmin;
+    this.selectedDemande.updatedAt = new Date().toISOString();
+    this.displayModal = false;
+  }
 
-  const congePayload = {
-    data: {
-      statut: 'Réfusé',
-      commentaire_admin: this.commentaireAdmin
-    }
-  };
+    ///////////////calculer duree  //////////////////////////////////////////////////
 
-  this.congesService.updateConge(this.selectedDemande.documentId, congePayload).subscribe({
-    next: () => this.refreshLocalData('Réfusé'),
-    error: (err) => console.error("Erreur lors du refus", err)
-  });
-}
+  calculerJours(debut: string, fin: string): number {
+    if (!debut || !fin) return 0;
+    const d1 = new Date(debut);
+    const d2 = new Date(fin);
+    const diff = Math.abs(d2.getTime() - d1.getTime());
+    return Math.ceil(diff / (1000 * 60 * 60 * 24)) + 1;
+  }
 
-private refreshLocalData(nouveauStatut: string) {
-  this.selectedDemande.statut = nouveauStatut;
-  this.selectedDemande.commentaire_admin = this.commentaireAdmin;
-  this.selectedDemande.updatedAt = new Date().toISOString();
-  this.displayModal = false;
-}
+  // Pour le téléchargement, Strapi stocke les URLs relatives//////////////////////////
+  getAttachmentUrl(url: string): string {
+    return `http://localhost:1337${url}`;
+  }
 
-calculerJours(debut: string, fin: string): number {
-  if (!debut || !fin) return 0;
-  const d1 = new Date(debut);
-  const d2 = new Date(fin);
-  const diff = Math.abs(d2.getTime() - d1.getTime());
-  return Math.ceil(diff / (1000 * 60 * 60 * 24)) + 1; 
-}
-
-// Pour le téléchargement, Strapi stocke les URLs relatives
-getAttachmentUrl(url: string): string {
-  return `http://localhost:1337${url}`;
-}
 
 
 

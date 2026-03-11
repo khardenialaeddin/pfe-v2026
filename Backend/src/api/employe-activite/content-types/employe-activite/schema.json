@@ -14,12 +14,6 @@
     "estActif": {
       "type": "boolean"
     },
-    "id_entree": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::pointage.pointage",
-      "inversedBy": "employe_activites"
-    },
     "captures": {
       "type": "relation",
       "relation": "oneToMany",
@@ -34,4 +28,3 @@
     }
   }
 }
-

@@ -1,7 +1,7 @@
 /* Ajustements pour la carte employé */
 .employee-card {
   background: white;
-  padding: 20px;                /* un peu moins d'espace interne */
+  padding: 20px;
   border-radius: 24px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
   border: 1px solid #edf2f9;
@@ -67,29 +67,33 @@
   margin-top: 4px;
 }
 
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
 .status-badge {
-  display: inline-block;
-  padding: 4px 12px;            /* plus compact */
-  border-radius: 40px;
+  padding: 4px 12px;
+  border-radius: 20px;
   font-size: 0.8rem;
   font-weight: 600;
-  margin: 8px 0 12px 0;         /* ajusté */
-  background: transparent;       /* pas de fond pour "Inactif" */
 }
 
+.status-active { background-color: #ecfdf5; color: #10b981; border: 1px solid #3bc383; }
+.status-pause { background-color: #fef3c7; color: #d97706; border: 1px solid #fee2e2; }
 .status-inactive {
- background: #f5e3e3;
-  color: #c23d3d;
+  background-color: #fef2f2;
+  color: #b91c1c;
+border: 1px solid #c33b3b;
 }
 
-.status-active {
-  background: #e3f5e9;
-  color: #1f8b4c;
-}
-
-.status-pause {
-  background: #fff0e0;
-  color: #b45b0a;
+.projects-count {
+  font-size: 0.85rem;
+  color: #64748b;
+  font-weight: 500;
 }
 
 /* Suppression de la bordure au-dessus des contacts */
@@ -125,125 +129,82 @@
   border-bottom-color: #3a4bf0;
 }
 
-/* Modal des actions (réutilisation des styles précédents) */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(1px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  animation: fadeIn 0.2s ease-out;
+
+
+.card-actions-wrapper {
+  position: absolute;
+  top: 15px;
+  right: 15px;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.modal-card {
-  background: white;
-  border-radius: 40px;
-  padding: 32px;
-  width: 100%;
-  max-width: 450px;
-  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.3);
-  animation: slideUp 0.3s ease-out;
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.modal-header h3 {
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1c1e2b;
-  margin: 0;
-}
-
-.modal-close {
-  background: transparent;
+.menu-trigger {
+  background: none;
   border: none;
-  font-size: 2.5rem;
-  color: #8f9bb5;
-  cursor: pointer;
-  line-height: 1;
-  transition: color 0.2s;
-}
-.modal-close:hover {
-  color: #3a4bf0;
-}
-
-.actions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.action-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  background: #f8fafd;
-  border: none;
-  border-radius: 60px;
-  font-size: 1rem;
-  font-weight: 500;
-  color: #2d3042;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.1s;
-  width: 100%;
-  text-align: left;
-}
-
-.action-item i {
+  color: #64748b;
   font-size: 1.2rem;
-  color: #7f85a9;
-  width: 24px;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 50%;
+  transition: background 0.2s;
 }
 
-.action-item:hover {
-  background: #f0f4fe;
-  color: #3a4bf0;
+.menu-trigger:hover {
+  background-color: #f1f5f9;
 }
 
-.action-item:hover i {
-  color: #3a4bf0;
+/* Le conteneur du menu (la bulle blanche) */
+.custom-dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: 220px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+  padding: 8px;
+  z-index: 100;
 }
 
-.action-item.delete:hover {
-  background: #fee9e7;
-  color: #c23d3d;
+/* Style de chaque ligne */
+.dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 3px;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+  transition: background 0.2s;
 }
 
-.action-item.delete:hover i {
-  color: #c23d3d;
+.dropdown-item i {
+  font-size: 1.1rem;
 }
 
-/* Responsive */
-@media (max-width: 600px) {
-  .modal-card {
-    margin: 16px;
-    padding: 24px;
-  }
+.dropdown-item:hover {
+  background-color: #f8fafc;
 }
 
-/* Calendrier */
+/* Couleurs spécifiques basées sur votre photo */
+.action-edit i { color: #3b82f6; }       /* Bleu */
+.action-calendar i { color: #10b981; }   /* Vert */
+.action-delete { color: #ef4444; }       /* Texte et icône Rouge */
+
+.dropdown-divider {
+  height: 1px;
+  background-color: #e2e8f0;
+  margin: 6px 0;
+}
+
+
+
+/* Calendrier -------------------------------------------------------------------------*/
 .month-selector {
   display: flex;
   align-items: center;

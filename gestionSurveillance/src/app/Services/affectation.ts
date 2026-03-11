@@ -29,13 +29,16 @@ export class Affectation {
   }
 
     getAll(): Observable<any> {
-      return this.http.get(this.apiUrl);
+      return this.http.get('http://localhost:1337/api/affectations?populate=*');
     }
 
     getAffectationsByProject(idProjet: string): Observable<any> {
     return this.http.get(`${this.apiUrl}?filters[projet][id][$eq]=${idProjet}&populate=*`);
   }
 
+   getAffectationsByEmp(idEmp: string | number): Observable<any> {
+  return this.http.get(`${this.apiUrl}?filters[employe][id][$eq]=${idEmp}&populate=*`);
+}
 
    deleteAffectationByProject(id: string): Observable<any> {
     return this.http.delete(  'http://localhost:1337/api/affectations/' + id, this.httpOptions);

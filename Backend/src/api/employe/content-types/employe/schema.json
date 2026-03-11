@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "employes",
   "info": {
@@ -45,12 +45,6 @@
       "target": "api::affectation.affectation",
       "mappedBy": "employe"
     },
-    "demande_pauses": {
-      "type": "relation",
-      "relation": "oneToMany",
-      "target": "api::demande-pause.demande-pause",
-      "mappedBy": "employe"
-    },
     "type_conge": {
       "type": "relation",
       "relation": "oneToOne",
@@ -61,6 +55,12 @@
       "type": "relation",
       "relation": "oneToMany",
       "target": "api::conge.conge",
+      "mappedBy": "employe"
+    },
+    "journees": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::journee.journee",
       "mappedBy": "employe"
     }
   }

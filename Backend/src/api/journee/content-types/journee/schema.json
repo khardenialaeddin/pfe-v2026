@@ -1,0 +1,48 @@
+{
+  "kind": "collectionType",
+  "collectionName": "journees",
+  "info": {
+    "singularName": "journee",
+    "pluralName": "journees",
+    "displayName": "Journee"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "dateDebut": {
+      "type": "datetime"
+    },
+    "dateFin": {
+      "type": "datetime"
+    },
+    "Retard": {
+      "type": "boolean"
+    },
+    "employe": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe.employe",
+      "inversedBy": "journees"
+    },
+    "pauses": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::pause.pause",
+      "mappedBy": "journee"
+    },
+    "rapport": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::rapport.rapport",
+      "inversedBy": "journee"
+    },
+    "soldes_pause": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::soldes-pause.soldes-pause",
+      "inversedBy": "journee"
+    }
+  }
+}

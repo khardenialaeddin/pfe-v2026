@@ -1,0 +1,110 @@
+<div class="cal-wrapper">
+
+  <div class="cal-left">
+
+    <div class="cal-nav">
+      <button class="nav-btn" (click)="moisPrecedent()">&#8249;</button>
+      <span class="cal-title">{{ moisAffiche }}</span>
+      <button class="nav-btn" (click)="moisSuivant()">&#8250;</button>
+    </div>
+
+    <div class="cal-grid">
+      <div class="cal-day-header" *ngFor="let j of joursSemaine"
+           [class.weekend-header]="j === 'Sam' || j === 'Dim'">
+        {{ j }}
+      </div>
+
+      <ng-container *ngFor="let date of getJoursDuMois()">
+        <div class="cal-day"
+             [class.empty]="!date"
+             [class.today]="isToday(date)"
+             [class.selected]="isSelected(date)"
+             [class.present]="getStatutJour(date) === 'present'"
+             [class.retard]="getStatutJour(date) === 'retard'"
+             [class.weekend]="getStatutJour(date) === 'weekend'"
+             [class.conge]="getStatutJour(date) === 'conge'"
+             [class.inaccessible]="isJourInaccessible(date)"
+             (click)="selectDate(date)">
+          <span *ngIf="date">{{ date.getDate() }}</span>
+          <span class="dot" *ngIf="getJourneeParDate(date)">•</span>
+        </div>
+      </ng-container>
+    </div>
+
+    <div class="cal-legend">
+      <span class="legend-item"><span class="legend-dot present"></span> Présent</span>
+      <span class="legend-item"><span class="legend-dot retard"></span> Retard</span>
+      <span class="legend-item"><span class="legend-dot absent"></span> Absent</span>
+      <span class="legend-item"><span class="legend-dot conge"></span> Congé</span>
+      <span class="legend-item"><span class="legend-dot today"></span> Aujourd'hui</span>
+    </div>
+
+  </div>
+
+  <div class="cal-right">
+    <ng-container *ngIf="selectedDate; else noSelection">
+
+      <div class="detail-header">
+        <span class="detail-label">Date sélectionnée</span>
+        <span class="detail-date">{{ formatDateSelectionnee() }}</span>
+      </div>
+
+      <div class="statut-badge" [ngClass]="{
+        'present': statutLabel === 'Présent',
+        'retard': statutLabel === 'Retard',
+        'absent': statutLabel === 'Absent'
+      }">
+        <span class="statut-icon">
+          <i class="bi" [ngClass]="{
+            'bi-check-circle-fill': statutLabel === 'Présent',
+            'bi-clock-fill': statutLabel === 'Retard',
+            'bi-x-circle-fill': statutLabel === 'Absent'
+          }"></i>
+        </span>
+        {{ statutLabel }}
+      </div>
+
+      <ng-container *ngIf="selectedJournee; else absentDetail">
+
+        <div class="detail-row">
+          <span class="detail-icon"><i class="bi bi-clock"></i> Arrivée</span>
+          <span class="detail-val">{{ formatHeure(selectedJournee.dateDebut) }}</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-icon"><i class="bi bi-box-arrow-right"></i> Départ</span>
+          <span class="detail-val">{{ selectedJournee.dateFin ? formatHeure(selectedJournee.dateFin) : 'En cours' }}</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-icon"><i class="bi bi-hourglass-split"></i> Heures totales</span>
+          <span class="detail-val">{{ getHeuresTotales() }}</span>
+        </div>
+
+        <ng-container *ngIf="getApprovedPauses().length > 0">
+        <div class="pauses-title">
+          <i class="bi bi-cup-hot"></i> Pauses ({{ getApprovedPauses().length }})
+        </div>
+        <div class="pause-row" *ngFor="let pause of getApprovedPauses()">
+          <span>{{ formatHeure(pause.DateDebut) }} - {{ formatHeure(pause.dateFin) }}</span>
+          <span class="pause-duree">{{ calculerDureePause(pause.DateDebut, pause.dateFin) }}</span>
+        </div>
+</ng-container>
+
+      </ng-container>
+
+      <ng-template #absentDetail>
+        <div class="absent-msg">Aucun pointage enregistré pour ce jour.</div>
+      </ng-template>
+
+    </ng-container>
+
+    <ng-template #noSelection>
+      <div class="no-selection">
+        <i class="bi bi-calendar3"></i>
+        <p>Sélectionnez un jour pour voir les détails</p>
+      </div>
+    </ng-template>
+  </div>
+
+</div>

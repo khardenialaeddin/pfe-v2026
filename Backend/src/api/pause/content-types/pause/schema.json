@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pauses",
+  "info": {
+    "singularName": "pause",
+    "pluralName": "pauses",
+    "displayName": "Pause"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "DateDebut": {
+      "type": "datetime"
+    },
+    "dateFin": {
+      "type": "datetime"
+    },
+    "raison": {
+      "type": "string"
+    },
+    "retard": {
+      "type": "boolean"
+    },
+    "statut": {
+      "type": "string"
+    },
+    "journee": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::journee.journee",
+      "inversedBy": "pauses"
+    }
+  }
+}

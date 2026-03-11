@@ -29,7 +29,12 @@
       "relation": "oneToMany",
       "target": "api::affectation.affectation",
       "mappedBy": "projet"
+    },
+    "ligne_rapports": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::ligne-rapport.ligne-rapport",
+      "mappedBy": "projet"
     }
   }
 }
-

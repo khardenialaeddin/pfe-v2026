@@ -30,18 +30,42 @@
 
 <div class="app-container">
 
-  <!-- Bonjour Employé + date + bouton Contacter l'admin -->
+<div class="toast-container" [class.show]="arriveToast">
+  <div class="toast-content">
+    <div class="toast-icon">
+      <i class="bi bi-check"></i>
+    </div>
+    <div class="toast-text">
+      <strong>Pointage d'entrée enregistré</strong>
+      <span>Bonne journée de travail !</span>
+    </div>
+  </div>
+</div>
+  
+<div class="toast-container" [class.show]="sortirToast">
+  <div class="toast-content">
+    <div class="toast-icon">
+      <i class="bi bi-check"></i>
+    </div>
+    <div class="toast-text">
+      <strong>Pointage de sortir enregistré</strong>
+      <span>Votre rapport de travail a été enregistré .</span>
+    </div>
+  </div>
+</div>
+
   <div class="welcome-row">
     <div class="welcome-greeting">
       <h2>Bonjour, {{ employe?.nomComplet }} 👋</h2>
 <div class="date">
-  Aujourd'hui , le {{ today | date:'EEEE d MMMM y':'':'fr-FR' }}
+  Aujourd'hui , {{ today | date:'EEEE d MMMM y':'':'fr-FR' }}
 </div>
     </div>
-    <div class="admin-button">
-      <button class="btn-add" (click)="showDialog()"><i class="bi bi-send"></i> contacter l'administrateur
-    </button>
-    </div>
+<div class="admin-button">
+  <button class="btn-contact" (click)="showContactDialog()">
+    <i class="bi bi-send-fill"></i> Contacter l'administrateur
+  </button>
+</div>
   </div>
 
 
@@ -62,45 +86,103 @@
 
 
   <!-- Heure actuelle + bouton Pointer arrivée -->
-  <div class="time-action-card">
-    <div class="time-container">
-  <span class="time-label">Heure actuelle</span>
-  <span class="time-value">{{ currentTime | date:'HH:mm:ss' }}</span>
+ <div class="time-action-card">
+  <div class="time-container">
+    <span class="time-label">Heure actuelle</span>
+    <span class="time-value">{{ currentTime | date:'HH:mm:ss' }}</span>
+    <span class="work-timer" *ngIf="currentJournee && !currentJournee.dateFin">
+      Temps de travail: {{ workingTime }}
+    </span>
   </div>
-    <div class="pointer-button">
-      <span><i class="bi bi-alarm"></i></span> Pointer arrivée
+
+ <div class="action-buttons">
+  <button class="btn-arrival" *ngIf="!currentJournee" (click)="pointerArrivee()">
+    <i class="bi bi-alarm"></i> Pointer arrivée
+  </button>
+
+  <div class="session-actions" *ngIf="currentJournee && !currentJournee.dateFin">
+
+   <button class="btn-terminer-pause" 
+        *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'" 
+        (click)="terminerPause()">
+  <i class="bi bi-check-circle"></i> Terminer la pause
+</button>
+
+    <!-- Actions normales -->
+    <ng-container *ngIf="!pauseEnCours">
+      <button class="btn-pause" (click)="openPauseDialog()">
+        <i class="bi bi-cup-hot"></i> Demander une pause
+      </button>
+      <button class="btn-exit" (click)="pointerSortie()">
+        <i class="bi bi-box-arrow-right"></i> Pointer sortie
+      </button>
+    </ng-container>
+
+  </div>
+
+  <div class="status-badge" *ngIf="currentJournee && currentJournee.dateFin">
+    <i class="bi bi-check-circle-fill"></i> Session terminée
+  </div>
+</div>
+</div>
+
+<div class="agent-banner-container">
+  <div class="agent-info-side">
+    <div class="agent-icon-box">
+      <i class="bi bi-shield-check"></i>
+    </div>
+    <div class="agent-text">
+      <h3>Agent de Surveillance</h3>
+      <p>Installez l'agent de surveillance pour activer le suivi d'activité, les captures d'écran automatiques et la détection d'inactivité.</p>
     </div>
   </div>
+  
+  <div class="agent-action-side">
+    <button class="btn-install-agent">
+      <i class="bi bi-download"></i> Installer l'agent
+    </button>
+  </div>
+</div>
+
+
 
   <!-- Cartes activités (conformes à la capture) -->
   <div class="stats-row">
     <!-- Activité aujourd'hui -->
-    <div class="stat-card">
-      <div class="stat-title">Activité aujourd'hui</div>
-      <div class="activity-list">
-        <div class="activity-item">
-          <div class="activity-main">
-            <div class="activity-dot">✓</div>
-            <span class="label">Pointage arrivée</span>
+  <div class="stat-card">
+  <div class="stat-title">Activité aujourd'hui</div>
+
+  <ng-container *ngIf="currentJournee; else noActivite">
+    <div class="activity-list">
+      <div class="activity-item" *ngFor="let act of getActivitesDuJour()">
+        <div class="activity-main">
+          <div class="activity-dot"
+               [class.dot-arrivee]="act.type === 'arrivee'"
+               [class.dot-pause]="act.type === 'pause'"
+               [class.dot-sortie]="act.type === 'sortie'"
+               [class.dot-retard]="act.retard">
+            <i class="bi"
+               [class.bi-alarm]="act.type === 'arrivee'"
+               [class.bi-cup-hot]="act.type === 'pause'"
+               [class.bi-box-arrow-right]="act.type === 'sortie'">
+            </i>
           </div>
-          <span class="value">08:00</span>
+          <span class="label">{{ act.label }}</span>
+          <span class="retard-tag" *ngIf="act.retard">Retard</span>
         </div>
-        <div class="activity-item">
-          <div class="activity-main">
-            <div class="activity-dot">✓</div>
-            <span class="label">Pause (15 min)</span>
-          </div>
-          <span class="value">10:30</span>
-        </div>
-        <div class="activity-item">
-          <div class="activity-main">
-            <div class="activity-dot">✓</div>
-            <span class="label">Pause déjeuner (45 min)</span>
-          </div>
-          <span class="value">12:00</span>
-        </div>
+        <span class="value">{{ act.heure }}</span>
       </div>
     </div>
+  </ng-container>
+
+  <ng-template #noActivite>
+    <div class="no-activite">
+      <i class="bi bi-calendar-x"></i>
+      <span>Aucune activité aujourd'hui</span>
+    </div>
+  </ng-template>
+</div>
+
     <!-- Vue d'ensemble -->
     <div class="stat-card">
       <div class="stat-title">Vue d'ensemble</div>
@@ -114,103 +196,331 @@
   </div>
 
 
-  <!-- Mes Projets Affectés (détails des captures) -->
 <div class="projects-section">
   <div class="section-header">
     <div class="section-title">
       <i class="bi bi-folder-check"></i> Mes Projets Affectés
     </div>
-    <span class="projects-count-badge">4 projets</span>
+    <span class="projects-count-badge">{{ projetsAfectes.length }} projets</span>
   </div>
 
-  <div class="projects-grid">
-    <div class="project-card">
+  <div class="projects-grid" *ngIf="projetsAfectes.length > 0; else noProjets">
+    <div class="project-card" *ngFor="let projet of projetsAfectes">
+
       <div class="project-header">
-        <h3 class="project-name">Refonte site web client</h3>
-        <div class="project-icon-box"><i class="bi bi-laptop"></i></div>
-      </div>
-      <span class="priority-badge high"><span class="dot"></span> Haute</span>
-      <div class="reports-section">
-        <div class="reports-info">
-          <div class="info-top"><span>Rapports soumis</span><span class="total-count">12</span></div>
-          <div class="info-bottom"><span>Cette semaine</span><span class="weekly-badge">3 rapports</span></div>
+        <h3 class="project-name">{{ projet.titre }}</h3>
+        <div class="project-icon-box">
+          <i class="bi" [ngClass]="getProjetIcon(projet.titre)"></i>
         </div>
       </div>
-      <div class="last-report-box">
-        <div class="report-details"><span>16 Fév 2026</span><span>7h 30min</span></div>
-        <p class="report-content">Intégration des nouvelles maquettes responsive…</p>
+
+      <div class="reports-section">
+        <div class="reports-info">
+          <div class="info-top">
+            <span>Rapports soumis</span>
+            <span class="total-count">{{ getTotalRapports(projet.id) }}</span>
+          </div>
+          <div class="info-bottom">
+            <span>Cette semaine</span>
+            <span class="weekly-badge">
+              {{ getRapportsCetteSemaine(projet.id) }} rapport(s)
+            </span>
+          </div>
+        </div>
       </div>
+
+      <div class="last-report-box" *ngIf="getDernierRapport(projet.id); else noRapport">
+        <div class="report-details">
+          <span>{{ getDernierRapportDate(projet.id) }}</span>
+          <span>{{ getDernierRapportHeures(projet.id) }}</span>
+        </div>
+        <p class="report-content">{{ getDernierRapport(projet.id)?.description }}</p>
+      </div>
+
+      <ng-template #noRapport>
+        <div class="no-rapport-box">
+          <i class="bi bi-file-earmark-x"></i> Aucun rapport soumis
+        </div>
+      </ng-template>
+
       <div class="project-footer">
-        <div class="deadline"><span>Échéance</span><span class="date">15 Fév 2026</span></div>
+        <div class="deadline">
+          <span>Échéance</span>
+          <span class="date" [class.depasse]="isDepasse(projet.datelimite)">
+            {{ formatDeadline(projet.datelimite) }}
+            <span class="depasse-tag" *ngIf="isDepasse(projet.datelimite)">Dépassée</span>
+          </span>
+        </div>
       </div>
+
+    </div>
+  </div>
+
+  <ng-template #noProjets>
+    <div class="no-projets">
+      <i class="bi bi-folder-x"></i>
+      <p>Aucun projet affecté pour le moment</p>
+    </div>
+  </ng-template>
+</div>
+
+<app-chatbot 
+  agentName="Assistant d'Installation" 
+  agentStatus="En ligne">
+</app-chatbot>
+
+
+
+<div class="modal-overlay" *ngIf="displayContactModal" (click)="closeContactDialogOnOverlay($event)">
+  <div class="modal-container contact-admin-dialog" (click)="$event.stopPropagation()">
+    
+    <div class="modal-header">
+      <div class="header-main">
+        <div class="icon-box-dark">
+          <i class="bi bi-send-fill"></i>
+        </div>
+        <h2>Contacter l'administrateur</h2>
+      </div>
+      <button class="close-icon-btn" (click)="closeContactDialog()">
+        <i class="bi bi-x-lg"></i>
+      </button>
     </div>
 
-    <div class="project-card">
-      <div class="project-header">
-        <h3 class="project-name">Application mobile interne</h3>
-        <div class="project-icon-box"><i class="bi bi-phone"></i></div>
-      </div>
-      <span class="priority-badge medium"><span class="dot"></span> Moyenne</span>
-      <div class="reports-section">
-        <div class="reports-info">
-          <div class="info-top"><span>Rapports soumis</span><span class="total-count">8</span></div>
-          <div class="info-bottom"><span>Cette semaine</span><span class="weekly-badge">2 rapports</span></div>
+    <form (ngSubmit)="sendAdminMessage()">
+      <div class="modal-body-content">
+        
+        <div class="form-group">
+          <label>Sujet</label>
+          <input type="text" name="sujet" [(ngModel)]="sujet" placeholder="Ex: Problème technique">
         </div>
-      </div>
-      <div class="last-report-box">
-        <div class="report-details"><span>15 Fév 2026</span><span>6h 15min</span></div>
-        <p class="report-content">Développement des notifications push…</p>
-      </div>
-      <div class="project-footer">
-        <div class="deadline"><span>Échéance</span><span class="date">28 Fév 2026</span></div>
-      </div>
-    </div>
 
-    <div class="project-card">
-      <div class="project-header">
-        <h3 class="project-name">Migration base de données</h3>
-        <div class="project-icon-box"><i class="bi bi-database"></i></div>
-      </div>
-      <span class="priority-badge high"><span class="dot"></span> Haute</span>
-      <div class="reports-section">
-        <div class="reports-info">
-          <div class="info-top"><span>Rapports soumis</span><span class="total-count">15</span></div>
-          <div class="info-bottom"><span>Cette semaine</span><span class="weekly-badge">4 rapports</span></div>
+        <div class="form-group">
+          <label>Priorité</label>
+          <div class="priority-selector">
+            <button type="button" [class.active-low]="priority === 'Basse'" (click)="priority = 'Basse'">Basse</button>
+            <button type="button" [class.active-medium]="priority === 'Moyenne'" (click)="priority = 'Moyenne'">Moyenne</button>
+            <button type="button" [class.active-high]="priority === 'Haute'" (click)="priority = 'Haute'">Haute</button>
+          </div>
         </div>
-      </div>
-      <div class="last-report-box">
-        <div class="report-details"><span>16 Fév 2026</span><span>8h 00min</span></div>
-        <p class="report-content">Migration des tables utilisateurs…</p>
-      </div>
-      <div class="project-footer">
-        <div class="deadline"><span>Échéance</span><span class="date">15 Fév 2026</span></div>
-      </div>
-    </div>
 
-    <div class="project-card">
-      <div class="project-header">
-        <h3 class="project-name">Gestion documentaire</h3>
-        <div class="project-icon-box"><i class="bi bi-file-earmark-lock"></i></div>
-      </div>
-      <span class="priority-badge low"><span class="dot"></span> Basse</span>
-      <div class="reports-section">
-        <div class="reports-info">
-          <div class="info-top"><span>Rapports soumis</span><span class="total-count">5</span></div>
-          <div class="info-bottom"><span>Cette semaine</span><span class="weekly-badge">1 rapport</span></div>
+       <div class="form-group">
+        <label>Messages rapides</label>
+        <div class="quick-messages">
+          <span (click)="setQuickMessage('Problème technique')">Problème technique</span>
+          <span (click)="setQuickMessage('Question urgente')">Question urgente</span>
+          <span (click)="setQuickMessage('Besoin d\'assistance')">Besoin d'assistance</span>
+          <span (click)="setQuickMessage('Mise à jour projet')">Mise à jour projet</span>
         </div>
       </div>
-      <div class="last-report-box">
-        <div class="report-details"><span>14 Fév 2026</span><span>5h 45min</span></div>
-        <p class="report-content">Configuration du stockage cloud…</p>
+
+      <div class="form-group">
+        <label>Message</label>
+        <textarea name="messageContent" [(ngModel)]="messageContent" rows="6" placeholder="Décrivez votre demande..."></textarea>
       </div>
-      <div class="project-footer">
-        <div class="deadline"><span>Échéance</span><span class="date">20 Fév 2026</span></div>
+
+        <div class="info-alert-blue">
+          <i class="bi bi-info-circle"></i>
+          <p>Votre administrateur recevra cette notification immédiatement et vous répondra dans les plus brefs délais.</p>
+        </div>
       </div>
-    </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="closeContactDialog()">Annuler</button>
+        <button type="submit" class="btn-submit-dark">
+          <i class="bi bi-send-fill"></i> Envoyer
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 
 
+  <!-- Modal Rapport -->
+  <div class="rapport-overlay" *ngIf="displayRapportModal" (click)="closeRapportDialogOnOverlay($event)">
+    <div class="modal-rapport">
+      
+          <div class="rapport-header">
+          <div class="header-icon">
+            <i class="bi bi-file-text"></i>
+          </div>
+          
+          <div class="header-text">
+            <h2>Rapport de travail journalier</h2>
+            <p>Décrivez votre travail d'aujourd'hui avant de pointer la sortie</p>
+          </div>
+
+          <button class="btn-close-x" (click)="closeRapportDialog()">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+
+      <div class="rapport-body">
+        <div class="projets-header">
+          <span><i class="bi bi-folder2-open"></i> Projets travaillés ({{ projetsRapport.length }})</span>
+          <button class="btn-add-projet" (click)="addProjet()">
+            <i class="bi bi-plus"></i> Ajouter un projet
+          </button>
+        </div>
+
+        <div class="projet-card" *ngFor="let projet of projetsRapport; let i = index">
+          <div class="card-header-row">
+            <h4>Projet {{ i + 1 }}</h4>
+            <button class="btn-remove-link" *ngIf="projetsRapport.length > 1" (click)="removeProjet(i)">
+              <i class="bi bi-trash"></i> Supprimer
+            </button>
+          </div>
+          
+          <div class="form-group">
+            <label>Nom du projet *</label>
+            <select [(ngModel)]="projet.projetId">
+              <option value="">Sélectionnez un projet...</option>
+              <option *ngFor="let p of projetsDisponibles" [value]="p.id">{{ p.titre }}</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Description détaillée du travail *</label>
+            <textarea [(ngModel)]="projet.description"  
+                      placeholder="Décrivez ce que vous avez accompli sur ce projet...&#10;Exemple :&#10;- Développement de la page d'accueil&#10;- Correction des bugs sur le formulaire">
+            </textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Heures travaillées sur ce projet *</label>
+            <div class="input-icon-wrapper">
+              <i class="bi bi-clock"></i>
+              <input type="number" [(ngModel)]="projet.heures" placeholder="Ex: 3.5" step="0.5" min="0"/>
+            </div>
+          </div>
+        </div>
+
+        <div class="total-banner">
+          <div class="total-left">
+            <div class="blue-icon-circle">
+              <i class="bi bi-clock-fill"></i>
+            </div>
+            <div class="total-labels">
+              <span class="main-label">Total des heures travaillées</span>
+              <span class="sub-label">Somme de tous les projets</span>
+            </div>
+          </div>
+          <div class="total-value">
+            {{ getTotalHeures() }}h
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeRapportDialog()">Annuler</button>
+        <button class="btn-submit-sortie" (click)="submitRapportEtSortie()">
+          Soumettre et pointer sortie
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+<div class="pause-overlay" *ngIf="displayPauseModal" (click)="closePauseDialogOnOverlay($event)">
+  <div class="modal-pause">
+
+    <!-- Header -->
+    <div class="pause-header">
+      <div class="pause-header-icon"><i class="bi bi-cup-hot"></i></div>
+      <div class="pause-header-text">
+        <h2>Demande de pause</h2>
+        <p>Choisissez une raison et une durée</p>
+      </div>
+      <button class="btn-close-pause" (click)="closePauseDialog()">
+        <i class="bi bi-x"></i>
+      </button>
+    </div>
+
+    <!-- Soldes -->
+    <div class="soldes-row">
+      <div class="solde-card rapide" [class.empty]="soldePause?.pauseRapide === 0">
+        <div class="solde-title">Pauses rapides</div>
+        <div class="solde-count">{{ soldePause?.pauseRapide ?? 0 }}/2</div>
+        <div class="solde-sub">Disponibles aujourd'hui</div>
+      </div>
+      <div class="solde-card dejeuner" [class.empty]="soldePause?.PauseDejeuner === 0">
+        <div class="solde-title">Pause déjeuner</div>
+        <div class="solde-count">{{ soldePause?.PauseDejeuner ?? 0 }}/1</div>
+        <div class="solde-sub">Disponible aujourd'hui</div>
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="pause-body">
+
+      <div class="section-label">Raison de la pause *</div>
+      <div class="raisons-grid">
+        <div class="raison-card"
+             *ngFor="let r of raisons"
+             [class.selected]="raisonPause === r.label"
+             [class.disabled]="r.type !== 'autre' && r.type === 'rapide' && soldePause?.pauseRapide === 0"
+             [class.disabled]="r.type === 'dejeuner' && soldePause?.PauseDejeuner === 0"
+             (click)="selectRaison(r.label)">
+          <span class="raison-emoji">{{ r.emoji }}</span>
+          <span class="raison-label">{{ r.label }}</span>
+          <span class="raison-badge attente" *ngIf="r.type === 'autre'">Approbation requise</span>
+        </div>
+      </div>
+
+      <!-- Textarea autre raison -->
+      <div class="autre-raison-wrapper" *ngIf="raisonPause === 'Autre raison'">
+        <textarea
+          class="autre-raison-input"
+          [(ngModel)]="autreRaisonTexte"
+          placeholder="Décrivez votre raison..."
+          rows="3">
+        </textarea>
+      </div>
+
+      <!-- Alerte solde insuffisant -->
+      <div class="alert-solde" *ngIf="raisonPause && isSoldeInsuffisant()">
+        <i class="bi bi-exclamation-triangle"></i>
+        Solde insuffisant pour ce type de pause.
+      </div>
+
+      <!-- Info autre raison -->
+      <div class="info-autre" *ngIf="getRaisonType() === 'autre'">
+        <i class="bi bi-info-circle"></i>
+        Cette demande sera envoyée à l'admin pour approbation.
+      </div>
+
+      <div class="section-label">Durée de la pause *</div>
+      <div class="durees-row">
+        <button class="duree-btn"
+                *ngFor="let d of durees"
+                [class.selected]="dureePause === d"
+                (click)="selectDuree(d)">
+          {{ d }} minutes
+        </button>
+      </div>
+
+      <div class="warning-banner">
+        <i class="bi bi-clock"></i>
+        <div>
+          <strong>Important :</strong> Vous devez retourner exactement à l'heure prévue.
+          <div class="warning-sub">Un retour tardif sera marqué comme absence non justifiée.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="pause-footer">
+      <button class="btn-cancel-pause" (click)="closePauseDialog()">Annuler</button>
+      <button class="btn-send-pause"
+              (click)="envoyerDemandePause()"
+              [disabled]="!raisonPause || !dureePause || 
+                          (raisonPause === 'Autre raison' && !autreRaisonTexte.trim()) ||
+                          isSoldeInsuffisant()">
+        {{ getRaisonType() === 'autre' ? 'Envoyer la demande' : 'Démarrer la pause' }}
+      </button>
+    </div>
+  </div>
+</div>
 
 
 </div>

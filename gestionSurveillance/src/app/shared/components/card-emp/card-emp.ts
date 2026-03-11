@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, HostListener } from '@angular/core';
 import { Input, Output, EventEmitter } from '@angular/core';
 import { Employe } from '../../../Models/Employe';
 import { CommonModule } from '@angular/common';
@@ -13,85 +13,54 @@ import { Router } from '@angular/router';
 })
 export class CardEmp {
 
-  showActionsModal = false;
-  showCalendarModal = false;
 
-    // Calendrier
-  weekDays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
-  currentDate = new Date();
-  currentYear: number = this.currentDate.getFullYear();
-  currentMonth: number = this.currentDate.getMonth();
-  calendarWeeks: any[][] = [];
-  selectedDate: Date | null = null;
+  isMenuOpen = false;
 
-@Input() employee!: any; 
+  @HostListener('document:click')
+  closeMenu() {
+    this.isMenuOpen = false;
+  }
+  @Input() employee!: any;
 
-  @Output() edit = new EventEmitter<void>();
-  @Output() viewCalendar = new EventEmitter<void>();
-  @Output() suspend = new EventEmitter<void>();
-  @Output() delete = new EventEmitter<any>();
+  // Événement unique pour gérer toutes les actions du menu déroulant
+  @Output() actionTriggered = new EventEmitter<string>();
 
-
+  
+  /**
+   * Génère les initiales à partir du nom complet (ex: "Yessin Ktari" -> "YK")
+   */
   get initials(): string {
-   const name = this.employee?.nomComplet;
-  if (!name) return '??';
-  
-  return name.split(' ') 
-             .map((n: any) => n[0])
-             .join('')
-             .toUpperCase();
-  }
-
-  openActionsModal() {
-    this.showActionsModal = true;
-  }
-
-  closeActionsModal() {
-    this.showActionsModal = false;
+    const name = this.employee?.nomComplet;
+    if (!name) return '??';
+    
+    return name.split(' ') 
+               .map((n: string) => n[0])
+               .join('')
+               .toUpperCase();
   }
 
 
-  closeCalendarModal() {
-    this.showCalendarModal = false;
-  }
+  triggerAction(action: string) {
+  console.log("Action émise :", action); // DEBUG : Vérifiez si ceci s'affiche dans la console
+  this.actionTriggered.emit(action);
+  this.isMenuOpen = false;
+}
 
-  closeCalendarOnOverlay(event: MouseEvent) {
-    if ((event.target as HTMLElement).classList.contains('modal-overlay')) {
-      this.closeCalendarModal();
-    }
-  }
-
-
-  // Mettez à jour vos méthodes pour émettre les événements
-  onEdit() {
-    this.edit.emit();
-    this.closeActionsModal();
-  }
-
-  onViewCalendar() {
-    this.viewCalendar.emit();
-    this.closeActionsModal();
-  }
-
-  onSuspend() {
-    this.suspend.emit();
-    this.closeActionsModal();
-  }
-
-  onDeleteEmployee(emp: any) {
-    this.delete.emit(emp);
-    this.closeActionsModal();
-  }
-
-  closeOnOverlay(event: MouseEvent) {
-    if ((event.target as HTMLElement).classList.contains('modal-overlay')) {
-      this.closeActionsModal();
-    }
+  toggleMenu(event: Event) {
+    event.stopPropagation(); 
+    this.isMenuOpen = !this.isMenuOpen;
   }
 
 
 
+ nbProject(): number {
+  if (this.employee?.affectations) {
+    return this.employee.affectations.length;
+  }
 
-  
+  return 0;
+}
+
 
 }
+

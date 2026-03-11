@@ -84,15 +84,17 @@
 
   <!-- MAIN CONTENT : PAGE PROJETS -->
   <main class="main-content">
+    <app-custom-notification #notif></app-custom-notification>
     <div class="page-header">
       <h1>Projets</h1>
-      <button class="btn-add" (click)="onOpenModal()">
+      <button class="btn-add" (click)="showDialog()">
   <i class="bi bi-plus-circle"></i>
   Nouveau projet
 </button>
     </div>
 
     <div class="section-subtitle">Gérer tous vos projets</div>
+
 
     <!-- Indicateurs rapides (type dashboard) -->
     <div class="stats-grid">
@@ -116,29 +118,6 @@
       </div>
     </div>
 
-    <!-- Barre de filtres (comme dans l'image) -->
-    <div class="filters-bar">
-      <div class="filter-item">
-        <i class="bi bi-calendar3"></i>
-        <select>
-          <option>Toutes les dates</option>
-          <option>Cette semaine</option>
-          <option>Ce mois</option>
-        </select>
-      </div>
-      <div class="filter-item">
-        <i class="bi bi-person"></i>
-        <select>
-          <option>Tous les employés</option>
-          <option>Marie Dupont</option>
-          <option>Jean Martin</option>
-        </select>
-      </div>
-      <div style="flex:1;"></div>
-      <span class="badge" style="background:#3a4bf0;">4 rapports</span>
-    </div>
-
-    <!-- Liste des projets -->
    <!-- Grille des projets -->
 <div *ngIf="projects && projects.length > 0; else noProjects" class="projects-grid">
   <div class="project-card" *ngFor="let project of projects">
@@ -166,9 +145,9 @@
       </div>
     </div>
     <div class="project-actions">
-      <div class="action-icon" (click)="onEdit(project)" title="Modifier">
-        <i class="bi bi-pencil"></i>
-      </div>
+     <div class="action-icon edit" (click)="onEditProject(project)" title="Modifier">
+    <i class="bi bi-pencil"></i>
+    </div>
       <div class="action-icon" (click)="onDelete(project)" title="Supprimer">
         <i class="bi bi-trash"></i>
       </div>
@@ -184,152 +163,161 @@
   <div class="no-projects">
     <i class="bi bi-folder-x"></i>
     <p>Aucun projet disponible</p>
-    <button class="btn-primary" (click)="onOpenModal()">Créer un projet</button>
   </div>
 </ng-template>
 
       
-
+<!-- dialogue d'ajout projet -->
 <div class="modal-overlay" *ngIf="showModal" (click)="onClose()">
-  <div class="modal-container" (click)="$event.stopPropagation()">
+  <div class="modal-container project-add-modal" (click)="$event.stopPropagation()">
+    
     <div class="modal-header">
-      <div class="header-title-group">
-        <div class="icon-wrapper">
-          <i class="bi bi-kanban"></i>
+      <div class="header-main">
+        <div class="icon-box-dark">
+          <i class="bi bi-folder-plus"></i>
         </div>
-        <div class="text-group">
-          <h2>Nouveau projet</h2>
-          <p>Configurez les détails de votre future mission</p>
-        </div>
+        <h2>Nouveau projet</h2>
       </div>
-      <button class="close-btn" (click)="onClose()" aria-label="Fermer">
-        <i class="bi bi-x-lg"></i>
+      <button class="close-icon-btn" (click)="onClose()">
+        <i class="bi bi-x"></i>
       </button>
     </div>
 
-    <div class="modal-body">
-      <form (ngSubmit)="onSubmit(projectForm)" #projectForm="ngForm" novalidate>
-        <!-- TITRE -->
+    <form (ngSubmit)="onSubmit(projectForm)" #projectForm="ngForm">
+      <div class="modal-body">
+        
         <div class="form-group">
-          <label for="titre">Titre</label>
-          <input
-            type="text"
-            id="titre"
-            name="titre"
-            [(ngModel)]="titre"
-            #titreCtrl="ngModel"
-            required
-            minlength="3"
-            maxlength="50"
-            placeholder="Ex: Projet de développement"
-            class="form-control"
-            [class.is-invalid]="titreCtrl.invalid && titreCtrl.touched"
-          />
-          <div class="error" *ngIf="titreCtrl.invalid && titreCtrl.touched">
-            <small *ngIf="titreCtrl.errors?.['required']">Le titre est obligatoire.</small>
-            <small *ngIf="titreCtrl.errors?.['minlength']">Minimum 3 caractères.</small>
-            <small *ngIf="titreCtrl.errors?.['maxlength']">Maximum 50 caractères.</small>
-          </div>
+          <label>Nom du projet</label>
+          <input type="text" name="titre" [(ngModel)]="titre" required 
+                 placeholder="Ex: Refonte site web">
         </div>
 
-        <!-- DESCRIPTION -->
         <div class="form-group">
           <label>Description</label>
-          <textarea
-            name="description"
-            [(ngModel)]="description"
-            #descCtrl="ngModel"
-            required
-            minlength="10"
-            class="form-control"
-            [class.is-invalid]="descCtrl.invalid && descCtrl.touched"
-          ></textarea>
-          <div class="error" *ngIf="descCtrl.invalid && descCtrl.touched">
-            <small *ngIf="descCtrl.errors?.['required']">Description obligatoire.</small>
-            <small *ngIf="descCtrl.errors?.['minlength']">Minimum 10 caractères.</small>
-          </div>
+          <textarea name="description" [(ngModel)]="description" rows="3" 
+                    placeholder="Décrivez le projet..."></textarea>
         </div>
 
-        <!-- DATE -->
         <div class="form-group">
           <label>Date limite</label>
-          <input
-            type="date"
-            name="dateLimite"
-            [(ngModel)]="dateLimite"
-            #dateCtrl="ngModel"
-            required
-            [min]="today"
-            class="form-control"
-            [class.is-invalid]="dateCtrl.invalid && dateCtrl.touched"
-          />
-          <div class="error" *ngIf="dateCtrl.invalid && dateCtrl.touched">
-            <small>Date invalide ou antérieure à aujourd’hui.</small>
-          </div>
+          <input type="date" name="dateLimite" [(ngModel)]="dateLimite" required>
         </div>
 
-        <!-- EMPLOYÉS -->
         <div class="form-group">
-          <label>
-            Affecter des employés ({{ selectedCount }} sélectionnée{{ selectedCount > 1 ? 's' : '' }})
-          </label>
-          <div class="employees-grid">
-            <div class="employee-item" *ngFor="let emp of employes">
-              <label class="checkbox-label">
-                <input
-                  type="checkbox"
-                  [checked]="isEmployeeSelected(emp.id)"
-                  (change)="toggleEmployee(emp.id)"
-                />
-                <span class="employee-initials">{{ getinitials(emp.nomComplet) }}</span>
-                <span class="employee-name">{{ emp.nomComplet }}</span>
-              </label>
+          <label>Affecter des employés ({{ selectedCount }} sélectionnés)</label>
+          <div class="employees-selection-grid">
+            <div class="employee-card-item" *ngFor="let emp of employes" 
+                 [class.selected]="isEmployeeSelected(emp.id)"
+                 (click)="toggleEmployee(emp.id)">
+              <div class="custom-checkbox">
+                <div class="check-inner" *ngIf="isEmployeeSelected(emp.id)"></div>
+              </div>
+              <span class="emp-avatar">{{ getinitials(emp.nomComplet) }}</span>
+              <span class="emp-name">{{ emp.nomComplet }}</span>
             </div>
           </div>
-          <small class="error" *ngIf="selectedCount === 0 && formSubmitted">
-            Sélectionnez au moins un employé.
-          </small>
         </div>
+      </div>
 
-        <!-- ACTIONS -->
-        <div class="modal-actions">
-          <button type="button" class="btn-secondary" (click)="onClose()">Annuler</button>
-          <button
-            type="submit"
-            class="btn-primary"
-            [disabled]="projectForm.invalid || selectedCount === 0"
-          >
-            Créer le projet
-          </button>
-        </div>
-      </form>
-    </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="onClose()">Annuler</button>
+        <button type="submit" class="btn-submit-dark" [disabled]="projectForm.invalid || selectedCount === 0">
+          Créer le projet
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 
+<!-- dialogue de suppression projet -->
 <div class="modal-overlay" *ngIf="showDeleteConfirm" (click)="cancelDelete()">
-  <div class="modal-container delete-dialog" (click)="$event.stopPropagation()">
-    <div class="modal-header danger">
-      <div class="header-title-group">
-        <div class="icon-wrapper warning">
-          <i class="bi bi-exclamation-triangle"></i>
-        </div>
-        <div class="text-group">
-          <h2>Confirmer la suppression</h2>
-          <p>Êtes-vous sûr de vouloir supprimer le projet <strong>{{ projectToDelete?.titre }}</strong> ?</p>
-        </div>
+  <div class="delete-card" (click)="$event.stopPropagation()">
+
+    <div class="delete-content">
+      <div class="icon-circle">
+        <i class="bi bi-trash"></i>
+      </div>
+
+      <div class="text-content">
+        <h2>Supprimer le projet</h2>
+        <p>Cette action est irréversible. Toutes les données associées seront perdues.</p>
+        <p class="target-name">Projet : <span>{{ projectToDelete?.titre }}</span></p>
       </div>
     </div>
 
-    <div class="modal-footer">
-      <button class="btn-secondary" (click)="cancelDelete()">Annuler</button>
-      <button class="btn-danger" (click)="confirmDelete()">
-        <i class="bi bi-trash"></i> Supprimer définitivement
-      </button>
+    <div class="delete-actions">
+      <button class="btn-cancel" (click)="cancelDelete()">Annuler</button>
+      <button class="btn-confirm" (click)="confirmDelete()">Confirmer</button>
     </div>
+
   </div>
 </div>
 
+<!-- dialogue de modification projet -->
+<div class="modal-overlay" *ngIf="displayEditModal" (click)="closeEditDialogOnOverlay($event)">
+  <div class="modal-container project-add-modal" (click)="$event.stopPropagation()">
+
+    <div class="modal-header">
+      <div class="header-main">
+        <div class="icon-box-dark">
+          <i class="bi bi-pencil-square"></i>
+        </div>
+        <h2>Modifier le projet</h2>
+      </div>
+      <button class="close-icon-btn" (click)="closeEditDialog()">
+        <i class="bi bi-x"></i>
+      </button>
+    </div>
+
+    <form (ngSubmit)="updateProject()" #editForm="ngForm" class="modal-form-wrapper">
+      
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Nom du projet</label>
+          <input type="text" name="titre" [(ngModel)]="selectedProject.titre"
+                 placeholder="Ex: Refonte site web" required #titre="ngModel"
+                 [class.is-invalid]="titre.invalid && titre.touched">
+        </div>
+
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="description" [(ngModel)]="selectedProject.description" 
+                    rows="3" placeholder="Décrivez le projet..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Date limite</label>
+          <input type="date" name="dateLimite" [(ngModel)]="selectedProject.datelimite" required 
+                 #datelimite="ngModel" [class.is-invalid]="datelimite.invalid && datelimite.touched">
+        </div>
+
+        <div class="form-group">
+          <label>Affecter des employés ({{ editSelectedCount }} sélectionnés)</label>
+          <div class="employees-selection-grid">
+            <div class="employee-card-item" *ngFor="let emp of employes"
+                 [class.selected]="isEditEmployeeSelected(emp.id)"
+                 (click)="toggleEditEmployee(emp.id)">
+              <div class="custom-checkbox">
+                <div class="check-inner" *ngIf="isEditEmployeeSelected(emp.id)"></div>
+              </div>
+              <span class="emp-avatar">{{ getinitials(emp.nomComplet) }}</span>
+              <span class="emp-name">{{ emp.nomComplet }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="closeEditDialog()">Annuler</button>
+        <button type="submit" class="btn-submit-dark"
+                [disabled]="editForm.invalid || editSelectedCount === 0">
+          Enregistrer les modifications
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
 
 
 

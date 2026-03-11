@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "rapports",
   "info": {
@@ -11,18 +11,20 @@
   },
   "pluginOptions": {},
   "attributes": {
-    "contenu": {
-      "type": "string"
-    },
-    "heureTravaille": {
-      "type": "string"
-    },
-    "pointage": {
+    "journee": {
       "type": "relation",
       "relation": "oneToOne",
-      "target": "api::pointage.pointage",
-      "inversedBy": "rapport"
+      "target": "api::journee.journee",
+      "mappedBy": "rapport"
+    },
+    "ligne_rapports": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::ligne-rapport.ligne-rapport",
+      "mappedBy": "rapport"
+    },
+    "DateRapport": {
+      "type": "date"
     }
   }
 }
-

@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "affectations",
   "info": {
@@ -22,12 +22,6 @@
       "relation": "manyToOne",
       "target": "api::projet.projet",
       "inversedBy": "affectations"
-    },
-    "pointages": {
-      "type": "relation",
-      "relation": "oneToMany",
-      "target": "api::pointage.pointage",
-      "mappedBy": "affectation"
     }
   }
 }

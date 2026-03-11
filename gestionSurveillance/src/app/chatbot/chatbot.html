@@ -1,0 +1,89 @@
+<!-- Bouton flottant -->
+<button class="chat-toggle-btn" (click)="toggleChat()" *ngIf="!isOpen">
+  <i class="fa-solid fa-robot"></i>
+</button>
+
+<!-- Fenêtre du chatbot -->
+<div class="chat-window" [class.open]="isOpen" [class.minimized]="isMinimized">
+
+  <!-- Header -->
+  <div class="chat-header">
+    <div class="chat-header-left">
+      <div class="chat-avatar">
+        <i class="fa-solid fa-robot"></i>
+      </div>
+      <div class="chat-header-info">
+        <span class="chat-agent-name">{{ agentName }}</span>
+        <span class="chat-status">
+          <span class="status-dot"></span>
+          {{ agentStatus }}
+        </span>
+      </div>
+    </div>
+    <div class="chat-header-actions">
+      <button class="icon-btn" (click)="minimize()" title="Réduire">
+        <i class="fa-solid fa-minus"></i>
+      </button>
+      <button class="icon-btn" (click)="close()" title="Fermer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="chat-messages" #messagesContainer>
+    <div
+      *ngFor="let msg of messages"
+      class="message-wrapper"
+      [class.user-wrapper]="msg.from === 'user'"
+      [class.bot-wrapper]="msg.from === 'bot'"
+    >
+      <!-- Avatar bot -->
+      <div class="bot-avatar-sm" *ngIf="msg.from === 'bot'">
+        <i class="fa-solid fa-robot"></i>
+      </div>
+
+      <div class="message-content">
+        <!-- Bulle de message -->
+        <div class="bubble" [class.bot-bubble]="msg.from === 'bot'" [class.user-bubble]="msg.from === 'user'">
+          <span class="bubble-text" [innerHTML]="formatText(msg.text)"></span>
+        </div>
+
+        <!-- Horodatage -->
+        <span class="msg-time">{{ msg.time }}</span>
+
+        <!-- Boutons d'action -->
+        <div class="action-buttons" *ngIf="msg.buttons && msg.buttons.length > 0">
+          <button
+            class="action-btn"
+            *ngFor="let btn of msg.buttons"
+            (click)="onButtonClick(btn)"
+          >
+            {{ btn.label }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zone de saisie -->
+  <div class="chat-input-area">
+    <div class="chat-input-wrapper">
+      <input
+        type="text"
+        class="chat-input"
+        placeholder="Posez votre question..."
+        [(ngModel)]="userInput"
+        (keydown)="onEnter($event)"
+      />
+      <button class="send-btn" (click)="sendMessage()">
+        <i class="fa-solid fa-paper-plane"></i>
+      </button>
+    </div>
+    <p class="input-hint">
+      <i class="fa-solid fa-lightbulb"></i>
+      Tapez votre question ou utilisez les suggestions
+    </p>
+  </div>
+
+</div>

@@ -44,6 +44,10 @@ export class Projects {
     return this.http.delete(`${this.apiUrl}/${id}`, this.httpOptions);
   }
 
+ updateProject(documentId: string, data: any): Observable<any> {
+  return this.http.put(`${this.apiUrl}/${documentId}`, { data });
+}
+
 
   private generateUniqueId(): string {
     return 'PRJ-' + Date.now().toString();

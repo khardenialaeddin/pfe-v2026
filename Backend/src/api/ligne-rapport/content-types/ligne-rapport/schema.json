@@ -1,0 +1,33 @@
+﻿{
+  "kind": "collectionType",
+  "collectionName": "ligne_rapports",
+  "info": {
+    "singularName": "ligne-rapport",
+    "pluralName": "ligne-rapports",
+    "displayName": "LigneRapport "
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "description": {
+      "type": "string"
+    },
+    "projet": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::projet.projet",
+      "inversedBy": "ligne_rapports"
+    },
+    "rapport": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::rapport.rapport",
+      "inversedBy": "ligne_rapports"
+    },
+    "heuresTravaille": {
+      "type": "float"
+    }
+  }
+}

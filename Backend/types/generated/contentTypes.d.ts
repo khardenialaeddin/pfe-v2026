@@ -467,42 +467,6 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiAdministrateurAdministrateur
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'administrateurs';
-  info: {
-    displayName: 'Administrateur';
-    pluralName: 'administrateurs';
-    singularName: 'administrateur';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    demande_pauses: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::demande-pause.demande-pause'
-    >;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::administrateur.administrateur'
-    > &
-      Schema.Attribute.Private;
-    publishedAt: Schema.Attribute.DateTime;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    users_permissions_user: Schema.Attribute.Relation<
-      'oneToOne',
-      'plugin::users-permissions.user'
-    >;
-  };
-}
-
 export interface ApiAffectationAffectation extends Struct.CollectionTypeSchema {
   collectionName: 'affectations';
   info: {
@@ -524,7 +488,6 @@ export interface ApiAffectationAffectation extends Struct.CollectionTypeSchema {
       'api::affectation.affectation'
     > &
       Schema.Attribute.Private;
-    pointages: Schema.Attribute.Relation<'oneToMany', 'api::pointage.pointage'>;
     projet: Schema.Attribute.Relation<'manyToOne', 'api::projet.projet'>;
     publishedAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
@@ -603,43 +566,6 @@ export interface ApiCongeConge extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiDemandePauseDemandePause
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'demande_pauses';
-  info: {
-    displayName: 'demandePause';
-    pluralName: 'demande-pauses';
-    singularName: 'demande-pause';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    administrateur: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::administrateur.administrateur'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    dateDemande: Schema.Attribute.DateTime;
-    duree: Schema.Attribute.String;
-    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::demande-pause.demande-pause'
-    > &
-      Schema.Attribute.Private;
-    publishedAt: Schema.Attribute.DateTime;
-    raison: Schema.Attribute.String;
-    statut: Schema.Attribute.String;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
 export interface ApiDestinataireMessageDestinataireMessage
   extends Struct.CollectionTypeSchema {
   collectionName: 'destinataire_messages';
@@ -691,7 +617,6 @@ export interface ApiEmployeActiviteEmployeActivite
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     estActif: Schema.Attribute.Boolean;
-    id_entree: Schema.Attribute.Relation<'manyToOne', 'api::pointage.pointage'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -732,11 +657,8 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    demande_pauses: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::demande-pause.demande-pause'
-    >;
     departement: Schema.Attribute.String;
+    journees: Schema.Attribute.Relation<'oneToMany', 'api::journee.journee'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localisation: Schema.Attribute.String;
     localizations: Schema.Attribute.Relation<
@@ -754,6 +676,75 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       'oneToOne',
       'api::type-conge.type-conge'
     >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiJourneeJournee extends Struct.CollectionTypeSchema {
+  collectionName: 'journees';
+  info: {
+    displayName: 'Journee';
+    pluralName: 'journees';
+    singularName: 'journee';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dateDebut: Schema.Attribute.DateTime;
+    dateFin: Schema.Attribute.DateTime;
+    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::journee.journee'
+    > &
+      Schema.Attribute.Private;
+    pauses: Schema.Attribute.Relation<'oneToMany', 'api::pause.pause'>;
+    publishedAt: Schema.Attribute.DateTime;
+    rapport: Schema.Attribute.Relation<'oneToOne', 'api::rapport.rapport'>;
+    Retard: Schema.Attribute.Boolean;
+    soldes_pause: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::soldes-pause.soldes-pause'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiLigneRapportLigneRapport
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'ligne_rapports';
+  info: {
+    displayName: 'LigneRapport ';
+    pluralName: 'ligne-rapports';
+    singularName: 'ligne-rapport';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.String;
+    heuresTravaille: Schema.Attribute.Float;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::ligne-rapport.ligne-rapport'
+    > &
+      Schema.Attribute.Private;
+    projet: Schema.Attribute.Relation<'manyToOne', 'api::projet.projet'>;
+    publishedAt: Schema.Attribute.DateTime;
+    rapport: Schema.Attribute.Relation<'manyToOne', 'api::rapport.rapport'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -799,40 +790,30 @@ export interface ApiMessageMessage extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiPointagePointage extends Struct.CollectionTypeSchema {
-  collectionName: 'pointages';
+export interface ApiPausePause extends Struct.CollectionTypeSchema {
+  collectionName: 'pauses';
   info: {
-    displayName: 'pointage';
-    pluralName: 'pointages';
-    singularName: 'pointage';
+    displayName: 'Pause';
+    pluralName: 'pauses';
+    singularName: 'pause';
   };
   options: {
     draftAndPublish: false;
   };
   attributes: {
-    affectation: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::affectation.affectation'
-    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    dateEtHeure: Schema.Attribute.DateTime;
-    employe_activites: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::employe-activite.employe-activite'
-    >;
+    DateDebut: Schema.Attribute.DateTime;
+    dateFin: Schema.Attribute.DateTime;
+    journee: Schema.Attribute.Relation<'manyToOne', 'api::journee.journee'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::pointage.pointage'
-    > &
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::pause.pause'> &
       Schema.Attribute.Private;
-    motifPause: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
-    rapport: Schema.Attribute.Relation<'oneToOne', 'api::rapport.rapport'>;
-    typePause: Schema.Attribute.String;
-    typePointage: Schema.Attribute.Enumeration<['entree', 'sortie', 'pause']>;
+    raison: Schema.Attribute.String;
+    retard: Schema.Attribute.Boolean;
+    statut: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -860,6 +841,10 @@ export interface ApiProjetProjet extends Struct.CollectionTypeSchema {
     datelimite: Schema.Attribute.Date;
     description: Schema.Attribute.Text;
     idprojet: Schema.Attribute.String & Schema.Attribute.Unique;
+    ligne_rapports: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::ligne-rapport.ligne-rapport'
+    >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -885,18 +870,52 @@ export interface ApiRapportRapport extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
-    contenu: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    heureTravaille: Schema.Attribute.String;
+    DateRapport: Schema.Attribute.Date;
+    journee: Schema.Attribute.Relation<'oneToOne', 'api::journee.journee'>;
+    ligne_rapports: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::ligne-rapport.ligne-rapport'
+    >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::rapport.rapport'
     > &
       Schema.Attribute.Private;
-    pointage: Schema.Attribute.Relation<'oneToOne', 'api::pointage.pointage'>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiSoldesPauseSoldesPause extends Struct.CollectionTypeSchema {
+  collectionName: 'soldes_pauses';
+  info: {
+    displayName: 'soldes_pauses';
+    pluralName: 'soldes-pauses';
+    singularName: 'soldes-pause';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    Autre: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    journee: Schema.Attribute.Relation<'oneToOne', 'api::journee.journee'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::soldes-pause.soldes-pause'
+    > &
+      Schema.Attribute.Private;
+    PauseDejeuner: Schema.Attribute.Integer;
+    pauseRapide: Schema.Attribute.Integer;
     publishedAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1488,18 +1507,19 @@ declare module '@strapi/strapi' {
       'admin::transfer-token': AdminTransferToken;
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
-      'api::administrateur.administrateur': ApiAdministrateurAdministrateur;
       'api::affectation.affectation': ApiAffectationAffectation;
       'api::capture.capture': ApiCaptureCapture;
       'api::conge.conge': ApiCongeConge;
-      'api::demande-pause.demande-pause': ApiDemandePauseDemandePause;
       'api::destinataire-message.destinataire-message': ApiDestinataireMessageDestinataireMessage;
       'api::employe-activite.employe-activite': ApiEmployeActiviteEmployeActivite;
       'api::employe.employe': ApiEmployeEmploye;
+      'api::journee.journee': ApiJourneeJournee;
+      'api::ligne-rapport.ligne-rapport': ApiLigneRapportLigneRapport;
       'api::message.message': ApiMessageMessage;
-      'api::pointage.pointage': ApiPointagePointage;
+      'api::pause.pause': ApiPausePause;
       'api::projet.projet': ApiProjetProjet;
       'api::rapport.rapport': ApiRapportRapport;
+      'api::soldes-pause.soldes-pause': ApiSoldesPauseSoldesPause;
       'api::souris-activity.souris-activity': ApiSourisActivitySourisActivity;
       'api::type-conge.type-conge': ApiTypeCongeTypeConge;
       'plugin::content-releases.release': PluginContentReleasesRelease;

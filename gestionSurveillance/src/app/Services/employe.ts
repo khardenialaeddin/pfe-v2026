@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { map, switchMap } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root',
@@ -21,6 +21,11 @@ export class EmployeService {
   GetAll(): Observable<any> {
     return this.http.get<any>('http://localhost:1337/api/employes?populate=*'); // GET all
   }
+
+GetAdmin(): Observable<any[]> {
+  const url = `http://localhost:1337/api/users?filters[fonction][$eq]=Admin`;
+  return this.http.get<any[]>(url, this.httpOptions);
+}
 
   getEmployeByEmail(email: string): Observable<any> {
     return this.http.get<any>(`http://localhost:1337/api/employes?filters[compte][email][$eq]=${email}&populate=*`).pipe(
@@ -79,6 +84,8 @@ updateSolde(soldeId: any, soldeData: any): Observable<any> {
   return this.http.delete(`http://localhost:1337/api/type-conges/${soldeId}`, this.httpOptions); 
   }
 
+
+
    addEmploye(emp: any, userId: number): Observable<any> {
   const payload = {
     data: {
@@ -102,7 +109,7 @@ updateSolde(soldeId: any, soldeData: any): Observable<any> {
     }
 
     deleteUser(userId: number): Observable<any> {
-  return this.http.delete(`http://localhost:1337/api/users/${userId}`); 
+    return this.http.delete(`http://localhost:1337/api/users/${userId}`); 
   }
   
   
@@ -110,6 +117,23 @@ updateSolde(soldeId: any, soldeData: any): Observable<any> {
       return 'EMP-' + Date.now().toString();
     }
   
+  checkEmailExists(email: string): Observable<boolean> {
+  return this.http.get<any[]>(`${this.apiUrl}?filters[email][$eq]=${email}`).pipe(
+    map(users => users.length > 0)
+  );
+}
+
+checkPhoneExists(phone: string): Observable<boolean> {
+  return this.http.get<any>(`${this.apiUrl}?filters[phone][$eq]=${phone}`).pipe(
+    map(res => res.data.length > 0)
+  );
+}
   
+updateEmploye(empId: any, Data: any): Observable<any> {
+  const payload = {
+    data: Data 
+  };
+  return this.http.put(`${this.apiUrl}/${empId}`, payload, this.httpOptions);
+}
 
 }
