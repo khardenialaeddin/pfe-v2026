@@ -496,6 +496,41 @@ export interface ApiAffectationAffectation extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiAlerteAlerte extends Struct.CollectionTypeSchema {
+  collectionName: 'alertes';
+  info: {
+    displayName: 'alerte';
+    pluralName: 'alertes';
+    singularName: 'alerte';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::alerte.alerte'
+    > &
+      Schema.Attribute.Private;
+    Lu: Schema.Attribute.Boolean;
+    message: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    timestamp: Schema.Attribute.DateTime;
+    type: Schema.Attribute.Enumeration<
+      ['similarite_elevee', 'inactivite_souris']
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    valeur: Schema.Attribute.Float;
+  };
+}
+
 export interface ApiCaptureCapture extends Struct.CollectionTypeSchema {
   collectionName: 'captures';
   info: {
@@ -507,15 +542,12 @@ export interface ApiCaptureCapture extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
-    chemin: Schema.Attribute.String;
+    alerteSimilarite: Schema.Attribute.Boolean;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     dateCapture: Schema.Attribute.DateTime;
-    employe_activite: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::employe-activite.employe-activite'
-    >;
+    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -523,7 +555,7 @@ export interface ApiCaptureCapture extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
-    seuilCapture: Schema.Attribute.String;
+    raison: Schema.Attribute.String;
     tauxSimilarite: Schema.Attribute.Float;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -600,40 +632,6 @@ export interface ApiDestinataireMessageDestinataireMessage
   };
 }
 
-export interface ApiEmployeActiviteEmployeActivite
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'employe_activites';
-  info: {
-    displayName: 'EmployeActivite';
-    pluralName: 'employe-activites';
-    singularName: 'employe-activite';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    captures: Schema.Attribute.Relation<'oneToMany', 'api::capture.capture'>;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    estActif: Schema.Attribute.Boolean;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::employe-activite.employe-activite'
-    > &
-      Schema.Attribute.Private;
-    publishedAt: Schema.Attribute.DateTime;
-    souris_activities: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::souris-activity.souris-activity'
-    >;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
 export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
   collectionName: 'employes';
   info: {
@@ -649,6 +647,8 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::affectation.affectation'
     >;
+    alertes: Schema.Attribute.Relation<'oneToMany', 'api::alerte.alerte'>;
+    captures: Schema.Attribute.Relation<'oneToMany', 'api::capture.capture'>;
     compte: Schema.Attribute.Relation<
       'oneToOne',
       'plugin::users-permissions.user'
@@ -671,6 +671,10 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
     phone: Schema.Attribute.String;
     poste: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    souris_activities: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::souris-activity.souris-activity'
+    >;
     statut: Schema.Attribute.String;
     type_conge: Schema.Attribute.Relation<
       'oneToOne',
@@ -935,24 +939,22 @@ export interface ApiSourisActivitySourisActivity
     draftAndPublish: false;
   };
   attributes: {
-    coordonnees_X: Schema.Attribute.Integer;
-    coordonnees_Y: Schema.Attribute.Integer;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    datetime: Schema.Attribute.DateTime;
-    employe_activite: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::employe-activite.employe-activite'
-    >;
+    dureeInactivite: Schema.Attribute.Integer;
+    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
+    inactive: Schema.Attribute.Boolean;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::souris-activity.souris-activity'
     > &
       Schema.Attribute.Private;
+    positionX: Schema.Attribute.Integer;
+    positionY: Schema.Attribute.Integer;
     publishedAt: Schema.Attribute.DateTime;
-    seuilSouris: Schema.Attribute.String;
+    timestamp: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1508,10 +1510,10 @@ declare module '@strapi/strapi' {
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
       'api::affectation.affectation': ApiAffectationAffectation;
+      'api::alerte.alerte': ApiAlerteAlerte;
       'api::capture.capture': ApiCaptureCapture;
       'api::conge.conge': ApiCongeConge;
       'api::destinataire-message.destinataire-message': ApiDestinataireMessageDestinataireMessage;
-      'api::employe-activite.employe-activite': ApiEmployeActiviteEmployeActivite;
       'api::employe.employe': ApiEmployeEmploye;
       'api::journee.journee': ApiJourneeJournee;
       'api::ligne-rapport.ligne-rapport': ApiLigneRapportLigneRapport;

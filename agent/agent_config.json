@@ -1,0 +1,9 @@
+{
+  "employeId": 36,
+  "documentId": "m7hazrj5b3lqw02ek7ryovls",
+  "employeNom": "Yessin ktari",
+  "email": "yessinktari05@gmail.com",
+  "jwt": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6NzMsImlhdCI6MTc3NDI1ODE1OSwiZXhwIjoxNzc2ODUwMTU5fQ.E76LHIiZWlQxcWHKIZ17hxuE0TL58o1t8Chv8i7C7uQ",
+  "strapiUrl": "http://localhost:1337",
+  "socketUrl": "http://localhost:3001"
+}

@@ -1,1 +1,205 @@
-<p>pointages works!</p>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RemoteWatch · Espace Employé</title>
+</head>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<body>
+
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <img src="assets/images/logo.png" alt="RemoteWatch Logo">
+      </div>
+      <div class="brand-titles">
+        <span class="brand-main">RemoteWatch</span>
+        <span class="brand-sub">Espace Employé</span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <span class="nav-item" (click)="ToDashbord()"><i class="fa-solid fa-house"></i>Tableau de bord</span>
+      <span class="nav-item active"><i class="fa-solid fa-clock"></i>Pointages</span>
+      <span class="nav-item" (click)="toRapports()"><i class="fa-solid fa-file-alt"></i>Rapports</span>
+      <span class="nav-item" (click)="ToConges()"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
+      <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+    </div>
+  </header>
+
+<div class="app-container">
+     <!-- ✅ Toast logout bloqué -->
+<div class="logout-toast" *ngIf="showLogoutToast" [class.visible]="showLogoutToast">
+  <div class="logout-toast-content">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>{{ logoutMessage }}</span>
+  </div>
+  <button class="logout-toast-close" (click)="showLogoutToast = false">
+    <i class="fa-solid fa-x"></i>
+  </button>
+</div>
+
+  <div class="reports-header-row">
+    <div class="title-with-icon">
+      <div class="main-icon-bg">
+        <i class="fa-regular fa-clock"></i>
+      </div>
+      <div>
+        <h1>Historique de pointage</h1>
+        <p>Consultez votre historique de présence</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Stats ─────────────────────────────────────── -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="icon-box blue"><i class="fa-solid fa-clock"></i></div>
+      <div class="stat-info">
+        <span class="stat-value">{{ totalHeuresSemaine }}</span>
+        <span class="stat-label">Cette semaine</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-box green"><i class="fa-solid fa-circle-check"></i></div>
+      <div class="stat-info">
+        <span class="stat-value">{{ joursComplets }}</span>
+        <span class="stat-label">Jours complets</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-box yellow"><i class="fa-solid fa-mug-hot"></i></div>
+      <div class="stat-info">
+        <span class="stat-value">{{ pausesCeMois }}</span>
+        <span class="stat-label">Pauses ce mois</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-box red"><i class="fa-solid fa-circle-xmark"></i></div>
+      <div class="stat-info">
+        <span class="stat-value">{{ absences }}</span>
+        <span class="stat-label">Jours incomplets</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filtres ────────────────────────────────────── -->
+  <div class="filters-bar">
+    <div class="periode-btns">
+      <button [class.active]="selectedPeriode === 'semaine'"
+              (click)="setPeriode('semaine')">
+        Cette semaine
+      </button>
+      <button [class.active]="selectedPeriode === 'mois'"
+              (click)="setPeriode('mois')">
+        Ce mois
+      </button>
+      <button [class.active]="selectedPeriode === 'custom'"
+              (click)="setPeriode('custom')">
+        Personnalisé
+      </button>
+    </div>
+
+    <!-- ✅ Filtre custom dates -->
+    <div class="custom-dates" *ngIf="selectedPeriode === 'custom'">
+      <input type="date" [(ngModel)]="dateDebut" />
+      <span>→</span>
+      <input type="date" [(ngModel)]="dateFin" />
+      <button class="btn-search" (click)="chargerHistorique()">
+        <i class="fa-solid fa-magnifying-glass"></i> Rechercher
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Loader ─────────────────────────────────────── -->
+  <div class="loader-box" *ngIf="loading">
+    <i class="fa-solid fa-spinner fa-spin"></i> Chargement...
+  </div>
+
+  <!-- ─── Historique ─────────────────────────────────── -->
+  <div class="history-section" *ngIf="!loading">
+
+    <div class="history-header">
+      <i class="fa-regular fa-calendar"></i> Historique détaillé
+      <span class="count-badge">{{ journees.length }} jour(s)</span>
+    </div>
+
+    <!-- ✅ Aucun résultat -->
+    <div class="empty-state" *ngIf="journees.length === 0">
+      <i class="fa-regular fa-folder-open"></i>
+      <p>Aucun pointage trouvé pour cette période</p>
+    </div>
+
+    <!-- ✅ Boucle journées -->
+    <div class="day-record" *ngFor="let journee of journees">
+
+      <div class="day-main-info">
+        <div class="day-details">
+          <strong>{{ formatDate(journee.dateDebut) }}</strong>
+          <div class="time-summary">
+            Arrivée : {{ formatHeure(journee.dateDebut) }}
+            &nbsp;•&nbsp;
+            Départ : {{ journee.dateFin ? formatHeure(journee.dateFin) : 'Non pointé' }}
+            &nbsp;•&nbsp;
+            <strong>{{ formatDuree(getDureeMinutes(journee.dateDebut, journee.dateFin)) }}</strong>
+          </div>
+        </div>
+        <span class="badge" [ngClass]="getBadgeJournee(journee).css">
+          <i class="fa-solid"
+             [ngClass]="getBadgeJournee(journee).css === 'badge-green'
+               ? 'fa-circle-check'
+               : getBadgeJournee(journee).css === 'badge-yellow'
+               ? 'fa-clock'
+               : 'fa-circle-xmark'">
+          </i>
+          {{ getBadgeJournee(journee).label }}
+        </span>
+      </div>
+
+      <!-- ✅ Pauses -->
+            <!-- ✅ Pauses — seulement Approuvé et Terminé -->
+        <div class="pauses-list" *ngIf="getPausesVisibles(journee.pauses).length > 0">
+          <p class="pause-title">Pauses :</p>
+          <div class="pause-item" *ngFor="let pause of getPausesVisibles(journee.pauses)">
+            <div class="pause-info">
+              <i [class]="getPauseIcon(pause.raison)"></i>
+              <div>
+                <span class="pause-type">{{ pause.raison }}</span>
+                <span class="pause-time">
+                  {{ formatHeure(pause.DateDebut) }} - {{ formatHeure(pause.dateFin) }}
+                  &nbsp;•&nbsp;
+                  {{ formatDuree(getDureeMinutes(pause.DateDebut, pause.dateFin)) }}
+                </span>
+              </div>
+            </div>
+            <span class="badge-status"
+                  [class.status-approuve]="pause.statut === 'Approuvé'"
+                  [class.status-attente]="pause.statut === 'En attente'"
+                  [class.status-termine]="pause.statut === 'Terminé'">
+              {{ pause.statut }}
+            </span>
+          </div>
+        </div>
+
+      <div class="no-pauses" *ngIf="!journee.pauses?.length">
+  <div class="no-pauses-icon">
+    <i class="fa-regular fa-face-smile"></i>
+  </div>
+  <div class="no-pauses-text">
+    <span class="no-pauses-title">Aucune pause ce jour</span>
+    <span class="no-pauses-sub">Journée sans interruption</span>
+  </div>
+</div>
+
+    </div>
+  </div>
+  <app-chatbot 
+  agentName="Assistant d'Installation" 
+  agentStatus="En ligne">
+</app-chatbot>
+
+
+
+</div>
+</body>
+</html>

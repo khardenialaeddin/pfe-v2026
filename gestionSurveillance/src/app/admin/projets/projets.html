@@ -41,22 +41,26 @@
             <span>Employés</span>
           </a>
         </li>
-        <!-- Demandes de pause (3) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toPauses()">
-            <i class="bi bi-cup-hot"></i>
-            <span>Demandes de pause</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
-        <!-- Demandes de congés (3) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToConges()">
-            <i class="bi bi-calendar-event"></i>
-            <span>Demandes de congés</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
+        <!-- Demandes de pause  -->
+       <li class="nav-item">
+        <a class="nav-link" (click)="toPauses()">
+          <i class="bi bi-cup-hot"></i>
+          <span>Demandes de pause</span>
+          <span class="badge" *ngIf="demandesPausesEnAttente > 0">
+            {{ demandesPausesEnAttente }}
+          </span>
+        </a>
+      </li>
+        <!-- Demandes de congés  -->
+      <li class="nav-item">
+        <a class="nav-link" (click)="ToConges()">
+          <i class="bi bi-calendar-event"></i>
+          <span>Demandes de congés</span>
+          <span class="badge" *ngIf="demandesCongesEnAttente > 0">
+            {{ demandesCongesEnAttente }}
+          </span>
+        </a>
+      </li>
         <!-- Surveillance -->
         <li class="nav-item">
           <a class="nav-link" (click)="ToSurveillance()">
@@ -85,80 +89,183 @@
   <!-- MAIN CONTENT : PAGE PROJETS -->
   <main class="main-content">
     <app-custom-notification #notif></app-custom-notification>
-    <div class="page-header">
-      <h1>Projets</h1>
-      <button class="btn-add" (click)="showDialog()">
-  <i class="bi bi-plus-circle"></i>
-  Nouveau projet
-</button>
+   <div class="page-header">
+  <div class="page-header-left">
+    <div class="page-header-icon">
+      <i class="bi bi-folder2-open"></i>
     </div>
+    <div class="page-header-text">
+      <h1>Portefeuille de Projets</h1>
+      <span class="page-header-sub">
+        Gérer tous vos projets
+      </span>
+    </div>
+  </div>
 
-    <div class="section-subtitle">Gérer tous vos projets</div>
+  <button class="btn-add" (click)="showDialog()">
+    <i class="bi bi-plus-lg"></i>
+    Nouveau projet
+  </button>
+</div>
+
+    <div class="section-subtitle"></div>
 
 
     <!-- Indicateurs rapides (type dashboard) -->
     <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-title">Projets actifs</div>
-        <div class="stat-value">{{ projects.length }}</div>
-        <div class="stat-desc"><i class="bi bi-arrow-up" style="color: #2cc56e;"></i> +1 cette semaine</div>
-      </div>
-          <div class="stat-card">
-      <div class="stat-title">Employés affectés</div>
-      <div class="stat-value">{{ totalAffectations }}</div>
-      <div class="stat-desc">
-        <i class="bi bi-person-check" style="color: #3a4bf0;"></i> 
-        sur {{ projects.length }} projets
-      </div>
-    </div>
-      <div class="stat-card">
-        <div class="stat-title">Rapports récents</div>
-        <div class="stat-value">8</div>
-        <div class="stat-desc"><i class="bi bi-file-text" style="color: #ef4b6b;"></i> cette semaine</div>
-      </div>
-    </div>
 
-   <!-- Grille des projets -->
-<div *ngIf="projects && projects.length > 0; else noProjects" class="projects-grid">
-  <div class="project-card" *ngFor="let project of projects">
+  <div class="stat-card">
+    <div class="stat-title">Projets actifs</div>
+    <div class="stat-value">{{ projetsActifs }}</div>
+    <div class="stat-desc">
+      <i class="bi bi-folder-check" style="color: #2cc56e;"></i>
+      sur {{ projects.length }} projet(s) total
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-title">Projets clôturés</div>
+    <div class="stat-value"
+         [style.color]="projetsDepasses > 0 ? '#ef4b6b' : 'inherit'">
+      {{ projetsDepasses }}
+    </div>
+    <div class="stat-desc">
+      <i class="bi bi-calendar-x"
+         [style.color]="projetsDepasses > 0 ? '#ef4b6b' : '#888'"></i>
+      {{ projetsDepasses > 0 ? 'deadline(s) dépassée(s)' : 'Aucun dépassement' }}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-title">Employés affectés</div>
+    <div class="stat-value">{{ totalAffectations }}</div>
+    <div class="stat-desc">
+      <i class="bi bi-person-check" style="color: #3a4bf0;"></i>
+      sur {{ projects.length }} projet(s)
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-title">Rapports soumis</div>
+    <div class="stat-value">{{ rapportsTotal }}</div>
+    <div class="stat-desc">
+      <i class="bi bi-file-earmark-text" style="color: #f59e0b;"></i>
+      tous projets confondus
+    </div>
+  </div>
+
+</div>
+
+<!-- ─────────────────── Barre filtrage & recherche ──────────────────────────────────────── -->
+<div class="filter-bar">
+
+  <!-- Recherche -->
+  <div class="search-box">
+    <i class="bi bi-search"></i>
+    <input
+      type="text"
+      [(ngModel)]="searchQuery"
+      placeholder="Rechercher un projet...">
+    <button class="clear-search" *ngIf="searchQuery" (click)="searchQuery = ''">
+      <i class="bi bi-x"></i>
+    </button>
+  </div>
+
+  <!-- Filtre statut -->
+  <div class="filter-group">
+    <button class="filter-btn"
+            [class.active]="filtreStatut === 'tous'"
+            (click)="filtreStatut = 'tous'">
+      Tous
+    </button>
+    <button class="filter-btn"
+            [class.active]="filtreStatut === 'actif'"
+            (click)="filtreStatut = 'actif'">
+      <i class="bi bi-folder-check"></i> Actifs
+    </button>
+    <button class="filter-btn"
+            [class.active]="filtreStatut === 'cloture'"
+            (click)="filtreStatut = 'cloture'">
+      <i class="bi bi-folder-x"></i> Clôturés
+    </button>
+  </div>
+
+
+  <!-- Reset + compteur -->
+  <div class="filter-right">
+    <span class="results-count">
+      {{ projetsFiltres.length }} / {{ projects.length }} projet(s)
+    </span>
+
+  </div>
+
+</div>
+
+
+   <!--──────────────────────────────── Grille des projets ────────────────────────────────-->
+<div *ngIf="projetsFiltres.length > 0; else noProjects" class="projects-grid">
+  <div class="project-card" *ngFor="let project of projetsFiltres"
+       [class.card-depasse]="isDepasse(project.datelimite)">
+
+    <!-- Header -->
     <div class="project-header">
-      <h3>{{ project.titre }}</h3>
-      <div class="project-icon">
+      <div class="project-title-block">
+        <div class="project-badge" [class.badge-depasse]="isDepasse(project.datelimite)">
+          {{ isDepasse(project.datelimite) ? 'Clôturé' : 'En cours' }}
+        </div>
+        <h3>{{ project.titre }}</h3>
+      </div>
+      <div class="project-icon" [class.icon-depasse]="isDepasse(project.datelimite)">
         <i class="bi bi-person-workspace"></i>
       </div>
     </div>
+
+    <!-- Description -->
     <div class="project-description">{{ project.description }}</div>
-    <div class="project-meta">
-      <div class="meta-item">
-        <i class="bi bi-file-text"></i> 4 rapports
+
+    <!-- Stats internes -->
+    <div class="project-stats">
+      <div class="stat-pill">
+        <i class="bi bi-file-earmark-text"></i>
+        <span>{{ rapportsParProjet[project.id] ?? 0 }}</span>
+        <small>rapports</small>
       </div>
-      <div class="meta-item">
-        <i class="bi bi-clock"></i> 8h
+      <div class="stat-pill">
+        <i class="bi bi-clock"></i>
+        <span>{{ heuresParProjet[project.id] ?? 0 }}h</span>
+        <small>travaillées</small>
       </div>
-      <div class="meta-item">
-          <i class="bi bi-people"></i> 
-              {{ project.affectations?.length || 0 }} employés
-        </div>
-      <br>
-      <div class="meta-item">
-        <i class="bi bi-calendar3"></i> {{ project.datelimite }}
+      <div class="stat-pill">
+        <i class="bi bi-people"></i>
+        <span>{{ project.affectations?.length || 0 }}</span>
+        <small>employés</small>
       </div>
     </div>
+
+    <!-- Deadline -->
+    <div class="project-deadline" [class.deadline-depasse]="isDepasse(project.datelimite)">
+      <i class="bi bi-calendar3"></i>
+      <span>{{ formatDeadline(project.datelimite) }}</span>
+      <span class="depasse-tag" *ngIf="isDepasse(project.datelimite)">
+        <i class="bi bi-clock-history"></i> Dépassée
+      </span>
+    </div>
+
+    <!-- Actions -->
     <div class="project-actions">
-     <div class="action-icon edit" (click)="onEditProject(project)" title="Modifier">
-    <i class="bi bi-pencil"></i>
-    </div>
-      <div class="action-icon" (click)="onDelete(project)" title="Supprimer">
+      <div class="action-icon edit" (click)="onEditProject(project)" title="Modifier">
+        <i class="bi bi-pencil"></i>
+      </div>
+      <div class="action-icon delete" (click)="onDelete(project)" title="Supprimer">
         <i class="bi bi-trash"></i>
       </div>
-      <div class="action-icon" (click)="onViewReports(project)" title="Voir les rapports">
-        <i class="bi bi-file-text"></i>
-      </div>
+      <div class="action-icon view" (click)="onViewReports(project)" title="Voir les rapports">
+      <i class="bi bi-file-text"></i>
+    </div>
     </div>
   </div>
 </div>
 
-<!-- Message si aucun projet -->
 <ng-template #noProjects>
   <div class="no-projects">
     <i class="bi bi-folder-x"></i>
@@ -166,8 +273,135 @@
   </div>
 </ng-template>
 
+
+<!-- ────────────────────────────────── Modal Rapports Projet ────────────────────────────────────────── -->
+<div class="modal-overlay"
+     *ngIf="displayRapportsModal"
+     (click)="closeRapportsOnOverlay($event)">
+
+  <div class="modal-rapports" (click)="$event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="modal-header">
+      <div class="header-main">
+        <div class="icon-box-dark">
+          <i class="bi bi-file-earmark-bar-graph"></i>
+        </div>
+        <div>
+          <h2>Rapports — {{ selectedProjetRapports?.titre }}</h2>
+          <span class="modal-sub">
+            {{ lignesFiltrees.length }} entrée(s) ·
+            {{ getTotalHeuresLignes() }}h travaillées
+          </span>
+        </div>
+      </div>
+      <button class="close-icon-btn" (click)="closeRapportsModal()">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <!-- Filtres -->
+    <div class="modal-filtres">
+
+      <!-- Filtre employé -->
+      <div class="filtre-group">
+        <label><i class="bi bi-person"></i> Employé</label>
+        <select [(ngModel)]="filtreEmployeRapport"
+                (change)="appliquerFiltresRapport()">
+          <option value="">Tous les employés</option>
+          <option *ngFor="let emp of getEmployesDistincts()"
+                  [value]="emp.id">
+            {{ emp.nomComplet }}
+          </option>
+        </select>
+      </div>
+
+      <!-- Filtre date début -->
+      <div class="filtre-group">
+        <label><i class="bi bi-calendar3"></i> Du</label>
+        <input type="date"
+               [(ngModel)]="filtreDateDebut"
+               (change)="appliquerFiltresRapport()">
+      </div>
+
+      <!-- Filtre date fin -->
+      <div class="filtre-group">
+        <label><i class="bi bi-calendar3"></i> Au</label>
+        <input type="date"
+               [(ngModel)]="filtreDateFin"
+               (change)="appliquerFiltresRapport()">
+      </div>
+
+      <!-- Reset -->
+      <button class="btn-reset-filtre"
+              *ngIf="filtreEmployeRapport || filtreDateDebut || filtreDateFin"
+              (click)="resetFiltresRapport()">
+        <i class="bi bi-x-circle"></i> Réinitialiser
+      </button>
+
+    </div>
+
+    <!-- Loading -->
+    <div class="modal-loading" *ngIf="loadingRapports">
+      <div class="spinner-sm"></div>
+      <span>Chargement...</span>
+    </div>
+
+    <!-- Contenu -->
+    <div class="modal-body-rapports" *ngIf="!loadingRapports">
+
+      <!-- Empty state -->
+      <div class="rapport-empty" *ngIf="lignesFiltrees.length === 0">
+        <i class="bi bi-file-earmark-x"></i>
+        <p>Aucun rapport trouvé</p>
+      </div>
+
+      <!-- Table rapports -->
+      <table class="rapports-table" *ngIf="lignesFiltrees.length > 0">
+        <thead>
+          <tr>
+            <th>Employé</th>
+            <th>Date</th>
+            <th>Heures</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ligne of lignesFiltrees">
+            <td>
+              <div class="table-employee">
+                <div class="table-avatar">
+                  {{ getinitials(ligne.rapport?.journee?.employe?.nomComplet) }}
+                </div>
+                <span>{{ ligne.rapport?.journee?.employe?.nomComplet ?? '—' }}</span>
+              </div>
+            </td>
+            <td>{{ formatDate(ligne.rapport?.DateRapport ?? ligne.createdAt) }}</td>
+            <td>
+              <span class="heures-badge">{{ ligne.heuresTravaille ?? 0 }}h</span>
+            </td>
+            <td class="desc-cell">{{ ligne.description ?? '—' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2" style="font-weight:600; color:#1c1e2b;">Total</td>
+            <td>
+              <span class="heures-badge heures-total">
+                {{ getTotalHeuresLignes() }}h
+              </span>
+            </td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+
+    </div>
+
+  </div>
+</div>
       
-<!-- dialogue d'ajout projet -->
+<!--──────────────────────────────── dialogue d'ajout projet ────────────────────────────────-->
 <div class="modal-overlay" *ngIf="showModal" (click)="onClose()">
   <div class="modal-container project-add-modal" (click)="$event.stopPropagation()">
     
@@ -229,7 +463,7 @@
   </div>
 </div>
 
-<!-- dialogue de suppression projet -->
+<!--──────────────────────────────── dialogue de suppression projet ────────────────────────────────-->
 <div class="modal-overlay" *ngIf="showDeleteConfirm" (click)="cancelDelete()">
   <div class="delete-card" (click)="$event.stopPropagation()">
 
@@ -253,7 +487,7 @@
   </div>
 </div>
 
-<!-- dialogue de modification projet -->
+<!--──────────────────────────────── dialogue de modification projet ────────────────────────────────-->
 <div class="modal-overlay" *ngIf="displayEditModal" (click)="closeEditDialogOnOverlay($event)">
   <div class="modal-container project-add-modal" (click)="$event.stopPropagation()">
 

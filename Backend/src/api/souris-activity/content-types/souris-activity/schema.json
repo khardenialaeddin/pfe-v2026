@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "souris_activities",
   "info": {
@@ -11,23 +11,26 @@
   },
   "pluginOptions": {},
   "attributes": {
-    "coordonnees_X": {
-      "type": "integer"
-    },
-    "coordonnees_Y": {
-      "type": "integer"
-    },
-    "datetime": {
-      "type": "datetime"
-    },
-    "seuilSouris": {
-      "type": "string"
-    },
-    "employe_activite": {
+    "employe": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::employe-activite.employe-activite",
+      "target": "api::employe.employe",
       "inversedBy": "souris_activities"
+    },
+    "positionX": {
+      "type": "integer"
+    },
+    "positionY": {
+      "type": "integer"
+    },
+    "inactive": {
+      "type": "boolean"
+    },
+    "dureeInactivite": {
+      "type": "integer"
+    },
+    "timestamp": {
+      "type": "datetime"
     }
   }
 }

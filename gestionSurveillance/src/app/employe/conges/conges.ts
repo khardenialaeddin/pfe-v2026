@@ -9,6 +9,9 @@ import { switchMap } from 'rxjs/internal/operators/switchMap';
 import { map, of } from 'rxjs';
 import { SocketService } from '../../Services2/socket-service';
 import { Chatbot } from '../../chatbot/chatbot';
+import { Journee } from '../../Services2/journee';
+import { Pause } from '../../Services2/pause';
+
 
 @Component({
   selector: 'app-conges',
@@ -38,7 +41,8 @@ export class CongesEmp {
   motif: string = '';
   datefin: string = '';
 
-  constructor(private socketService: SocketService,
+  constructor(private PauseService:Pause,
+    private socketService: SocketService,private JourneeService:Journee,
     private employeService: EmployeService, private congesService: CongesService,
     private router: Router, @Inject(PLATFORM_ID) private platformId: Object
 
@@ -59,14 +63,128 @@ export class CongesEmp {
   toRapports() { this.router.navigate(['/employe/rapport']); }
 
 
-  //log out 
-  logout() {
+  ////////////////////////////////////////////log out///////////////////////////////////////////////// 
+  
+  currentJournee: any = null;
+  pauseEnCours: boolean = false;
+  showLogoutToast: boolean = false;
+  logoutMessage: string = '';
+  logoutBlocked: boolean = false;
+
+logout() {
+  if (!isPlatformBrowser(this.platformId)) return;
+
+  // Si aucune journée n'est commencée, on peut déconnecter directement
+  if (!this.currentJournee) {
+    this.executerLogout();
+    return;
+  }
+
+  const journeeId = this.currentJournee.id;
+
+  // On vérifie d'abord les pauses via le service
+  this.PauseService.getPausesByJournee(journeeId).subscribe({
+    next: (res: any) => {
+      const pauses = res.data || [];
+      const now = new Date();
+
+      // 1️⃣ Vérification de la pause active
+      const pauseActive = pauses.find((p: any) => {
+        const attrs = p;
+        return attrs.statut === 'Approuvé' && new Date(attrs.dateFin) > now;
+      });
+
+      if (pauseActive) {
+        this.triggerToast(' Terminez votre pause avant de vous déconnecter.');
+        return; // On arrête ici
+      }
+
+      // 2️⃣ Vérification de la journée active (Pointage sortie)
+      // Attention : on vérifie les attributs de currentJournee
+      const journeeAttrs = this.currentJournee.attributes || this.currentJournee;
+      
+      if (!journeeAttrs.dateFin) {
+        this.triggerToast(' Pointez votre sortie avant de vous déconnecter.');
+        return; 
+      }
+
+      this.executerLogout();
+    },
+    error: (err) => {
+      console.error('Erreur lors de la vérification des pauses', err);
+      this.triggerToast('Erreur de vérification. Veuillez réessayer.');
+    }
+  });
+}
+
+  triggerToast(msg: string) {
+    this.logoutMessage = msg;
+    this.showLogoutToast = true;
+    setTimeout(() => this.showLogoutToast = false, 3500);
+  }
+
+  executerLogout() {
+    localStorage.removeItem('user');
+    localStorage.removeItem('jwt');
+    this.router.navigate(['/login']);
+  }
+
+
+   //////////////////////////////////////// ng On Init ///////////////////////////////////////////////////
+
+  ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
-      localStorage.removeItem('user');
-      localStorage.removeItem('jwt');
-      this.router.navigate(['/login']);
+      const userData = localStorage.getItem('user');
+      this.user = userData ? JSON.parse(userData) : null;
+      if (!this.user) {
+        this.router.navigate(['/login']);
+      }
+      this.loadUserInfos();
+
     }
   }
+
+  loadUserInfos() {
+    this.employeService.getEmployeByEmail(this.user.email).subscribe({
+      next: (employe) => {
+        this.employe = employe;
+        if (this.employe?.id) {
+          this.fetchConges(this.employe.id);
+          this.checkTodayStatus(this.employe.id);
+        }
+      },
+      error: (err) => console.error('Erreur employé:', err)
+    });
+  }
+
+  checkTodayStatus(employeId: number) {
+    const now = new Date();
+    // Format local YYYY-MM-DD pour éviter les décalages ISO
+    const today = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
+    
+    this.JourneeService.getTodayPointage(employeId, today).subscribe({
+      next: (res) => {
+        this.currentJournee = res;
+        console.log('Pointage actuel chargé:', this.currentJournee);
+      },
+      error: (err) => console.error('Erreur pointage:', err)
+    });
+  }
+
+   fetchConges(id: number) {
+    this.congesService.getCongesByEmploye(id).subscribe({
+      next: (res: any) => {
+        console.log('Congés trouvés:', res);
+        this.conges = res.data;
+        this.filteredConges = [...this.conges]; // initialiser
+      this.applyFilters(); // appliquer les filtres par défaut
+      },
+      error: (err) => {
+        console.error('Erreur lors de la récupération des congés:', err);
+      }
+    });
+  }
+
 
 
   showDialog() {
@@ -193,20 +311,7 @@ export class CongesEmp {
     this.selectedFile = event.target.files[0];
   }
 
-
-  ngOnInit() {
-    if (isPlatformBrowser(this.platformId)) {
-      const userData = localStorage.getItem('user');
-      this.user = userData ? JSON.parse(userData) : null;
-      if (!this.user) {
-        this.router.navigate(['/login']);
-      }
-      this.loadUserInfos();
-
-
-    }
-
-  }
+ 
 
 
   getMessageClass() {
@@ -223,24 +328,7 @@ export class CongesEmp {
     return 'bi bi-info-circle-fill';
   }
 
-
-
-  loadUserInfos() {
-    const employeEmail = this.user.email;
-
-    this.employeService.getEmployeByEmail(employeEmail).subscribe({
-      next: (employe) => {
-        console.log('Employé trouvé:', employe);
-        this.employe = employe;
-        if (this.employe?.id) {
-          this.fetchConges(this.employe.id);
-        }
-      },
-      error: (err) => {
-        console.error('Erreur lors de la récupération de l\'employé:', err);
-      }
-    });
-  }
+//////////////////////////////////////////dashboard ///////////////////////////////////////////////////////
 
   // Compte les demandes avec le statut 'En attente'
   getEnAttenteCount(): number {
@@ -300,19 +388,7 @@ export class CongesEmp {
   }
 
 
-  fetchConges(id: number) {
-    this.congesService.getCongesByEmploye(id).subscribe({
-      next: (res: any) => {
-        console.log('Congés trouvés:', res);
-        this.conges = res.data;
-        this.filteredConges = [...this.conges]; // initialiser
-      this.applyFilters(); // appliquer les filtres par défaut
-      },
-      error: (err) => {
-        console.error('Erreur lors de la récupération des congés:', err);
-      }
-    });
-  }
+ /////////////////////////////////////////// filtre et recherche /////////////////////////////////////////////
 
 
   // Méthode principale de filtrage

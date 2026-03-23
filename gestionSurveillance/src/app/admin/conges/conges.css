@@ -255,18 +255,68 @@
    background: #f8fafd;
  }
 
- .page-header {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   margin-bottom: 16px;
- }
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
 
- .page-header h1 {
-   font-size: 1.9rem;
-   font-weight: 600;
-   color: #1c1e2b;
- }
+.page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.page-header-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #e8f5ee;
+  border: 1px solid #a7f3d0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #059669;
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.page-header h1 {
+  font-size: 1.9rem;
+  font-weight: 600;
+  color: #1c1e2b;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.page-header-sub {
+  font-size: 0.82rem;
+  color: #9099b5;
+  margin-top: 3px;
+  display: block;
+}
+
+.header-pills {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.header-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pill-warning { background: #fff4e6; color: #d97706; border: 1px solid #fde8b8; }
+.pill-neutral { background: #f6f8fc; color: #4a4e6b; border: 1px solid #edf2f9; }
 
  .section-subtitle {
    color: #5f6b8a;
@@ -308,103 +358,82 @@
    margin-top: 6px;
  }
 
- /* ----- Barre de recherche ----- */
-
- .search-section {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   padding: 15px 20px;
-   background-color: #ffffff;
-   border: 1px solid #eef2f6;
-   margin-bottom: 1rem;
-   border-radius: 12px;
-   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
- }
-
- /* Barre de recherche (partie gauche) */
- .search-bar {
-   display: flex;
-   align-items: center;
-   flex: 1;
-   background: #ffffff;
-   border: 1px solid #dce4ed;
-   border-radius: 8px;
-   margin-right: 1rem;
-   padding: 8px;
-   transition: border-color 0.3s;
- }
-
- .search-bar:focus-within {
-   border-color: #3b4252;
- }
-
- .search-bar i {
-   color: #94a3b8;
-   /* Couleur de l'icône loupe */
-   margin-right: 10px;
-   font-size: 16px;
- }
-
- .search-bar input {
-   border: none;
-   outline: none;
-   width: 100%;
-   font-size: 15px;
-   color: #64748b;
- }
-
- .search-bar input::placeholder {
-   color: #94a3b8;
- }
-
- /* Groupe des onglets/filtres (partie droite) */
- .filter-tabs {
-   display: flex;
-   gap: 10px;
-   align-items: center;
- }
-
- .filter-tab {
-   padding: 8px 20px;
-   border-radius: 8px;
-   font-size: 14px;
-   font-weight: 500;
-   cursor: pointer;
-   transition: all 0.2s ease;
-   border: none;
- }
-
- /* État : TOUS (Sombre) */
- .filter-tab.active {
-   background-color: #0f172a;
-   /* Bleu très foncé / Noir */
-   color: white;
- }
-
- /* État : EN ATTENTE (Bleu clair) */
- .filter-tab:nth-child(2) {
-   background-color: #eff6ff;
-   color: #2563eb;
- }
-
- /* État : APPROUVÉS (Vert clair) */
- .filter-tab:nth-child(3) {
-   background-color: #f0fdf4;
-   color: #16a34a;
- }
-
- /* État : REFUSÉS (Rouge clair) */
- .filter-tab:nth-child(4) {
-   background-color: #fef2f2;
-   color: #dc2626;
- }
-
- /* Effet au survol pour l'interactivité */
- .filter-tab:hover {
-   opacity: 0.8;
-   transform: translateY(-1px);
- }
+ /* ─── Search & filters ───────────────────────────────────────────────────── */
+.search-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+ 
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: white;
+  border: 1px solid #edf2f9;
+  border-radius: 12px;
+  padding: 10px 16px;
+  flex: 1;
+  min-width: 220px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+ 
+.search-bar:focus-within {
+  border-color: #3a4bf0;
+  box-shadow: 0 0 0 3px rgba(58,75,240,0.08);
+}
+ 
+.search-bar i {
+  color: #9099b5;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+ 
+.search-bar input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.88rem;
+  color: #1c1e2b;
+  width: 100%;
+}
+ 
+.search-bar input::placeholder { color: #b0b8d0; }
+ 
+.filter-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+ 
+.filter-tab {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid #edf2f9;
+  background: white;
+  color: #4a4e6b;
+  font-size: 0.83rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+ 
+.filter-tab:hover {
+  border-color: #3a4bf0;
+  color: #3a4bf0;
+}
+ 
+.filter-tab.active {
+  background: #3a4bf0;
+  border-color: #3a4bf0;
+  color: white;
+  box-shadow: 0 4px 10px rgba(58,75,240,0.2);
+}
+ 
 
  /* Liste des demandes de congés***************************************************** */
 

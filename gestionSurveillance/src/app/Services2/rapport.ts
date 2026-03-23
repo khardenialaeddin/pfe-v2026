@@ -19,10 +19,11 @@ export class Rapport {
   }
 
   // GET rapport par ID
-  getRapportById(id: number | string): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/${id}?populate=*`);
-  }
-
+getRapportById(id: number | string): Observable<any> {
+  return this.http.get<any>(
+    `${this.apiUrl}/${id}?populate[ligne_rapports][populate][projet][fields][0]=id&populate[ligne_rapports][populate][projet][fields][1]=titre&populate[ligne_rapports][populate][projet][fields][2]=description`
+  );
+}
   // GET rapports par employé
   getRapportsByEmploye(employeId: number | string): Observable<any> {
     return this.http.get<any>(
@@ -77,4 +78,12 @@ export class Rapport {
     `${this.ligneApiUrl}?filters[projet][id][$eq]=${projetId}&filters[rapport][journee][employe][id][$eq]=${employeId}&populate=*&sort=createdAt:desc`
   );
 }
+
+
+getAllLignesRapports(): Observable<any> {
+  return this.http.get<any>(
+    `${this.ligneApiUrl}?populate[projet][fields][0]=id&populate[projet][fields][1]=titre&populate[rapport][populate][journee][populate][employe][fields][0]=id&populate[rapport][populate][journee][populate][employe][fields][1]=nomComplet&populate[rapport][fields][0]=DateRapport&pagination[pageSize]=1000`
+  );
+}
+
 }

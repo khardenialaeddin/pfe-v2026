@@ -254,6 +254,230 @@
       background: #f8fafd;
     }
 
+    /* ─── À COLLER À LA FIN DU CSS EXISTANT ─────────────────────────────────── */
+
+/* Layout wrapper */
+.layout {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Page header étendu */
+.page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.page-header-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #fff4e6;
+  border: 1px solid #fde8b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f59e0b;
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.page-header h1 { margin: 0; line-height: 1.2; }
+
+.page-header-sub {
+  font-size: 0.8rem;
+  color: #9099b5;
+  margin-top: 3px;
+  display: block;
+}
+
+.header-pills {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.header-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pill-warning { background: #fff4e6; color: #d97706; border: 1px solid #fde8b8; }
+.pill-neutral { background: #f6f8fc; color: #4a4e6b; border: 1px solid #edf2f9; }
+
+/* Loading */
+.loading-state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 48px;
+  justify-content: center;
+  color: #9099b5;
+  font-size: 0.9rem;
+}
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #edf2f9;
+  border-top-color: #3a4bf0;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Stats mini grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.stat-mini-card {
+  background: white;
+  border-radius: 18px;
+  border: 1px solid #edf2f9;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+}
+
+.stat-mini-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.icon-warning { background: #fff4e6; color: #f59e0b; }
+.icon-success { background: #e8f5ee; color: #059669; }
+.icon-danger  { background: #fef2f2; color: #ef4444; }
+.icon-blue    { background: #eef0fe; color: #3a4bf0; }
+
+.stat-mini-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1c1e2b;
+  line-height: 1;
+}
+
+.stat-mini-label {
+  font-size: 0.75rem;
+  color: #9099b5;
+  margin-top: 3px;
+}
+
+/* Section title h3 */
+.section-title-h3 {
+  margin-bottom: 20px;
+  color: #1c1e2b;
+  font-size: 1.05rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-title-h3 i { color: #f59e0b; }
+
+.count-tag {
+  background: #f59e0b;
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+/* Empty state */
+.empty-requests {
+  text-align: center;
+  padding: 52px 20px;
+  background: white;
+  border-radius: 24px;
+  border: 2px dashed #e2e8f0;
+  margin-bottom: 32px;
+}
+
+.empty-icon-box {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #e8f5ee;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+  font-size: 1.7rem;
+  color: #059669;
+}
+
+.empty-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1c1e2b;
+  margin: 0 0 6px;
+}
+
+.empty-sub {
+  font-size: 0.85rem;
+  color: #9099b5;
+  margin: 0;
+}
+
+/* Employee poste dans la request card */
+.employee-poste {
+  font-size: 0.75rem;
+  color: #9099b5;
+  display: block;
+  margin-top: 2px;
+}
+
+/* Recap table */
+.recap-employee {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar-sm {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 0.7rem !important;
+  border-radius: 8px !important;
+}
+
+.recap-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.badge-attente-sm  { background: #fff4e6; color: #d97706; }
+.badge-approuve-sm { background: #e8f5ee; color: #059669; }
+.badge-refuse-sm   { background: #fef2f2; color: #ef4444; }
+
     .page-header {
       display: flex;
       align-items: center;

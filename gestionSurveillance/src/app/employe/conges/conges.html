@@ -24,7 +24,7 @@
     </div>
     <div class="nav-links">
       <span class="nav-item " (click)="ToDashbord()"><i class="fa-solid fa-house"></i>Tableau de bord</span>
-      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointage</span>
+      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointages</span>
       <span class="nav-item" (click)="toRapports()"><i class="fa-solid fa-file-alt"></i>Rapports</span>
       <span class="nav-item active"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
       <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
@@ -33,6 +33,17 @@
 
   <!-- Conteneur principal de la page des congés -->
   <div class="app-container">
+
+   <!-- ✅ Toast logout bloqué -->
+<div class="logout-toast" *ngIf="showLogoutToast" [class.visible]="showLogoutToast">
+  <div class="logout-toast-content">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>{{ logoutMessage }}</span>
+  </div>
+  <button class="logout-toast-close" (click)="showLogoutToast = false">
+    <i class="fa-solid fa-x"></i>
+  </button>
+</div>
 
     <div class="header-section">
       <div class="header-left-content">

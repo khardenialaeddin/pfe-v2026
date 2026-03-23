@@ -1,4 +1,4 @@
-﻿{
+{
   "kind": "collectionType",
   "collectionName": "captures",
   "info": {
@@ -11,23 +11,23 @@
   },
   "pluginOptions": {},
   "attributes": {
-    "chemin": {
-      "type": "string"
-    },
     "dateCapture": {
       "type": "datetime"
-    },
-    "seuilCapture": {
-      "type": "string"
     },
     "tauxSimilarite": {
       "type": "float"
     },
-    "employe_activite": {
+    "employe": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::employe-activite.employe-activite",
+      "target": "api::employe.employe",
       "inversedBy": "captures"
+    },
+    "raison": {
+      "type": "string"
+    },
+    "alerteSimilarite": {
+      "type": "boolean"
     }
   }
 }

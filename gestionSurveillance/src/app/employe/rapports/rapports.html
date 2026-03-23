@@ -1,1 +1,309 @@
-<p>rapports works!</p>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RemoteWatch · Espace Employé</title>
+</head>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<body>
+
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <img src="assets/images/logo.png" alt="RemoteWatch Logo">
+      </div>
+      <div class="brand-titles">
+        <span class="brand-main">RemoteWatch</span>
+        <span class="brand-sub">Espace Employé</span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <span class="nav-item" (click)="ToDashbord()"><i class="fa-solid fa-house"></i>Tableau de bord</span>
+      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointages</span>
+      <span class="nav-item active"><i class="fa-solid fa-file-alt"></i>Rapports</span>
+      <span class="nav-item" (click)="ToConges()"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
+      <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+    </div>
+  </header>
+
+<div class="app-container">
+
+     <!-- ✅ Toast logout bloqué -->
+<div class="logout-toast" *ngIf="showLogoutToast" [class.visible]="showLogoutToast">
+  <div class="logout-toast-content">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>{{ logoutMessage }}</span>
+  </div>
+  <button class="logout-toast-close" (click)="showLogoutToast = false">
+    <i class="fa-solid fa-x"></i>
+  </button>
+</div>
+
+  <!-- ─── Header ─────────────────────────────────────── -->
+  <div class="reports-header-row">
+    <div class="title-with-icon">
+      <div class="main-icon-bg"><i class="fa-solid fa-file-lines"></i></div>
+      <div>
+        <h1>Mes Rapports de Travail</h1>
+        <p>Consultez vos rapports journaliers</p>
+      </div>
+    </div>
+    <button class="btn-generate" (click)="openRapportDialog()">
+      <i class="fa-solid fa-plus"></i> Générer un rapport
+    </button>
+  </div>
+
+  <!-- ─── Stats ──────────────────────────────────────── -->
+  <div class="stats-grid">
+    <div class="stat-card card-blue">
+      <div class="stat-icon"><i class="fa-solid fa-file-alt"></i></div>
+      <div class="stat-content">
+        <span class="stat-label">Total rapports</span>
+        <span class="stat-number">{{ totalRapports }}</span>
+      </div>
+    </div>
+    <div class="stat-card card-green">
+      <div class="stat-icon"><i class="fa-solid fa-clock"></i></div>
+      <div class="stat-content">
+        <span class="stat-label">Heures ce mois</span>
+        <span class="stat-number">{{ heuresCeMois }}</span>
+      </div>
+    </div>
+    <div class="stat-card card-purple">
+      <div class="stat-icon"><i class="fa-solid fa-calendar-check"></i></div>
+      <div class="stat-content">
+        <span class="stat-label">Moyenne par jour</span>
+        <span class="stat-number">{{ moyenneParJour }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filtres ─────────────────────────────────────── -->
+  <div class="filter-bar">
+    <div class="search-input">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text"
+             placeholder="Rechercher projet, description..."
+             [(ngModel)]="searchText"
+             (input)="appliquerFiltres()" />
+    </div>
+
+    <select class="filter-select" [(ngModel)]="selectedMois" (change)="appliquerFiltres()">
+      <option value="">Tous les mois</option>
+      <option *ngFor="let m of moisDisponibles" [value]="m.key">{{ m.label }}</option>
+    </select>
+
+    <select class="filter-select" [(ngModel)]="selectedProjet" (change)="appliquerFiltres()">
+      <option value="">Tous les projets</option>
+      <option *ngFor="let p of projetsDisponibles" [value]="p.id">{{ p.titre }}</option>
+    </select>
+  </div>
+
+  <!-- ─── Loader ──────────────────────────────────────── -->
+  <div class="loader-box" *ngIf="loading">
+    <i class="fa-solid fa-spinner fa-spin"></i> Chargement...
+  </div>
+
+  <!-- ─── Liste rapports ──────────────────────────────── -->
+  <div class="reports-list" *ngIf="!loading">
+
+    <!-- Aucun résultat -->
+    <div class="empty-state" *ngIf="rapportsFiltres.length === 0">
+      <i class="fa-regular fa-folder-open"></i>
+      <p>Aucun rapport trouvé</p>
+    </div>
+
+    <!-- ✅ Rapport item -->
+    <div class="report-item"
+         *ngFor="let rapport of rapportsFiltres"
+         [class.is-open]="isOuvert(rapport)">
+
+      <!-- Ligne principale cliquable -->
+      <div class="report-main" (click)="toggleRapport(rapport)">
+        <div class="report-icon-box">
+          <i class="fa-solid fa-calendar-day"></i>
+        </div>
+
+        <div class="report-info">
+          <div class="report-top">
+            <span class="report-date">{{ formatDateComplete(rapport.DateRapport) }}</span>
+          </div>
+          <div class="report-meta">
+            <span><i class="fa-solid fa-layer-group"></i> {{ getNbProjets(rapport) }} projet(s)</span>
+            <span><i class="fa-solid fa-clock-rotate-left"></i> {{ formatHeures(getTotalHeures(rapport)) }} travaillées</span>
+          </div>
+        </div>
+
+        <div class="chevron" [class.rotated]="isOuvert(rapport)">
+          <i class="fa-solid fa-chevron-down"></i>
+        </div>
+      </div>
+
+      <!-- ✅ Détail lignes rapport (accordéon) -->
+      <div class="report-detail" *ngIf="isOuvert(rapport)">
+        <div class="detail-header">
+          <span>Détail des projets travaillés</span>
+          <span class="total-heures-badge">
+            <i class="fa-solid fa-clock"></i>
+            Total : {{ formatHeures(getTotalHeures(rapport)) }}
+          </span>
+        </div>
+
+        <!-- ✅ Ligne par projet -->
+        <div class="ligne-rapport" *ngFor="let ligne of getLignes(rapport)">
+          <div class="ligne-left">
+            <div class="projet-icon-sm">
+              <i class="fa-solid fa-folder"></i>
+            </div>
+            <div class="ligne-info">
+              <span class="projet-titre">{{ ligne.projet?.titre ?? 'Projet inconnu' }}</span>
+              <span class="ligne-description">{{ ligne.description }}</span>
+            </div>
+          </div>
+          <div class="ligne-heures">
+            <i class="fa-solid fa-hourglass-half"></i>
+            {{ formatHeures(ligne.heuresTravaille) }}
+          </div>
+        </div>
+
+        <!-- Aucune ligne -->
+        <div class="no-lignes" *ngIf="getLignes(rapport).length === 0">
+          <i class="fa-regular fa-file-lines"></i> Aucune ligne de rapport
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Modal Rapport ───────────────────────────────── -->
+  <div class="rapport-overlay" *ngIf="displayRapportModal" (click)="closeRapportDialogOnOverlay($event)">
+    <div class="modal-rapport">
+
+      <!-- Header modal -->
+      <div class="rapport-header">
+        <div class="header-icon">
+          <i class="bi bi-file-text"></i>
+        </div>
+        <div class="header-text">
+          <h2>Rapport de travail journalier</h2>
+          <p>Sélectionnez une journée et décrivez votre travail</p>
+        </div>
+        <button class="btn-close-x" (click)="closeRapportDialog()">
+          <i class="bi bi-x"></i>
+        </button>
+      </div>
+
+      <!-- Body modal -->
+      <div class="rapport-body">
+
+        <!-- ✅ Sélection journée -->
+        <div class="form-group">
+          <label><i class="bi bi-calendar3"></i> Journée concernée *</label>
+          <select [(ngModel)]="selectedJourneeId" (change)="onJourneeChange()">
+            <option value="">Sélectionnez une journée...</option>
+            <option *ngFor="let j of journeesSansRapport"
+                    [value]="j.documentId || j.id">
+              {{ formatDateComplete(j.dateDebut) }}
+              <ng-container *ngIf="j.Retard"> — ⚠️ Retard</ng-container>
+            </option>
+          </select>
+
+          <!-- Message si aucune journée disponible -->
+          <div class="no-journee-msg" *ngIf="journeesSansRapport.length === 0">
+            <i class="bi bi-info-circle"></i>
+            Toutes vos journées ont déjà un rapport soumis.
+          </div>
+        </div>
+
+        <!-- ✅ Projets -->
+        <div class="projets-header">
+          <span><i class="bi bi-folder2-open"></i> Projets travaillés ({{ projetsRapport.length }})</span>
+          <button class="btn-add-projet" (click)="addProjet()">
+            <i class="bi bi-plus"></i> Ajouter un projet
+          </button>
+        </div>
+
+        <!-- ✅ Carte par projet -->
+        <div class="projet-card" *ngFor="let projet of projetsRapport; let i = index">
+          <div class="card-header-row">
+            <h4>Projet {{ i + 1 }}</h4>
+            <button class="btn-remove-link"
+                    *ngIf="projetsRapport.length > 1"
+                    (click)="removeProjet(i)">
+              <i class="bi bi-trash"></i> Supprimer
+            </button>
+          </div>
+
+          <div class="form-group">
+            <label>Nom du projet *</label>
+            <select [(ngModel)]="projet.projetId">
+              <option value="">Sélectionnez un projet...</option>
+              <option *ngFor="let p of projetsDisponibles" [value]="p.id">
+                {{ p.titre }}
+                <ng-container *ngIf="p.datelimite">
+                  — deadline : {{ formatDeadline(p.datelimite) }}
+                </ng-container>
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Description détaillée du travail *</label>
+            <textarea [(ngModel)]="projet.description"
+                      placeholder="Décrivez ce que vous avez accompli sur ce projet...&#10;Exemple :&#10;- Développement de la page d'accueil&#10;- Correction des bugs sur le formulaire">
+            </textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Heures travaillées sur ce projet *</label>
+            <div class="input-icon-wrapper">
+              <i class="bi bi-clock"></i>
+              <input type="number"
+                     [(ngModel)]="projet.heures"
+                     placeholder="Ex: 3.5"
+                     step="0.5"
+                     min="0"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- ✅ Total heures -->
+        <div class="total-banner">
+          <div class="total-left">
+            <div class="blue-icon-circle">
+              <i class="bi bi-clock-fill"></i>
+            </div>
+            <div class="total-labels">
+              <span class="main-label">Total des heures travaillées</span>
+              <span class="sub-label">Somme de tous les projets</span>
+            </div>
+          </div>
+          <div class="total-value">{{ getTotalHeuresForm() }}h</div>
+        </div>
+
+      </div>
+
+      <!-- Footer modal -->
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeRapportDialog()">Annuler</button>
+        <button class="btn-submit-sortie"
+                (click)="submitRapportStandalone()"
+                [disabled]="!selectedJourneeId || projetsDisponibles.length === 0">
+          <i class="bi bi-send"></i> Soumettre le rapport
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <app-chatbot 
+  agentName="Assistant d'Installation" 
+  agentStatus="En ligne">
+</app-chatbot>
+
+
+
+</div>  
+</body>
+</html>

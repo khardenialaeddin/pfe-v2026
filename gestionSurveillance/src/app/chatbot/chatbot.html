@@ -1,31 +1,31 @@
-<!-- Bouton flottant -->
+<!-- ── Bouton flottant ──────────────────────────────────────────────────── -->
 <button class="chat-toggle-btn" (click)="toggleChat()" *ngIf="!isOpen">
-  <i class="fa-solid fa-robot"></i>
+  <i class="bi bi-robot"></i>
 </button>
 
-<!-- Fenêtre du chatbot -->
+<!-- ── Fenêtre chatbot ───────────────────────────────────────────────────── -->
 <div class="chat-window" [class.open]="isOpen" [class.minimized]="isMinimized">
 
   <!-- Header -->
   <div class="chat-header">
     <div class="chat-header-left">
-      <div class="chat-avatar">
-        <i class="fa-solid fa-robot"></i>
+      <div class="chat-avatar-wrap">
+        <div class="chat-avatar">
+          <i class="bi bi-robot"></i>
+        </div>
+        <span class="status-dot-header"></span>
       </div>
       <div class="chat-header-info">
         <span class="chat-agent-name">{{ agentName }}</span>
-        <span class="chat-status">
-          <span class="status-dot"></span>
-          {{ agentStatus }}
-        </span>
+        <span class="chat-status">{{ agentStatus }}</span>
       </div>
     </div>
     <div class="chat-header-actions">
       <button class="icon-btn" (click)="minimize()" title="Réduire">
-        <i class="fa-solid fa-minus"></i>
+        <i class="bi bi-dash-lg"></i>
       </button>
       <button class="icon-btn" (click)="close()" title="Fermer">
-        <i class="fa-solid fa-xmark"></i>
+        <i class="bi bi-x-lg"></i>
       </button>
     </div>
   </div>
@@ -36,31 +36,43 @@
       *ngFor="let msg of messages"
       class="message-wrapper"
       [class.user-wrapper]="msg.from === 'user'"
-      [class.bot-wrapper]="msg.from === 'bot'"
-    >
-      <!-- Avatar bot -->
+      [class.bot-wrapper]="msg.from === 'bot'">
+
       <div class="bot-avatar-sm" *ngIf="msg.from === 'bot'">
-        <i class="fa-solid fa-robot"></i>
+        <i class="bi bi-robot"></i>
       </div>
 
       <div class="message-content">
-        <!-- Bulle de message -->
-        <div class="bubble" [class.bot-bubble]="msg.from === 'bot'" [class.user-bubble]="msg.from === 'user'">
-          <span class="bubble-text" [innerHTML]="formatText(msg.text)"></span>
+        <div class="bubble"
+             [class.bot-bubble]="msg.from === 'bot'"
+             [class.user-bubble]="msg.from === 'user'">
+          <span [innerHTML]="formatText(msg.text)"></span>
         </div>
 
-        <!-- Horodatage -->
         <span class="msg-time">{{ msg.time }}</span>
 
-        <!-- Boutons d'action -->
         <div class="action-buttons" *ngIf="msg.buttons && msg.buttons.length > 0">
           <button
             class="action-btn"
             *ngFor="let btn of msg.buttons"
-            (click)="onButtonClick(btn)"
-          >
+            [class.btn-primary-action]="btn.style === 'primary'"
+            [class.btn-success-action]="btn.style === 'success'"
+            [class.btn-danger-action]="btn.style === 'danger'"
+            (click)="onButtonClick(btn)">
             {{ btn.label }}
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Indicateur de frappe -->
+    <div class="message-wrapper bot-wrapper" *ngIf="isTyping">
+      <div class="bot-avatar-sm"><i class="bi bi-robot"></i></div>
+      <div class="message-content">
+        <div class="bubble bot-bubble typing-bubble">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
         </div>
       </div>
     </div>
@@ -74,14 +86,13 @@
         class="chat-input"
         placeholder="Posez votre question..."
         [(ngModel)]="userInput"
-        (keydown)="onEnter($event)"
-      />
-      <button class="send-btn" (click)="sendMessage()">
-        <i class="fa-solid fa-paper-plane"></i>
+        (keydown)="onEnter($event)"/>
+      <button class="send-btn" (click)="sendMessage()" [disabled]="!userInput.trim()">
+        <i class="bi bi-send-fill"></i>
       </button>
     </div>
     <p class="input-hint">
-      <i class="fa-solid fa-lightbulb"></i>
+      <i class="bi bi-lightbulb"></i>
       Tapez votre question ou utilisez les suggestions
     </p>
   </div>

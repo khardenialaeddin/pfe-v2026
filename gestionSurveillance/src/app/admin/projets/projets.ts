@@ -10,6 +10,10 @@ import { forkJoin, of, switchMap } from 'rxjs';
 import { Affectation } from '../../Services/affectation';
 import { SocketService } from '../../Services2/socket-service';
 import { CustomNotification } from '../../custom-notification/custom-notification';
+import { Rapport } from '../../Services2/rapport';
+import { CongesService } from '../../Services/conges';
+import { Pause } from '../../Services2/pause';
+
 
 @Component({
   selector: 'app-projets',
@@ -18,6 +22,7 @@ import { CustomNotification } from '../../custom-notification/custom-notificatio
   styleUrl: './projets.css',
 })
 export class Projets {
+
 
   user: any = {};
   projects: any[] = [];
@@ -30,6 +35,9 @@ export class Projets {
   ARTtId: string = '';
   docId: string = '';
 
+  rapportsTotal:   number = 0;
+  projetsActifs:   number = 0;
+  projetsDepasses: number = 0;
 
   today: string = new Date().toISOString().split('T')[0];
 
@@ -52,12 +60,38 @@ export class Projets {
   showDeleteConfirm: boolean = false;
   projectToDelete: Projet | null = null;
 
+  rapportsParProjet: { [projetId: number]: number | undefined } = {};
+  heuresParProjet:   { [projetId: number]: number | undefined } = {};
 
-  constructor(private socketService: SocketService,
+  // ─── Filtrage & Recherche ─────────────────────────────────────────────────
+  searchQuery:    string = '';
+  filtreStatut:   string = 'tous'; // 'tous' | 'actif' | 'cloture'
+
+  demandesCongesEnAttente: number = 0;
+  demandesPausesEnAttente: number = 0;
+
+// ─── Modal rapports projet ────────────────────────────────────────────────
+  displayRapportsModal: boolean = false;
+  selectedProjetRapports: any = null;
+  lignesRapportProjet: any[] = [];
+  lignesFiltrees: any[] = [];
+  loadingRapports: boolean = false;
+
+  // Filtres
+  filtreEmployeRapport: string = '';
+  filtreDateDebut: string = '';
+  filtreDateFin: string = '';
+
+  private titleInterval: any;
+
+  constructor(private PauseService:Pause,
+    private CongeService:CongesService,
+    private EmployeService:EmployeService,
+    private RapportService: Rapport,
+    private socketService: SocketService,
       private ngZone: NgZone,
       private cdr: ChangeDetectorRef,
     private ProjectsService: Projects,
-    private EmployeService: EmployeService,
     private AffectationService: Affectation,
     private router: Router, private route: ActivatedRoute, @Inject(PLATFORM_ID) private platformId: Object
 
@@ -83,8 +117,278 @@ export class Projets {
 
   toNotifications() { this.router.navigate(['/admin/notifications']); }
 
+ //////////////////log out/////////////////////////////////////////////////////////////// 
+  logout() {
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.removeItem('user');
+      localStorage.removeItem('jwt');
+      this.router.navigate(['/login']);
+    }
+  }
 
 
+   //////////////////ng On Init ///////////////////////////////////////////////////////////
+    @ViewChild('notif') notification!: CustomNotification
+  ngOnInit() {
+     this.ProjectsService.GetAll().subscribe((res) => {
+      this.projects = res.data;
+
+        // ✅ Total affectations
+        this.totalAffectations = this.projects.reduce((total, project) => {
+          return total + (project.affectations?.length || 0);
+        }, 0);
+
+        // ✅ Projets actifs vs clôturés
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        this.projetsActifs = this.projects.filter(p => {
+          if (!p.datelimite) return true;
+          return new Date(p.datelimite) >= today;
+        }).length;
+
+        this.projetsDepasses = this.projects.filter(p => {
+          if (!p.datelimite) return false;
+          return new Date(p.datelimite) < today;
+        }).length;
+      });
+
+      this.EmployeService.GetAll().subscribe({
+  next: (res) => {
+    this.employes = res.data;
+    // ✅ Log temporaire — vérifie la structure
+    console.log('Employes:', this.employes);
+  },
+  error: (err) => {
+    console.error('Error loading employes:', err);
+    this.employes = [];
+  }
+});
+
+// ✅ Rapports et heures par projet
+this.RapportService.getAllLignesRapports().subscribe({
+  next: (res: any) => {
+    this.rapportsTotal = res.meta?.pagination?.total ?? res.data?.length ?? 0;
+
+    // ✅ Grouper par projet
+    this.rapportsParProjet = {};
+    this.heuresParProjet   = {};
+
+    (res.data ?? []).forEach((ligne: any) => {
+      const projetId = ligne.projet?.id;
+      if (!projetId) return;
+
+      this.rapportsParProjet[projetId] = (this.rapportsParProjet[projetId] ?? 0) + 1;
+      this.heuresParProjet[projetId]   = (this.heuresParProjet[projetId]   ?? 0) + (ligne.heuresTravaille ?? 0);
+    });
+  },
+  error: (err) => console.error('❌ Erreur rapports total:', err)
+});
+
+     this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
+        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
+        this.ngZone.run(() => {
+
+
+          const nouveauConge = {
+            ...data,
+            employe: {
+              nomComplet: data.employeNom,
+              id: data.employeId,
+              matricule: data.matricule,
+            },
+            statut: 'En attente',
+            dateDemande: new Date().toISOString(),
+            type: data.type,
+            dateDebut: data.dateDebut,
+            dateFin: data.dateFin,
+            raison: data.raison,
+            documentId: data.documentId,
+          };
+           this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de congé !');
+
+          if (this.notification) {
+            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
+          }
+           this.demandesCongesEnAttente++;
+
+          // Force la détection de changements
+          this.cdr.detectChanges();
+        });
+      });
+
+        this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+          this.ngZone.run(() => {
+             this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de pause !');
+            if (this.notification) {
+              this.notification.show(
+                'Nouvelle demande de pause !',
+                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+              );
+            }
+            // ✅ Incrémenter le badge
+            this.demandesPausesEnAttente++;
+            this.cdr.detectChanges();
+          });
+        });
+
+        this.chargerDemandesEnAttente();
+        this.chargerDemandesPausesEnAttente();
+  }
+
+
+
+   ///////////////////////// song et titre  /////////////////////////////////////
+  private flashTitle(message: string) {
+  const original = document.title;
+  let toggle = false;
+
+  if (this.titleInterval) clearInterval(this.titleInterval);
+
+  this.titleInterval = setInterval(() => {
+    document.title = toggle ? `🔔 ${message}` : original;
+    toggle = !toggle;
+  }, 1000);
+
+  setTimeout(() => {
+    clearInterval(this.titleInterval);
+    document.title = original;
+  }, 10000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      clearInterval(this.titleInterval);
+      document.title = original;
+    }
+  }, { once: true });
+}
+
+  private playNotificationSound() {
+  try {
+    const ctx = new (window.AudioContext
+      || (window as any).webkitAudioContext)();
+
+    const tone = (freq: number, delay: number, vol: number, dur: number, type = 'sine') => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = type as OscillatorType;
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + delay;
+      const t1 = t0 + dur;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t1);
+      osc.start(t0);
+      osc.stop(t1);
+    };
+
+    // ✅ iOS mail — accord délicat Do-Mi-Sol
+    tone(523, 0,    0.12, 0.4);
+    tone(659, 0.05, 0.10, 0.35);
+    tone(784, 0.10, 0.08, 0.3);
+
+  } catch (e) {
+    console.warn('Son non disponible', e);
+  }
+}
+
+
+
+  isDepasse(dateStr: string): boolean {
+  if (!dateStr) return false;
+  const limite = new Date(dateStr);
+  limite.setHours(23, 59, 59, 999);
+  return limite < new Date();
+}
+
+formatDeadline(dateStr: string): string {
+  if (!dateStr) return 'Aucune échéance';
+  const d = new Date(dateStr);
+  const mois = ['Jan','Fév','Mar','Avr','Mai','Jun',
+                 'Jul','Aoû','Sep','Oct','Nov','Déc'];
+  return `${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+// ─── Méthode ──────────────────────────────────────────────────────────────
+chargerDemandesPausesEnAttente() {
+  this.PauseService.getPauses().subscribe({
+    next: (res: any) => {
+      // ✅ Uniquement les pauses "Autre raison" en attente
+      const raisonsPredefinies = [
+        'toilettes', 'pause café', 'pause déjeuner',
+        'pause prière', 'pause cigarette'
+      ];
+
+      this.demandesPausesEnAttente = (res.data ?? []).filter((p: any) => {
+        const raison = p.raison?.toLowerCase() ?? '';
+        return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
+      }).length;
+    },
+    error: (err) => console.error('❌ Erreur compteur pauses:', err)
+  });
+}
+
+
+chargerDemandesEnAttente() {
+  this.CongeService.getConges().subscribe({
+    next: (res: any) => {
+      console.log('📊 Tous les congés:', res.data);
+      console.log('📊 Statuts:', res.data?.map((c: any) => c.statut));
+
+      this.demandesCongesEnAttente = (res.data ?? []).filter(
+        (c: any) => c.statut === 'En attente'
+      ).length;
+
+      console.log('📊 En attente:', this.demandesCongesEnAttente);
+    },
+    error: (err) => console.error('❌ Erreur compteur congés:', err)
+  });
+}
+
+
+//////////////////////////// filtrage //////////////////////////////////////////
+
+get projetsFiltres(): any[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return this.projects.filter(p => {
+
+    // ✅ Recherche par titre ou description
+    if (this.searchQuery.trim()) {
+      const q = this.searchQuery.toLowerCase();
+      const match = p.titre?.toLowerCase().includes(q) ||
+                    p.description?.toLowerCase().includes(q);
+      if (!match) return false;
+    }
+
+    // ✅ Filtre statut
+    if (this.filtreStatut === 'actif') {
+      if (this.isDepasse(p.datelimite)) return false;
+    } else if (this.filtreStatut === 'cloture') {
+      if (!this.isDepasse(p.datelimite)) return false;
+    }
+    return true;
+  });
+}
+
+resetFiltres() {
+  this.searchQuery    = '';
+  this.filtreStatut   = 'tous';
+}
+
+get filtresActifs(): boolean {
+  return this.searchQuery.trim() !== '' ||
+         this.filtreStatut   !== 'tous' 
+}
+
+
+//////////////////////// selection des employés dans le modal ////////////////////////////////////
   updateSelectedCount() {
     this.selectedCount = this.selectedEmployes.length;
   }
@@ -167,16 +471,10 @@ export class Projets {
 
 
 
-  //////////////////log out/////////////////////////////////////////////////////////////// 
-  logout() {
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.removeItem('user');
-      localStorage.removeItem('jwt');
-      this.router.navigate(['/login']);
-    }
-  }
-///////delete projet ///////////////////////////////////////////////////////////////////// 
-  onDelete(p: Projet) {
+ 
+//////////////////////////////////////delete projet ////////////////////////////////////////////////////// 
+ 
+onDelete(p: Projet) {
     console.log('Projet sélectionné pour suppression:', p);
     this.projectToDelete = p;
     this.showDeleteConfirm = true;
@@ -241,11 +539,108 @@ confirmDelete() {
 }
 
 /////////// view rapport /////////////////////////////////////////////////////////////////
-  onViewReports(id: Projet) {
-    console.log('View reports for project with ID:', id);
+// ─── Ouvrir le modal rapports ─────────────────────────────────────────────
+onViewReports(project: any) {
+  this.selectedProjetRapports = project;
+  this.displayRapportsModal   = true;
+  this.loadingRapports        = true;
+  this.filtreEmployeRapport   = '';
+  this.filtreDateDebut        = '';
+  this.filtreDateFin          = '';
+
+  this.RapportService.getAllLignesRapports().subscribe({
+    next: (res: any) => {
+      // ✅ Filtrer uniquement les lignes de ce projet
+      this.lignesRapportProjet = (res.data ?? []).filter(
+        (l: any) => l.projet?.id === project.id
+      );
+      this.appliquerFiltresRapport();
+      this.loadingRapports = false;
+    },
+    error: (err) => {
+      console.error('❌ Erreur rapports projet:', err);
+      this.loadingRapports = false;
+    }
+  });
+}
+
+closeRapportsModal() {
+  this.displayRapportsModal   = false;
+  this.selectedProjetRapports = null;
+  this.lignesRapportProjet    = [];
+  this.lignesFiltrees         = [];
+}
+
+closeRapportsOnOverlay(event: any) {
+  if (event.target.classList.contains('modal-overlay')) {
+    this.closeRapportsModal();
+  }
+}
+
+// ─── Filtrage ─────────────────────────────────────────────────────────────
+appliquerFiltresRapport() {
+  let lignes = [...this.lignesRapportProjet];
+
+  // ✅ Filtre par employé
+  if (this.filtreEmployeRapport) {
+    lignes = lignes.filter(
+      (l: any) => l.rapport?.journee?.employe?.id == this.filtreEmployeRapport
+    );
   }
 
-  ////////edit projet ///////////////////////////////////////////////////////////////////
+  // ✅ Filtre par date début
+  if (this.filtreDateDebut) {
+    const debut = new Date(this.filtreDateDebut);
+    debut.setHours(0, 0, 0, 0);
+    lignes = lignes.filter(
+      (l: any) => new Date(l.rapport?.DateRapport ?? l.createdAt) >= debut
+    );
+  }
+
+  // ✅ Filtre par date fin
+  if (this.filtreDateFin) {
+    const fin = new Date(this.filtreDateFin);
+    fin.setHours(23, 59, 59, 999);
+    lignes = lignes.filter(
+      (l: any) => new Date(l.rapport?.DateRapport ?? l.createdAt) <= fin
+    );
+  }
+
+  this.lignesFiltrees = lignes;
+}
+
+resetFiltresRapport() {
+  this.filtreEmployeRapport = '';
+  this.filtreDateDebut      = '';
+  this.filtreDateFin        = '';
+  this.appliquerFiltresRapport();
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────
+getTotalHeuresLignes(): number {
+  return this.lignesFiltrees.reduce(
+    (acc, l) => acc + (l.heuresTravaille ?? 0), 0
+  );
+}
+
+getEmployesDistincts(): any[] {
+  const map: { [id: number]: any } = {};
+  this.lignesRapportProjet.forEach((l: any) => {
+    const emp = l.rapport?.journee?.employe;
+    if (emp?.id) map[emp.id] = emp;
+  });
+  return Object.values(map);
+}
+
+formatDate(dateStr: string): string {
+  if (!dateStr) return '--';
+  const d = new Date(dateStr);
+  const mois = ['Jan','Fév','Mar','Avr','Mai','Jun',
+                 'Jul','Aoû','Sep','Oct','Nov','Déc'];
+  return `${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+  /////////////////////////////////////////edit projet //////////////////////////////////////////////////
 
 closeEditDialog() {
     this.displayEditModal = false;
@@ -262,20 +657,41 @@ closeEditDialog() {
 
  // ===== OUVRIR MODAL EDIT =====
 onEditProject(project: any): void {
-  this.selectedProject = { ...project }; 
+  this.selectedProject = { ...project };
 
   if (this.selectedProject.datelimite) {
-    this.selectedProject.datelimite = new Date(this.selectedProject.datelimite).toISOString().split('T')[0];
+    this.selectedProject.datelimite = new Date(this.selectedProject.datelimite)
+      .toISOString().split('T')[0];
   }
 
-  const affectationsActuelles = this.affectations.filter(
-    (a: any) => (a.projet?.id === project.id || a.projetId === project.id)
-  );
+  // ✅ Réinitialiser avant chargement
+  this.editSelectedEmployes = [];
+  this.editSelectedCount    = 0;
+  this.displayEditModal     = true;
 
-  this.editSelectedEmployes = affectationsActuelles.map((a: any) => a.employe?.id || a.employeId);
-  this.editSelectedCount = this.editSelectedEmployes.length;
+  // ✅ Recharger les affectations fraîches pour ce projet spécifiquement
+  this.AffectationService.getAll().subscribe({
+    next: (res: any) => {
+      const toutes = res.data ?? [];
 
-  this.displayEditModal = true;
+      // ✅ Filtrer par project.id
+      const affectationsProjet = toutes.filter(
+        (a: any) => a.projet?.id === project.id
+      );
+
+      console.log('Affectations du projet:', affectationsProjet);
+
+      // ✅ Extraire les IDs employés affectés
+      this.editSelectedEmployes = affectationsProjet
+        .map((a: any) => a.employe?.id)
+        .filter((id: any) => !!id);
+
+      this.editSelectedCount = this.editSelectedEmployes.length;
+
+      console.log('Employés pré-sélectionnés:', this.editSelectedEmployes);
+    },
+    error: (err) => console.error('❌ Erreur chargement affectations:', err)
+  });
 }
 
 // ===== GESTION SÉLECTION EMPLOYÉS (ÉDITION) =====
@@ -355,69 +771,5 @@ updateProject(): void {
   });
 }
 
-  //////////////////ng On Init ///////////////////////////////////////////////////////////
-    @ViewChild('notif') notification!: CustomNotification
-  ngOnInit() {
-     this.ProjectsService.GetAll().subscribe((res) => {
-      this.projects = res.data;
-
-      this.totalAffectations = this.projects.reduce((total, project) => {
-        return total + (project.affectations?.length || 0);
-      }, 0);
-
-      console.log('Nouveau total des affectations:', this.totalAffectations);
-    });
-
-    this.EmployeService.GetAll().subscribe({
-      next: (res) => {
-        this.employes = res.data;
-        console.log('Employes loaded:', this.employes);
-      },
-      error: (err) => {
-        console.error('Error loading employes:', err);
-        this.employes = [];
-      }
-    });
-
-    this.AffectationService.getAll().subscribe({
-      next: (res) => {
-        this.affectations = res.data;
-        console.log('Affectations loaded:', this.affectations);
-      },
-      error: (err) => {
-        console.error('Error loading affectations:', err);
-        this.affectations = [];
-      }
-    });
-
-     this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
-        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
-        this.ngZone.run(() => {
-          const nouveauConge = {
-            ...data,
-            employe: {
-              nomComplet: data.employeNom,
-              id: data.employeId,
-              matricule: data.matricule,
-            },
-            statut: 'En attente',
-            dateDemande: new Date().toISOString(),
-            type: data.type,
-            dateDebut: data.dateDebut,
-            dateFin: data.dateFin,
-            raison: data.raison,
-            documentId: data.documentId,
-          };
-          if (this.notification) {
-            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
-          }
-
-          // Force la détection de changements
-          this.cdr.detectChanges();
-        });
-      });
-
-  }
-
+ 
 }

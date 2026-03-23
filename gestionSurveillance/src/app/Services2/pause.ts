@@ -12,10 +12,11 @@ export class Pause {
 
   constructor(private http: HttpClient) {}
 
-  // GET toutes les pauses
   getPauses(): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}?populate=*`);
-  }
+  return this.http.get<any>(
+    `${this.apiUrl}?populate[journee][populate][employe][fields][0]=nomComplet&populate[journee][populate][employe][fields][1]=poste&populate[journee][populate][employe][fields][2]=documentId&pagination[pageSize]=1000`
+  );
+}
 
   // GET pause par ID
   getPauseById(id: number | string): Observable<any> {

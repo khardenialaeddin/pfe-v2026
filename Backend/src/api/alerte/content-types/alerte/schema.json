@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "alertes",
+  "info": {
+    "singularName": "alerte",
+    "pluralName": "alertes",
+    "displayName": "alerte"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "employe": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::employe.employe",
+      "inversedBy": "alertes"
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "similarite_elevee",
+        "inactivite_souris"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "valeur": {
+      "type": "float"
+    },
+    "Lu": {
+      "type": "boolean"
+    },
+    "timestamp": {
+      "type": "datetime"
+    }
+  }
+}

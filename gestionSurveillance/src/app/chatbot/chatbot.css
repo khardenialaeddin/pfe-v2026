@@ -387,3 +387,32 @@
     right: 16px;
   }
 }
+
+.chat-header {
+  background: #1c1e2b; padding: 16px 18px;
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.chat-header-left { display: flex; align-items: center; gap: 12px; }
+.chat-avatar-wrap { position: relative; flex-shrink: 0; }
+.chat-avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: #3a4bf0; display: flex; align-items: center;
+  justify-content: center; font-size: 1.1rem; color: white;
+}
+.status-dot-header {
+  position: absolute; bottom: 1px; right: 1px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #10b981; border: 2px solid #1c1e2b;
+}
+.chat-agent-name { display: block; font-size: 0.9rem; font-weight: 600; color: white; }
+.chat-status { font-size: 0.73rem; color: #10b981; }
+.chat-header-actions { display: flex; gap: 6px; }
+.icon-btn {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: rgba(255,255,255,0.08); border: none;
+  color: rgba(255,255,255,0.7); font-size: 0.85rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+}
+.icon-btn:hover { background: rgba(255,255,255,0.15); color: white; }
+
+

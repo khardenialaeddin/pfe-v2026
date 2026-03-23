@@ -43,22 +43,26 @@
             <span>Employés</span>
           </a>
         </li>
-        <!-- Demandes de pause (3) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toPauses()">
-            <i class="bi bi-cup-hot"></i>
-            <span>Demandes de pause</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
+        <!-- Demandes de pause  -->
+       <li class="nav-item">
+        <a class="nav-link" (click)="toPauses()">
+          <i class="bi bi-cup-hot"></i>
+          <span>Demandes de pause</span>
+          <span class="badge" *ngIf="demandesPausesEnAttente > 0">
+            {{ demandesPausesEnAttente }}
+          </span>
+        </a>
+      </li>
         <!-- Demandes de congés (3) -->
         <li class="nav-item">
-          <a class="nav-link" (click)="ToConges()">
-            <i class="bi bi-calendar-event"></i>
-            <span>Demandes de congés</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
+        <a class="nav-link" (click)="ToConges()">
+          <i class="bi bi-calendar-event"></i>
+          <span>Demandes de congés</span>
+          <span class="badge" *ngIf="demandesCongesEnAttente > 0">
+            {{ demandesCongesEnAttente }}
+          </span>
+        </a>
+      </li>
         <!-- Surveillance -->
         <li class="nav-item">
           <a class="nav-link" (click)="ToSurveillance()">
@@ -89,14 +93,23 @@
   <main class="main-content">
     <app-custom-notification #notif></app-custom-notification>
     <div class="page-header">
-      <h1>Employés</h1>
-       <button class="btn-add" (click)="showDialog()">
-        <i class="bi bi-plus-circle"></i>
-        Ajouter un employé
-      </button>
+  <div class="page-header-left">
+    <div class="page-header-icon">
+      <i class="bi bi-people"></i>
     </div>
+    <div class="page-header-text">
+      <h1>Employés</h1>
+      <span class="page-header-sub">Gérer les comptes employés</span>
+    </div>
+  </div>
 
-    <div class="section-subtitle">Gérer les comptes employés</div>
+  <button class="btn-add" (click)="showDialog()">
+    <i class="bi bi-plus-lg"></i>
+    Ajouter un employé
+  </button>
+</div>
+
+    <div class="section-subtitle"></div>
 
     <!--filtre et recherche -->
 <div class="filters-container">

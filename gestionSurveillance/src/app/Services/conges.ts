@@ -70,6 +70,11 @@ updateConge(id: string | number, congeData: any): Observable<any> {
   });
 }
 
+getCongesByStatut(statut: string): Observable<any> {
+  return this.http.get<any>(
+    `${this.apiUrl}?filters[statut][$eq]=${statut}&pagination[pageSize]=1000`
+  );
+}
 
 
 

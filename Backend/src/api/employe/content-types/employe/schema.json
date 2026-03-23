@@ -62,6 +62,24 @@
       "relation": "oneToMany",
       "target": "api::journee.journee",
       "mappedBy": "employe"
+    },
+    "captures": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::capture.capture",
+      "mappedBy": "employe"
+    },
+    "souris_activities": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::souris-activity.souris-activity",
+      "mappedBy": "employe"
+    },
+    "alertes": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::alerte.alerte",
+      "mappedBy": "employe"
     }
   }
 }

@@ -7,6 +7,7 @@ import { SocketService } from '../../Services2/socket-service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CustomNotification } from '../../custom-notification/custom-notification';
+import { Pause } from '../../Services2/pause';
 
 @Component({
   selector: 'app-conges',
@@ -36,9 +37,12 @@ export class Conges {
   activeFilter: string = 'Tous';
 
   conges: any[] = [];
+  demandesPausesEnAttente: number = 0;
+
+  private titleInterval: any;
 
 
-  constructor(
+  constructor(private PauseService:Pause,
     private employeService: EmployeService,
     private congesService: CongesService,
     private router: Router,
@@ -78,7 +82,8 @@ export class Conges {
     }
   }
 /////////////ng on init ///////////////////////////////////////////////////////
-  @ViewChild('notif') notification!: CustomNotification
+ 
+@ViewChild('notif') notification!: CustomNotification
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
@@ -106,6 +111,8 @@ export class Conges {
             documentId: data.documentId,
           };
 
+           this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de congé !');
           // Nouvelle référence tableau → Angular ngFor détecte le changement
           this.conges = [nouveauConge, ...this.conges];
 
@@ -117,6 +124,23 @@ export class Conges {
           this.cdr.detectChanges();
         });
       });
+
+        this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+          this.ngZone.run(() => {
+            this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de pause !');
+            if (this.notification) {
+              this.notification.show(
+                'Nouvelle demande de pause !',
+                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+              );
+            }
+            // ✅ Incrémenter le badge
+            this.demandesPausesEnAttente++;
+            this.cdr.detectChanges();
+          });
+        });
+
       this.employeService.GetAll().subscribe({
         next: (response) => {
           this.employes = response.data;
@@ -135,9 +159,88 @@ export class Conges {
         }
       });
 
+       this.chargerDemandesPausesEnAttente();
     }
   }
 
+  ngOnDestroy() {
+  if (this.titleInterval) clearInterval(this.titleInterval);
+}
+
+  ///////////////////////// song et titre  /////////////////////////////////////
+  private flashTitle(message: string) {
+  const original = document.title;
+  let toggle = false;
+
+  if (this.titleInterval) clearInterval(this.titleInterval);
+
+  this.titleInterval = setInterval(() => {
+    document.title = toggle ? `🔔 ${message}` : original;
+    toggle = !toggle;
+  }, 1000);
+
+  setTimeout(() => {
+    clearInterval(this.titleInterval);
+    document.title = original;
+  }, 10000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      clearInterval(this.titleInterval);
+      document.title = original;
+    }
+  }, { once: true });
+}
+
+  private playNotificationSound() {
+  try {
+    const ctx = new (window.AudioContext
+      || (window as any).webkitAudioContext)();
+
+    const tone = (freq: number, delay: number, vol: number, dur: number, type = 'sine') => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = type as OscillatorType;
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + delay;
+      const t1 = t0 + dur;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t1);
+      osc.start(t0);
+      osc.stop(t1);
+    };
+
+    // ✅ iOS mail — accord délicat Do-Mi-Sol
+    tone(523, 0,    0.12, 0.4);
+    tone(659, 0.05, 0.10, 0.35);
+    tone(784, 0.10, 0.08, 0.3);
+
+  } catch (e) {
+    console.warn('Son non disponible', e);
+  }
+}
+
+  // ─── Méthode ──────────────────────────────────────────────────────────────
+chargerDemandesPausesEnAttente() {
+  this.PauseService.getPauses().subscribe({
+    next: (res: any) => {
+      // ✅ Uniquement les pauses "Autre raison" en attente
+      const raisonsPredefinies = [
+        'toilettes', 'pause café', 'pause déjeuner',
+        'pause prière', 'pause cigarette'
+      ];
+
+      this.demandesPausesEnAttente = (res.data ?? []).filter((p: any) => {
+        const raison = p.raison?.toLowerCase() ?? '';
+        return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
+      }).length;
+    },
+    error: (err) => console.error('❌ Erreur compteur pauses:', err)
+  });
+}
 
   onSearch(event: Event) {
   this.searchQuery = (event.target as HTMLInputElement).value;

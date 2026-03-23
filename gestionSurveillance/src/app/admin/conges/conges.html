@@ -43,14 +43,16 @@
             <span>Employés</span>
           </a>
         </li>
-        <!-- Demandes de pause (3) -->
+        <!-- Demandes de pause -->
         <li class="nav-item">
-          <a class="nav-link" (click)="toPauses()">
-            <i class="bi bi-cup-hot"></i>
-            <span>Demandes de pause</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
+        <a class="nav-link" (click)="toPauses()">
+          <i class="bi bi-cup-hot"></i>
+          <span>Demandes de pause</span>
+          <span class="badge" *ngIf="demandesPausesEnAttente > 0">
+            {{ demandesPausesEnAttente }}
+          </span>
+        </a>
+      </li>
         <li class="nav-item active">
           <a class="nav-link">
             <i class="bi bi-calendar-event"></i>
@@ -89,11 +91,32 @@
   <!-- MAIN CONTENT : PAGE DEMANDES DE CONGÉS -->
   <main class="main-content">
     <app-custom-notification #notif></app-custom-notification>
-    <div class="page-header">
-      <h1>Demandes de Congés</h1>
-    </div>
 
-    <div class="section-subtitle">Gérez les demandes de congés des employés</div>
+    <div class="page-header">
+  <div class="page-header-left">
+    <div class="page-header-icon">
+      <i class="bi bi-calendar-event"></i>
+    </div>
+    <div>
+      <h1>Demandes de congés</h1>
+      <span class="page-header-sub">
+        Gérez les demandes de congés des employés
+      </span>
+    </div>
+  </div>
+  <div class="header-pills">
+    <div class="header-pill pill-warning">
+      <i class="bi bi-hourglass-split"></i>
+      {{ getEnAttenteCount() }} en attente
+    </div>
+    <div class="header-pill pill-neutral">
+      <i class="bi bi-list-check"></i>
+      {{ conges.length }} total
+    </div>
+  </div>
+</div>
+
+    <div class="section-subtitle"></div>
 
     <!-- Statistiques -->
     <div class="stats-grid">

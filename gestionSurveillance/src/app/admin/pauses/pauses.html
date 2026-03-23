@@ -1,14 +1,6 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IOWatch · Demandes de pause</title>
-  <!-- Bootstrap Icons -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
-<body>
-  <!-- SIDEBAR (identique, avec Demandes de pause actif et badge 3) -->
+<div class="layout">
+
+  <!-- ═══════════════════════════════════════════════════════════ SIDEBAR -->
   <aside class="sidebar">
     <div class="sidebar-header">
       <div class="logo-area">
@@ -19,62 +11,68 @@
       </div>
       <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
     </div>
-     <nav class="sidebar-nav">
+
+    <nav class="sidebar-nav">
       <ul class="nav-list">
-        <!-- Tableau de bord (actif) -->
+
         <li class="nav-item">
           <a class="nav-link" (click)="toDashbord()">
             <i class="bi bi-columns-gap"></i>
             <span>Tableau de bord</span>
           </a>
         </li>
-        <!-- Projets -->
+
         <li class="nav-item">
           <a class="nav-link" (click)="toProjets()">
             <i class="bi bi-kanban"></i>
             <span>Projets</span>
           </a>
         </li>
-        <!-- Employés -->
+
         <li class="nav-item">
           <a class="nav-link" (click)="ToEmployee()">
             <i class="bi bi-people"></i>
             <span>Employés</span>
           </a>
         </li>
-        <!-- Demandes de pause (3) -->
+
         <li class="nav-item active">
           <a class="nav-link">
             <i class="bi bi-cup-hot"></i>
             <span>Demandes de pause</span>
-            <span class="badge">3</span>
+            <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
+              {{ getPauseEnAttenteCount() }}
+            </span>
           </a>
         </li>
-        <!-- Demandes de congés (3) -->
+
         <li class="nav-item">
           <a class="nav-link" (click)="ToConges()">
             <i class="bi bi-calendar-event"></i>
             <span>Demandes de congés</span>
-            <span class="badge">3</span>
+            <span class="badge" *ngIf="demandesCongesEnAttente > 0">
+              {{ demandesCongesEnAttente }}
+            </span>
           </a>
         </li>
-        <!-- Surveillance -->
+
         <li class="nav-item">
           <a class="nav-link" (click)="ToSurveillance()">
             <i class="bi bi-laptop"></i>
             <span>Surveillance</span>
           </a>
         </li>
-        <!-- Notifications (icône différente pour coller à l'usage) -->
+
         <li class="nav-item">
           <a class="nav-link" (click)="toNotifications()">
             <i class="bi bi-bell"></i>
             <span>Notifications</span>
-            <span class="badge">2</span>
           </a>
         </li>
+
       </ul>
     </nav>
+
     <div class="sidebar-footer">
       <a class="logout-btn" (click)="logout()">
         <i class="bi bi-box-arrow-right"></i>
@@ -83,130 +81,213 @@
     </div>
   </aside>
 
-  <!-- MAIN CONTENT : PAGE GESTION DES PAUSES -->
+  <!-- ════════════════════════════════════════ MAIN CONTENT ═══════════════════════════════════════════ -->
   <main class="main-content">
+    
+    <app-custom-notification #notif></app-custom-notification>
+    <!-- Page header -->
     <div class="page-header">
-      <h1>Gestion des Pauses</h1>
+      <div class="page-header-left">
+        <div class="page-header-icon">
+          <i class="bi bi-cup-hot"></i>
+        </div>
+        <div>
+          <h1>Demandes de pause</h1>
+          <span class="page-header-sub">
+            Approbation des pauses "Autre raison" uniquement
+          </span>
+        </div>
+      </div>
+      <div class="header-pills">
+        <div class="header-pill pill-warning">
+          <i class="bi bi-hourglass-split"></i>
+          {{ getPauseEnAttenteCount() }} en attente
+        </div>
+        <div class="header-pill pill-neutral">
+          <i class="bi bi-list-check"></i>
+          {{ toutesLesPauses.length }} total
+        </div>
+      </div>
     </div>
 
-    <div class="section-subtitle">Approuvez ou refusez les demandes de pause</div>
+    <div class="section-subtitle">
+      Approuvez ou refusez les demandes de pause personnalisées
+    </div>
 
+    <!-- Alert reminder -->
     <div class="alert-reminder">
-  <div class="alert-icon">
-    <i class="bi bi-info-circle"></i>
-  </div>
-
-  <div class="alert-content">
-    <div class="alert-title">
-      Rappel important
-    </div>
-    <p class="alert-text">
-      Les employés attendent votre décision. Une réponse rapide améliore l'expérience de travail et la productivité.
-      Les pauses refusées seront marquées comme absence non justifiée.
-    </p>
-  </div>
-</div>
-
-    <!-- Tableau récapitulatif par employé -->
-    <div class="stats-card">
-      <h3>Récapitulatif des demandes</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Employé</th>
-            <th>Total</th>
-            <th>En attente</th>
-            <th>Approuvées</th>
-            <th>Refusées</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>MD</strong> (Marie Dupont)</td>
-            <td>5</td>
-            <td>3</td>
-            <td>1</td>
-            <td>1</td>
-          </tr>
-          <tr>
-            <td><strong>JM</strong> (Jean Martin)</td>
-            <td>2</td>
-            <td>1</td>
-            <td>1</td>
-            <td>0</td>
-          </tr>
-          <tr>
-            <td><strong>SB</strong> (Sophie Bernard)</td>
-            <td>4</td>
-            <td>2</td>
-            <td>1</td>
-            <td>1</td>
-          </tr>
-          <tr>
-            <td><strong>TP</strong> (Thomas Petit)</td>
-            <td>3</td>
-            <td>2</td>
-            <td>0</td>
-            <td>1</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="alert-icon"><i class="bi bi-info-circle"></i></div>
+      <div class="alert-content">
+        <div class="alert-title">Rappel important</div>
+        <p class="alert-text">
+          Seules les pauses avec une raison personnalisée nécessitent votre approbation.
+          Les pauses standards (café, déjeuner, prière…) sont accordées automatiquement.
+          Un retard de réponse impacte directement la productivité de l'équipe.
+        </p>
+      </div>
     </div>
 
-    <!-- Liste des demandes en attente -->
-    <h3 style="margin-bottom: 20px; color: #1c1e2b;">Demandes en attente</h3>
-    <div class="requests-grid">
-      <!-- Marie Dupont -->
-      <div class="request-card">
-        <div class="request-header">
-          <div class="avatar">MD</div>
-          <h4>Marie Dupont</h4>
+    <!-- Loading -->
+    <div class="loading-state" *ngIf="loading">
+      <div class="spinner"></div>
+      <span>Chargement des demandes...</span>
+    </div>
+
+    <ng-container *ngIf="!loading">
+
+      <!-- Stats mini cards -->
+      <div class="stats-grid">
+
+        <div class="stat-mini-card">
+          <div class="stat-mini-icon icon-warning">
+            <i class="bi bi-hourglass-split"></i>
+          </div>
+          <div>
+            <div class="stat-mini-value">{{ getPauseEnAttenteCount() }}</div>
+            <div class="stat-mini-label">En attente</div>
+          </div>
         </div>
-        <div class="request-details">
-          <div class="detail-item"><i class="bi bi-clock"></i> 15 minutes</div>
-          <div class="detail-item"><i class="bi bi-chat"></i> Raison : Pause café</div>
+
+        <div class="stat-mini-card">
+          <div class="stat-mini-icon icon-success">
+            <i class="bi bi-check-circle"></i>
+          </div>
+          <div>
+            <div class="stat-mini-value">{{ countByStatut('Approuvé') }}</div>
+            <div class="stat-mini-label">Approuvées</div>
+          </div>
         </div>
-        <div class="status-badge">En attente</div>
-        <div class="request-actions">
-          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
-          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
+
+        <div class="stat-mini-card">
+          <div class="stat-mini-icon icon-danger">
+            <i class="bi bi-x-circle"></i>
+          </div>
+          <div>
+            <div class="stat-mini-value">{{ countByStatut('Refusé') }}</div>
+            <div class="stat-mini-label">Refusées</div>
+          </div>
+        </div>
+
+        <div class="stat-mini-card">
+          <div class="stat-mini-icon icon-blue">
+            <i class="bi bi-people"></i>
+          </div>
+          <div>
+            <div class="stat-mini-value">{{ recapParEmploye.length }}</div>
+            <div class="stat-mini-label">Employés concernés</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Section title demandes -->
+      <h3 class="section-title-h3">
+        <i class="bi bi-hourglass-split"></i>
+        Demandes en attente
+        <span class="count-tag" *ngIf="pausesEnAttente.length > 0">
+          {{ pausesEnAttente.length }}
+        </span>
+      </h3>
+
+      <!-- Empty state -->
+      <div class="empty-requests" *ngIf="pausesEnAttente.length === 0">
+        <div class="empty-icon-box">
+          <i class="bi bi-check-circle"></i>
+        </div>
+        <p class="empty-title">Aucune demande en attente</p>
+        <p class="empty-sub">Toutes les demandes ont été traitées.</p>
+      </div>
+
+      <!-- Grille des demandes -->
+      <div class="requests-grid" *ngIf="pausesEnAttente.length > 0">
+        <div class="request-card" *ngFor="let pause of pausesEnAttente">
+
+          <div class="request-header">
+            <div class="avatar">
+              {{ getInitiales(pause.journee?.employe?.nomComplet) }}
+            </div>
+            <div>
+              <h4>{{ pause.journee?.employe?.nomComplet ?? 'Inconnu' }}</h4>
+              <span class="employee-poste">
+                {{ pause.journee?.employe?.poste ?? '—' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="request-details">
+            <div class="detail-item">
+              <i class="bi bi-chat-left-text"></i>
+              {{ pause.raison ?? 'Non spécifiée' }}
+            </div>
+            <div class="detail-item">
+              <i class="bi bi-clock"></i>
+              Durée : {{ formatDuree(pause.DateDebut, pause.dateFin) }}
+            </div>
+            <div class="detail-item">
+              <i class="bi bi-alarm"></i>
+              Demandé à {{ formatHeure(pause.DateDebut) }}
+            </div>
+          </div>
+
+          <div class="status-badge">En attente</div>
+
+          <div class="request-actions">
+            <button class="btn-reject" (click)="refuser(pause)">
+              <i class="bi bi-x-circle"></i> Refuser
+            </button>
+            <button class="btn-approve" (click)="approuver(pause)">
+              <i class="bi bi-check-circle"></i> Approuver
+            </button>
+          </div>
+
         </div>
       </div>
 
-      <!-- Thomas Petit -->
-      <div class="request-card">
-        <div class="request-header">
-          <div class="avatar">TP</div>
-          <h4>Thomas Petit</h4>
-        </div>
-        <div class="request-details">
-          <div class="detail-item"><i class="bi bi-clock"></i> 30 minutes</div>
-          <div class="detail-item"><i class="bi bi-chat"></i> Raison : Rendez-vous médical urgent</div>
-        </div>
-        <div class="status-badge">En attente</div>
-        <div class="request-actions">
-          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
-          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
-        </div>
+      <!-- Récapitulatif par employé -->
+      <div class="stats-card">
+        <h3>Récapitulatif des demandes</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Employé</th>
+              <th>Total</th>
+              <th>En attente</th>
+              <th>Approuvées</th>
+              <th>Refusées</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let emp of recapParEmploye">
+              <td>
+                <div class="recap-employee">
+                  <div class="avatar avatar-sm">{{ emp.initiales }}</div>
+                  <span>{{ emp.nomComplet }}</span>
+                </div>
+              </td>
+              <td>{{ emp.total }}</td>
+              <td>
+                <span class="recap-badge badge-attente-sm" *ngIf="emp.enAttente > 0">{{ emp.enAttente }}</span>
+                <span *ngIf="emp.enAttente === 0" style="color:#c8cee0">—</span>
+              </td>
+              <td>
+                <span class="recap-badge badge-approuve-sm" *ngIf="emp.approuvees > 0">{{ emp.approuvees }}</span>
+                <span *ngIf="emp.approuvees === 0" style="color:#c8cee0">—</span>
+              </td>
+              <td>
+                <span class="recap-badge badge-refuse-sm" *ngIf="emp.refusees > 0">{{ emp.refusees }}</span>
+                <span *ngIf="emp.refusees === 0" style="color:#c8cee0">—</span>
+              </td>
+            </tr>
+            <tr *ngIf="recapParEmploye.length === 0">
+              <td colspan="5" style="text-align:center; color:#9099b5; padding: 24px;">
+                Aucune donnée disponible
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <!-- Sophie Bernard -->
-      <div class="request-card">
-        <div class="request-header">
-          <div class="avatar">SB</div>
-          <h4>Sophie Bernard</h4>
-        </div>
-        <div class="request-details">
-          <div class="detail-item"><i class="bi bi-clock"></i> 45 minutes</div>
-          <div class="detail-item"><i class="bi bi-chat"></i> Raison : (non spécifiée)</div>
-        </div>
-        <div class="status-badge">En attente</div>
-        <div class="request-actions">
-          <button class="btn-approve"><i class="bi bi-check-circle"></i> Approuver</button>
-          <button class="btn-reject"><i class="bi bi-x-circle"></i> Refuser</button>
-        </div>
-      </div>
-    </div>
+    </ng-container>
+
   </main>
-</body>
-</html>
+</div>

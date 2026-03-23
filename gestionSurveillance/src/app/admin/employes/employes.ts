@@ -13,6 +13,8 @@ import { Affectation } from '../../Services/affectation';
 import { SocketService } from '../../Services2/socket-service';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { CalendrierPresence } from '../../calendrier-presence/calendrier-presence';
+import { CongesService } from '../../Services/conges';
+import { Pause } from '../../Services2/pause';
 
 
 @Component({
@@ -60,8 +62,14 @@ export class Employes {
 
   showCalendrier = false;
   employeSelectionne: any = null;
+  demandesCongesEnAttente: number = 0;
+  demandesPausesEnAttente: number = 0;
 
-  constructor(private socketService: SocketService,
+  private titleInterval: any;
+
+  constructor(private PauseService:Pause,
+    private CongeService:CongesService,
+    private socketService: SocketService,
       private ngZone: NgZone,
       private cdr: ChangeDetectorRef,
     private Affectation : Affectation,
@@ -117,6 +125,8 @@ export class Employes {
         // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
         // (les callbacks Socket.IO s'exécutent hors zone par défaut)
         this.ngZone.run(() => {
+          this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de congé !');
           const nouveauConge = {
             ...data,
             employe: {
@@ -135,14 +145,52 @@ export class Employes {
           if (this.notification) {
             this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
           }
+           this.demandesCongesEnAttente++;
 
           // Force la détection de changements
           this.cdr.detectChanges();
         });
       });
 
+      this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+          this.ngZone.run(() => {
+            this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de pause !');
+            if (this.notification) {
+              this.notification.show(
+                'Nouvelle demande de pause !',
+                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+              );
+            }
+            // ✅ Incrémenter le badge
+            this.demandesPausesEnAttente++;
+            this.cdr.detectChanges();
+          });
+        });
+
+        this.chargerDemandesEnAttente();
     }
   }
+
+  // ─── Méthode ──────────────────────────────────────────────────────────────
+chargerDemandesPausesEnAttente() {
+  this.PauseService.getPauses().subscribe({
+    next: (res: any) => {
+      // ✅ Uniquement les pauses "Autre raison" en attente
+      const raisonsPredefinies = [
+        'toilettes', 'pause café', 'pause déjeuner',
+        'pause prière', 'pause cigarette'
+      ];
+
+      this.demandesPausesEnAttente = (res.data ?? []).filter((p: any) => {
+        const raison = p.raison?.toLowerCase() ?? '';
+        return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
+      }).length;
+    },
+    error: (err) => console.error('❌ Erreur compteur pauses:', err)
+  });
+}
+
 
   // Modifier loadEmployes — resynchroniser allEmployes aussi
   loadEmployes(): void {
@@ -162,9 +210,84 @@ export class Employes {
       this.affectations = res.data;
       console.log('Nouveau total des affectations:', this.affectations.length);
     });
+      this.chargerDemandesEnAttente();
+      this.chargerDemandesPausesEnAttente();
   }
 
-  // Méthode de filtrage
+
+   ///////////////////////// song et titre  /////////////////////////////////////
+  private flashTitle(message: string) {
+  const original = document.title;
+  let toggle = false;
+
+  if (this.titleInterval) clearInterval(this.titleInterval);
+
+  this.titleInterval = setInterval(() => {
+    document.title = toggle ? `🔔 ${message}` : original;
+    toggle = !toggle;
+  }, 1000);
+
+  setTimeout(() => {
+    clearInterval(this.titleInterval);
+    document.title = original;
+  }, 10000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      clearInterval(this.titleInterval);
+      document.title = original;
+    }
+  }, { once: true });
+}
+
+  private playNotificationSound() {
+  try {
+    const ctx = new (window.AudioContext
+      || (window as any).webkitAudioContext)();
+
+    const tone = (freq: number, delay: number, vol: number, dur: number, type = 'sine') => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = type as OscillatorType;
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + delay;
+      const t1 = t0 + dur;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t1);
+      osc.start(t0);
+      osc.stop(t1);
+    };
+
+    // ✅ iOS mail — accord délicat Do-Mi-Sol
+    tone(523, 0,    0.12, 0.4);
+    tone(659, 0.05, 0.10, 0.35);
+    tone(784, 0.10, 0.08, 0.3);
+
+  } catch (e) {
+    console.warn('Son non disponible', e);
+  }
+}
+
+
+  chargerDemandesEnAttente() {
+  this.CongeService.getConges().subscribe({
+    next: (res: any) => {
+      console.log('📊 Statuts congés:', res.data?.map((c: any) => c.statut));
+
+      this.demandesCongesEnAttente = (res.data ?? []).filter(
+        (c: any) => c.statut?.trim() === 'En attente'
+      ).length;
+
+      console.log('📊 Compteur:', this.demandesCongesEnAttente);
+    },
+    error: (err) => console.error('❌ Erreur compteur congés:', err)
+  });
+}
+
+  //////////////////////////// Méthode de filtrage////////////////////////////////
   filterEmployes(): void {
     const term = this.searchTerm.toLowerCase().trim();
     const dept = this.selectedDept;
