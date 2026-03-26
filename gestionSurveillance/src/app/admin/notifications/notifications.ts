@@ -25,8 +25,8 @@ export class Notifications {
   }
 
  ToEmployee(){this.router.navigate(['/admin/employes']);}
-
-  ToSurveillance(){}
+ 
+ toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
 
   ToConges(){this.router.navigate(['/admin/conges']);}
 

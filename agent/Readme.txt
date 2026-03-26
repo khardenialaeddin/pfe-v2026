@@ -27,7 +27,7 @@ POUR L'EMPLOYÉ
 Étape 1 — Installation
    • Double-cliquer sur IOWatch-Agent-Setup.exe
    • Suivre les instructions (bouton Suivant)
-   • L'agent s'installe dans C:\Program Files\IOWatch\
+   • L'agent s'installe dans : C:\Users\<vous>\AppData\Local\IOWatch\
 
 Étape 2 — Première connexion
    • L'agent démarre automatiquement après installation

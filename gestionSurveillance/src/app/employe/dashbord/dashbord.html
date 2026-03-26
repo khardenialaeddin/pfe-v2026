@@ -28,7 +28,7 @@
   </header>
 
 <div class="app-container">
-
+<app-custom-notification #notif></app-custom-notification>
   <!-- ✅ Toast arrivée -->
   <div class="toast-container" [class.show]="arriveToast">
     <div class="toast-content">
@@ -74,6 +74,7 @@
     </button>
   </div>
 
+  <!------------------------  welcome et button contact admin -------------------------------->
   <div class="welcome-row">
     <div class="welcome-greeting">
       <h2>Bonjour, {{ employe?.nomComplet }} 👋</h2>
@@ -88,7 +89,7 @@
     </div>
   </div>
 
-  <!-- Alert surveillance -->
+  <!-------------------------------- Alert surveillance --------------------------------------->
   <div class="alert-reminder">
     <div class="alert-icon"><i class="bi bi-info-circle"></i></div>
     <div class="alert-content">
@@ -99,129 +100,193 @@
     </div>
   </div>
 
+  <!--------------------------------- timer et buttons ----------------------------------------->
   <div class="time-action-card">
 
-    <!-- Heure + Timer -->
-    <div class="time-container">
-      <span class="time-label">Heure actuelle</span>
-      <span class="time-value">{{ currentTime | date:'HH:mm:ss' }}</span>
+  <div class="time-container">
+    <span class="time-label">Heure actuelle</span>
+    <span class="time-value">{{ currentTime | date:'HH:mm:ss' }}</span>
 
-      <!-- Timer travail — caché si pause en cours -->
-      <span class="work-timer"
-            *ngIf="currentJournee && !currentJournee.dateFin && !pauseEnCours">
-        <i class="bi bi-stopwatch"></i> Temps de travail : {{ workingTime }}
-      </span>
+    <span class="work-timer"
+          *ngIf="currentJournee && !currentJournee.dateFin && (!pauseEnCours || pauseEnCours.statut === 'En attente')">
+      <i class="bi bi-stopwatch"></i> Temps de travail : {{ workingTime }}
+    </span>
 
-      <!-- Timer pause — affiché à la place du timer travail -->
-      <span class="pause-timer-display"
-            *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'">
-        <i class="bi bi-hourglass-split"></i> Retour dans :
-        <!-- ✅ Badge retard clignotant si le timer est expiré -->
-        <span [class.retard-actif]="pauseEnRetard">{{ pauseRestant }}</span>
-      </span>
+    <span class="pause-timer-display"
+          *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'">
+      <i class="bi bi-hourglass-split"></i> Retour dans :
+      <span [class.retard-actif]="pauseEnRetard">{{ pauseRestant }}</span>
+    </span>
 
-      <!-- Heure prévue de retour -->
-      <span class="retour-prevu"
-            *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && !pauseEnRetard">
-        <i class="bi bi-clock"></i>
-        Retour prévu à {{ formatHeure(pauseEnCours.dateFin) }}
-      </span>
+    <span class="retour-prevu"
+          *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && !pauseEnRetard">
+      <i class="bi bi-clock"></i>
+      Retour prévu à {{ formatHeure(pauseEnCours.dateFin) }}
+    </span>
 
-      <!-- ✅ Badge retard affiché quand le timer est expiré -->
-      <span class="retard-prevu"
-            *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && pauseEnRetard">
-        <i class="bi bi-exclamation-triangle-fill"></i>
-        Temps de pause dépassé — cliquez sur "Terminer la pause"
-      </span>
-    </div>
+    <span class="retard-prevu"
+          *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && pauseEnRetard">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      Temps de pause dépassé — cliquez sur "Terminer la pause"
+    </span>
+  </div>
 
-    <!-- Actions -->
-    <div class="action-buttons">
+  <div class="action-buttons">
+    
+   <button class="btn-arrival"
+        *ngIf="!currentJournee"
+        (click)="pointerArrivee()"
+        [disabled]="!peutPointerArrivee() || agentVerificationEnCours"
+        [title]="getPointageArriveeTitle()">
+    <ng-container *ngIf="agentVerificationEnCours">
+      <i class="bi bi-arrow-repeat spin-icon"></i> Vérification agent...
+    </ng-container>
+    <ng-container *ngIf="!agentVerificationEnCours">
+      <i class="bi bi-alarm"></i> Pointer arrivée
+    </ng-container>
+  </button>
 
-      <!-- Pas encore pointé -->
-      <button class="btn-arrival"*ngIf="!currentJournee"
-              (click)="pointerArrivee()"
-              [disabled]="isWeekend() || isEnConge()"
-              [title]="isWeekend() ? 'Désactivé le weekend' : isEnConge() ? 'Vous êtes en congé' : 'Pointer votre arrivée'">
-        <i class="bi bi-alarm"></i> Pointer arrivée
-      </button>
+    <div class="session-actions" *ngIf="currentJournee && !currentJournee.dateFin">
 
-      <!-- Session active -->
-      <div class="session-actions"
-           *ngIf="currentJournee && !currentJournee.dateFin">
-
-        <!-- Pause approuvée en cours -->
-        <div class="pause-active-block" [class.retard-block]="pauseEnRetard"
-             *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'">
-          <div class="pause-active-info">
-            <span class="pause-raison">
-              <i class="bi bi-cup-hot"></i> {{ pauseEnCours.raison }}
-            </span>
-            <!-- ✅ Countdown avec classe retard-actif si dépassé -->
-            <span class="pause-countdown">
-              {{ pauseRestant }}
-            </span>
-          </div>
-          <button class="btn-terminer-pause"
-                  (click)="terminerPause()"
-                  [class.btn-retard]="pauseEnRetard">
-            <i class="bi bi-check-circle"></i>
-            {{ pauseEnRetard ? 'Terminer (en retard)' : 'Terminer la pause' }}
+      <div class="pause-active-block" [class.retard-block]="pauseEnRetard"
+           *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'">
+        <div class="pause-active-info">
+          <span class="pause-raison">
+            <i class="bi bi-cup-hot"></i> {{ pauseEnCours.reason || pauseEnCours.raison }}
+          </span>
+          <span class="pause-countdown">{{ pauseRestant }}</span>
+        </div>
+        <button class="btn-terminer-pause"
+                (click)="terminerPause()"
+                [class.btn-retard]="pauseEnRetard">
+          <i class="bi bi-check-circle"></i>
+          {{ pauseEnRetard ? 'Terminer (en retard)' : 'Terminer la pause' }}
+        </button>
+      </div>
+      <ng-container *ngIf="!pauseEnCours || pauseEnCours.statut === 'En attente'">
+        <div class="session-info">
+          <span class="arrivee-info">
+            <i class="bi bi-box-arrow-in-right"></i>
+            Arrivée : {{ formatHeure(currentJournee.dateDebut) }}
+          </span>
+          <span class="retard-badge" *ngIf="currentJournee.Retard">
+            <i class="bi bi-exclamation-triangle"></i> Retard
+          </span>
+        </div>
+        <div class="action-btns-row">
+          <button class="btn-pause" 
+                  (click)="openPauseDialog()" 
+                  [disabled]="pauseEnCours?.statut === 'En attente'">
+            <i class="bi bi-cup-hot"></i> 
+            {{ pauseEnCours?.statut === 'En attente' ? 'En attente...' : 'Pause' }}
+          </button>
+          <button class="btn-exit" (click)="pointerSortie()">
+            <i class="bi bi-box-arrow-right"></i> Pointer sortie
           </button>
         </div>
+      </ng-container>
+    </div>
+    <div class="status-badge-done" *ngIf="currentJournee && currentJournee.dateFin">
+      <i class="bi bi-check-circle-fill"></i>
+      Session terminée · Départ : {{ formatHeure(currentJournee.dateFin) }}
+    </div>
+  </div>
+</div>
 
-        <!-- Actions normales — seulement si pas de pause -->
-        <ng-container *ngIf="!pauseEnCours">
-          <div class="session-info">
-            <span class="arrivee-info">
-              <i class="bi bi-box-arrow-in-right"></i>
-              Arrivée : {{ formatHeure(currentJournee.dateDebut) }}
-            </span>
-            <span class="retard-badge" *ngIf="currentJournee.Retard">
-              <i class="bi bi-exclamation-triangle"></i> Retard
-            </span>
-          </div>
-          <div class="action-btns-row">
-            <button class="btn-pause" (click)="openPauseDialog()">
-              <i class="bi bi-cup-hot"></i> Pause
-            </button>
-            <button class="btn-exit" (click)="pointerSortie()">
-              <i class="bi bi-box-arrow-right"></i> Pointer sortie
-            </button>
-          </div>
-        </ng-container>
+<!-------------------------------  banner agent  -------------------------------------------->
 
-      </div>
+ <div class="agent-banner-container"
+     [ngClass]="{
+       'agent-active'  : agentInstalle && agentConnecte,
+       'agent-warning' : agentInstalle && !agentConnecte,
+       'agent-inactive': !agentInstalle
+     }">
 
-      <!-- Session terminée -->
-      <div class="status-badge-done"
-           *ngIf="currentJournee && currentJournee.dateFin">
-        <i class="bi bi-check-circle-fill"></i>
-        Session terminée · Départ : {{ formatHeure(currentJournee.dateFin) }}
-      </div>
+  <div class="agent-info-side">
+    <div class="agent-icon-box"
+         [ngClass]="{
+           'icon-active'  : agentInstalle && agentConnecte,
+           'icon-warning' : agentInstalle && !agentConnecte,
+           'icon-inactive': !agentInstalle
+         }">
+      <i class="bi"
+         [ngClass]="{
+           'bi-shield-fill-check'     : agentInstalle && agentConnecte,
+           'bi-shield-fill-exclamation': agentInstalle && !agentConnecte,
+           'bi-shield-slash'           : !agentInstalle
+         }">
+      </i>
+    </div>
 
+    <div class="agent-text">
+
+      <!-- Étape 1 : non installé -->
+      <ng-container *ngIf="!agentInstalle && !agentTelechargementDemande">
+        <h3>Agent de surveillance requis</h3>
+        <p>
+          <span class="step-badge">Étape 1</span>
+          Téléchargez et installez l'agent IOWatch pour autoriser le pointage.
+        </p>
+      </ng-container>
+
+      <!-- Étape 2 : téléchargé mais pas encore détecté -->
+      <ng-container *ngIf="!agentInstalle && agentTelechargementDemande">
+        <h3>Installation en cours…</h3>
+        <p>
+          <span class="step-badge">Étape 2</span>
+          Terminez l'installation, puis lancez l'agent IOWatch.
+        </p>
+      </ng-container>
+
+      <!-- Étape 3 : installé mais pas connecté -->
+      <ng-container *ngIf="agentInstalle && !agentConnecte">
+        <h3>Agent installé — connexion requise</h3>
+        <p>
+          <span class="step-badge">Étape 3</span>
+          Lancez l'agent IOWatch pour le connecter à l'application.
+        </p>
+      </ng-container>
+
+      <!-- Prêt -->
+      <ng-container *ngIf="agentInstalle && agentConnecte">
+        <h3>Agent connecté <i class="bi bi-check-circle-fill text-success"></i></h3>
+        <p>
+          Surveillance active — vous pouvez pointer votre arrivée.
+          <span *ngIf="agentDernierPing" class="dernier-ping">
+            Dernière vérification : {{ agentDernierPing | date:'HH:mm:ss' }}
+          </span>
+        </p>
+      </ng-container>
     </div>
   </div>
 
-  <div class="agent-banner-container">
-    <div class="agent-info-side">
-      <div class="agent-icon-box"><i class="bi bi-shield-check"></i></div>
-      <div class="agent-text">
-        <h3>Agent de Surveillance</h3>
-        <p>Installez l'agent de surveillance pour activer le suivi d'activité, les captures d'écran automatiques et la détection d'inactivité.</p>
-      </div>
-    </div>
-    <div class="agent-action-side">
-      <button class="btn-install-agent">
-        <i class="bi bi-download"></i> Installer l'agent
-      </button>
+  <div class="agent-action-side">
+    <!-- Bouton installer -->
+    <button class="btn-install-agent" *ngIf="!agentTelechargementDemande" (click)="installerAgent()">
+      <i class="bi bi-download"></i> Installer l'agent
+    </button>
+
+    <!-- Vérification manuelle -->
+    <button class="btn-verify-agent"
+            *ngIf="agentTelechargementDemande && !agentConnecte"
+            [disabled]="agentVerificationEnCours"
+            (click)="verifierAgentEnTempsReel()">
+      <i class="bi" [ngClass]="agentVerificationEnCours ? 'bi-arrow-repeat spin-icon' : 'bi-arrow-clockwise'"></i>
+      {{ agentVerificationEnCours ? 'Vérification...' : 'Vérifier la connexion' }}
+    </button>
+
+    <!-- Statut prêt -->
+    <div class="agent-status-active" *ngIf="agentInstalle && agentConnecte">
+      <i class="bi bi-circle-fill text-success pulse-dot"></i>
+      <span class="status-text">Prêt au pointage</span>
     </div>
   </div>
+</div>
 
-  <!-- Stats -->
+  <!--------------------------------------- Stats ------------------------------------------>
   <div class="stats-row">
 
-    <!-- Activité aujourd'hui -->
+    <!-------------- Activité aujourd'hui -------------->
     <div class="stat-card">
       <div class="stat-title">Activité aujourd'hui</div>
 
@@ -257,7 +322,7 @@
       </ng-template>
     </div>
 
-    <!-- Vue d'ensemble -->
+    <!--------------------- Vue d'ensemble----------------->
     <div class="stat-card">
       <div class="stat-title">Vue d'ensemble</div>
       <div class="mini-grid">
@@ -282,7 +347,7 @@
 
   </div>
 
-  <!-- Projets -->
+  <!----------------------------------------- Projets -------------------------------------->
   <div class="projects-section">
     <div class="section-header">
       <div class="section-title">
@@ -355,12 +420,13 @@
     </ng-template>
   </div>
 
+  <!--------------------------------------- chatbot -------------------------------------------->
   <app-chatbot
     agentName="Assistant d'Installation"
     agentStatus="En ligne">
   </app-chatbot>
 
-  <!-- Modal Contact Admin -->
+  <!--------------------------------- Modal Contact Admin -------------------------------------->
   <div class="modal-overlay" *ngIf="displayContactModal" (click)="closeContactDialogOnOverlay($event)">
     <div class="modal-container contact-admin-dialog" (click)="$event.stopPropagation()">
 
@@ -416,7 +482,7 @@
     </div>
   </div>
 
-  <!-- Modal Rapport -->
+  <!---------------------------------- Modal Rapport -------------------------------------------->
   <div class="rapport-overlay" *ngIf="displayRapportModal" (click)="closeRapportDialogOnOverlay($event)">
     <div class="modal-rapport">
 
@@ -498,7 +564,7 @@
     </div>
   </div>
 
-  <!-- Modal Pause -->
+  <!---------------------------------- Modal Pause ----------------------------------------------->
   <div class="pause-overlay" *ngIf="displayPauseModal" (click)="closePauseDialogOnOverlay($event)">
     <div class="modal-pause">
 

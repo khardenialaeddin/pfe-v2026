@@ -11,10 +11,10 @@
   },
   "pluginOptions": {},
   "attributes": {
-    "employe": {
+    "journee": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::employe.employe",
+      "target": "api::journee.journee",
       "inversedBy": "souris_activities"
     },
     "positionX": {

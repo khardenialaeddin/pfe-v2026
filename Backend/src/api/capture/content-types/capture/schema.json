@@ -17,10 +17,10 @@
     "tauxSimilarite": {
       "type": "float"
     },
-    "employe": {
+    "journee": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::employe.employe",
+      "target": "api::journee.journee",
       "inversedBy": "captures"
     },
     "raison": {

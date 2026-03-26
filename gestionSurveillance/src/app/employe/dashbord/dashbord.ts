@@ -1,4 +1,4 @@
-import { Component, Inject, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, NgZone, PLATFORM_ID, ViewChild } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { EmployeService } from '../../Services/employe';
@@ -14,12 +14,13 @@ import { forkJoin, of, switchMap } from 'rxjs';
 import { Rapport } from '../../Services2/rapport';
 import { Pause } from '../../Services2/pause';
 import { SocketService } from '../../Services2/socket-service';
+import { CustomNotification } from '../../custom-notification/custom-notification';
 
 registerLocaleData(localeFr, 'fr-FR');
 
 @Component({
   selector: 'app-dashbord',
-  imports: [CommonModule, RouterModule, FormsModule, Chatbot],
+  imports: [CommonModule, RouterModule, FormsModule, Chatbot,CustomNotification],
   templateUrl: './dashbord.html',
   styleUrl: './dashbord.css',
 })
@@ -77,12 +78,21 @@ export class DashbordEmp {
   logoutBlocked = false;
   logoutMessage = '';
 
-  constructor(
+  agentInstalle: boolean = false;
+  agentConnecte: boolean = false;
+  agentTelechargementDemande: boolean = false;
+  agentStatutMessage: string = 'Installez et lancez l\'agent pour autoriser le pointage.';
+
+  agentVerificationEnCours : boolean = false;
+    agentDernierPing         : Date | null = null;
+    agentPollingInterval     : any;
+
+  constructor(private ngZone:NgZone,
     private SocketService: SocketService,
     private PauseService: Pause,
     private rapportService: Rapport,
     private AffectationService: Affectation,
-    private ProjectService: Projects,
+    private cdr:ChangeDetectorRef,
     private JourneeService: Journee,
     private messageService: MessageService,
     private employeService: EmployeService,
@@ -138,12 +148,34 @@ export class DashbordEmp {
   }
 
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
-
+ @ViewChild('notif') notification!: CustomNotification;
   ngOnInit() {
     this.currentJournee = null;
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
       this.user = userData ? JSON.parse(userData) : null;
+
+            this.demarrerPollingAgent();
+
+      this.SocketService.onAgentPret().subscribe(() => {
+        this.ngZone.run(() => {
+          this.agentInstalle = true;
+          this.mettreAJourEtatAgent();
+          this.cdr.detectChanges();
+        });
+      });
+
+      this.SocketService.onAgentConnecte().subscribe((data: any) => {
+        this.ngZone.run(() => {
+          if (Number(data.employeId) === Number(this.employe?.id)) {
+            this.agentInstalle = true;
+            this.agentConnecte = true;
+            this.agentDernierPing = new Date();
+            this.mettreAJourEtatAgent();
+            this.cdr.detectChanges();
+          }
+        });
+      });
 
       if (!this.user) {
         this.router.navigate(['/login']);
@@ -167,15 +199,79 @@ export class DashbordEmp {
         },
         error: (err) => console.error('❌ Erreur chargement employé:', err)
       });
+
+      this.SocketService.listenToNotifications('pause_approuvee').subscribe((data) => {
+    if (data.employeId === this.employe.id) {
+      this.ngZone.run(() => {
+
+        if (this.pauseEnCours) {
+          this.pauseEnCours.statut = 'Approuvé';
+          this.pauseEnCours.dateFin = data.dateFin; 
+        }
+
+        const dateFin = new Date(data.dateFin);
+        this.startPauseTimer(dateFin);
+
+        this.SocketService.emitNotification('pause_debut', {
+          employeId: this.employe.id,
+          heure: new Date().toLocaleTimeString()
+        });
+
+        this.notification.show('Pause Approuvée', 'Votre pause a été acceptée, profitez-en !');
+        this.cdr.detectChanges();
+      });
+    }
+  });
+
+      this.SocketService.onAgentStatut().subscribe((data) => {
+        this.ngZone.run(() => {
+          this.traiterStatutAgent(data);
+          this.cdr.detectChanges();
+        });
+      });
     }
   }
 
   ngOnDestroy() {
+    if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
     if (this.timeInterval) clearInterval(this.timeInterval);
     if (this.workInterval) clearInterval(this.workInterval);
     if (this.pauseInterval) clearInterval(this.pauseInterval);
     if (this.resetTimeout) clearTimeout(this.resetTimeout);
   }
+
+///////////////////////////// verification de connection agent //////////////////////////////
+
+demarrerPollingAgent() {
+  if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
+  this.agentPollingInterval = setInterval(() => {
+    if (this.employe?.id && !this.currentJournee?.dateFin) {
+      this.verifierAgentEnTempsReel();
+    }
+  }, 10_000);
+}
+
+verifierAgentEnTempsReel() {
+  if (!this.employe?.id || this.agentVerificationEnCours) return;
+  this.agentVerificationEnCours = true;
+
+  this.SocketService.pingAgent(this.employe.id).subscribe({
+    next: (actif) => {
+      this.ngZone.run(() => {
+        this.agentConnecte = actif;
+        if (actif) {
+          this.agentInstalle  = true;
+          this.agentDernierPing = new Date();
+          localStorage.setItem('iowatch_agent_download_requested', 'true');
+        }
+        this.agentVerificationEnCours = false;
+        this.mettreAJourEtatAgent();
+        this.cdr.detectChanges();
+      });
+    },
+    error: () => { this.agentVerificationEnCours = false; }
+  });
+}
 
   resetJourneeAtMidnight() {
     const now = new Date();
@@ -524,6 +620,78 @@ calculerMetriques() {
   });
 }
 
+// ───────────────────────────── installer agent () ───────────────────────────────────────────────────────
+
+installerAgent() {
+  const url  = 'http://localhost:1337/uploads/IO_Watch_Agent_Setup_d4530200f2.exe';
+  const link = document.createElement('a');
+  link.href     = url;
+  link.download = 'IOWatch-Agent-Setup.exe';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  this.agentTelechargementDemande = true;
+  localStorage.setItem('iowatch_agent_download_requested', 'true');
+  localStorage.removeItem('iowatch_agent_installe');
+  this.mettreAJourEtatAgent();
+}
+
+  private traiterStatutAgent(data: any) {
+    const employeId = Number(data?.employeId ?? data?.employeeId ?? data?.employe?.id);
+    if (this.employe?.id && employeId && employeId !== this.employe.id) return;
+
+    const statutBrut = `${data?.statut ?? data?.status ?? data?.etat ?? ''}`.trim().toLowerCase();
+    const agentConnecte =
+      data?.connecte === true ||
+      data?.connected === true ||
+      ['connecte', 'connecté', 'connected', 'en ligne', 'online', 'actif', 'pret', 'prêt', 'ready'].includes(statutBrut);
+
+    const agentInstalle =
+      agentConnecte ||
+      data?.installe === true ||
+      data?.installed === true ||
+      ['installe', 'installé', 'installed'].includes(statutBrut);
+
+    this.agentInstalle = agentInstalle;
+    this.agentConnecte = agentConnecte;
+
+    if (agentInstalle) {
+      this.agentTelechargementDemande = true;
+      localStorage.setItem('iowatch_agent_download_requested', 'true');
+    }
+
+    this.mettreAJourEtatAgent();
+  }
+
+  private mettreAJourEtatAgent() {
+    if (this.agentInstalle && this.agentConnecte) {
+      this.agentStatutMessage = 'Agent détecté et connecté. Vous pouvez pointer votre arrivée.';
+      return;
+    }
+
+    if (this.agentInstalle && !this.agentConnecte) {
+      this.agentStatutMessage = 'Agent installé mais non connecté à l\'application.';
+      return;
+    }
+
+    if (this.agentTelechargementDemande) {
+      this.agentStatutMessage = 'Téléchargement lancé. Terminez l\'installation puis connectez l\'agent.';
+      return;
+    }
+
+    this.agentStatutMessage = 'Installez et lancez l\'agent pour autoriser le pointage.';
+  }
+
+
+  getPointageArriveeTitle(): string {
+    if (this.isWeekend()) return 'Désactivé le weekend';
+    if (this.isEnConge()) return 'Vous êtes en congé';
+    if (!this.agentInstalle) return 'L\'agent doit être installé avant le pointage';
+    if (!this.agentConnecte) return 'L\'agent doit être connecté à l\'application avant le pointage';
+    return 'Pointer votre arrivée';
+  }
+
 // ───────────────────────────── getTauxClass() ───────────────────────────────────────────────────────
 getTauxClass(): string {
   if (this.tauxPonctualite === -1) return 'taux-neutral';
@@ -640,63 +808,102 @@ getTauxClass(): string {
     });
   }
 
-  pointerArrivee() {
-    if (this.isWeekend()) {
-      const jours = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-      alert(`🚫 Aujourd'hui est un ${jours[new Date().getDay()]}. Pointage désactivé le weekend.`);
-      return;
-    }
-
-    if (this.isEnConge()) {
-      alert('🏖️ Vous êtes en congé aujourd\'hui. Pointage désactivé.');
-      return;
-    }
-
-    const now = new Date();
-    const isLate = now.getHours() >= 9 && now.getMinutes() > 15;
-
-    const pointageData = {
-      dateDebut: now.toISOString(),
-      Retard: isLate,
-      employe: this.employe?.id
-    };
-
-    const soldePausePayload = {
-      pauseRapide: 2,
-      PauseDejeuner: 1,
-      Autre: ''
-    };
-
-    this.JourneeService.createJournee(pointageData).pipe(
-      switchMap((res: any) => {
-        this.currentJournee = res.data;
-        this.startWorkTimer(now);
-        return this.employeService.updateEmploye(this.employe.documentId, {
-          nomComplet: this.employe.nomComplet,
-          phone: this.employe.phone,
-          poste: this.employe.poste,
-          departement: this.employe.departement,
-          localisation: this.employe.localisation,
-          statut: 'Actif'
-        });
-      }),
-      switchMap(() => {
-        const journeeId = this.currentJournee?.id;
-        if (!journeeId) return of(null);
-        return this.JourneeService.createSoldePauseInitial(journeeId, soldePausePayload);
-      })
-    ).subscribe({
-      next: (res: any) => {
-        this.soldePause = res?.data ?? null;
-        this.arriveToast = true;
-        setTimeout(() => this.arriveToast = false, 2000);
-
-        // ✅ Recharger la journée complète pour que les activités s'affichent immédiatement
-        this.checkCurrentPointage(this.employe.id);
-      },
-      error: (err) => console.error('❌ Erreur pointage arrivée:', err)
-    });
+  private getBlocagePointageArrivee(): string | null {
+    if (this.currentJournee && !this.currentJournee.dateFin) return 'Une session est deja en cours';
+    if (this.agentVerificationEnCours) return 'Verification de l agent en cours';
+    if (this.isWeekend()) return 'Desactive le weekend';
+    if (this.isEnConge()) return 'Vous etes en conge';
+    if (!this.employe?.id) return 'Chargement du profil employe en cours';
+    if (!this.agentInstalle) return 'L agent doit etre installe avant le pointage';
+    if (!this.agentConnecte) return 'L agent doit etre connecte a l application avant le pointage';
+    return null;
   }
+
+  peutPointerArrivee(): boolean {
+    return this.getBlocagePointageArrivee() === null;
+  }
+
+
+afficherToastPointageBloque() {
+  this.logoutMessage = !this.agentInstalle
+    ? "L'agent doit être installé avant de pointer."
+    : "L'agent doit être connecté à l'application.";
+  this.logoutBlocked = true;
+  this.showLogoutToast = true;
+  setTimeout(() => this.showLogoutToast = false, 4000);
+}
+
+executerPointageArrivee() {
+  const now    = new Date();
+  const isLate = now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 15);
+
+  this.JourneeService.createJournee({
+    dateDebut : now.toISOString(),
+    Retard    : isLate,
+    employe   : this.employe?.id
+  }).pipe(
+    switchMap((res: any) => {
+      this.currentJournee = res.data;
+      this.startWorkTimer(now);
+      return this.employeService.updateEmploye(this.employe.documentId, {
+        nomComplet: this.employe.nomComplet, phone: this.employe.phone,
+        poste: this.employe.poste, departement: this.employe.departement,
+        localisation: this.employe.localisation, statut: 'Actif'
+      });
+    }),
+    switchMap(() => {
+      const journeeId = this.currentJournee?.id;
+      return journeeId
+        ? this.JourneeService.createSoldePauseInitial(journeeId, { pauseRapide: 2, PauseDejeuner: 1, Autre: '' })
+        : of(null);
+    })
+  ).subscribe({
+    next: (res: any) => {
+      this.soldePause = res?.data ?? null;
+      this.arriveToast = true;
+      setTimeout(() => this.arriveToast = false, 2000);
+      this.checkCurrentPointage(this.employe.id);
+      this.SocketService.demarrerAgent(this.employe.id, this.currentJournee.id);
+      if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
+    },
+    error: (err) => console.error('❌ Erreur pointage arrivée:', err)
+  });
+}
+
+
+pointerArrivee() {
+  if (this.isWeekend() || this.isEnConge()) return;
+
+  if (!this.agentInstalle || !this.agentConnecte) {
+    this.afficherToastPointageBloque();
+    return;
+  }
+
+  // Ping temps réel avant validation finale
+  this.agentVerificationEnCours = true;
+  this.SocketService.pingAgent(this.employe.id).subscribe({
+    next: (agentOk) => {
+      this.ngZone.run(() => {
+        this.agentVerificationEnCours = false;
+        this.agentConnecte = agentOk;
+        this.mettreAJourEtatAgent();
+
+        if (!agentOk) {
+          this.afficherToastPointageBloque();
+          this.cdr.detectChanges();
+          return;
+        }
+        this.executerPointageArrivee();
+      });
+    },
+    error: () => {
+      this.agentVerificationEnCours = false;
+      this.afficherToastPointageBloque();
+    }
+  });
+}
+
+
 
   // ─────────────────────────────────────── Rapport & sortie ─────────────────────────────────────────────────────
 
@@ -818,6 +1025,10 @@ getTauxClass(): string {
       this.closeRapportDialog();
       this.sortirToast = true;
       setTimeout(() => this.sortirToast = false, 2000);
+      // ✅ Arrêter l'agent
+      this.SocketService.arreterAgent(this.employe.id);
+      this.SocketService.nettoyerPausesSortie(this.employe.id);
+
     },
       error: (err) => {
         console.error('❌ Erreur lors de la sortie:', err);
@@ -992,6 +1203,12 @@ getTauxClass(): string {
 
           // ✅ Recharger la journée pour que la pause s'affiche dans les activités
           this.checkCurrentPointage(this.employe.id);
+          this.SocketService.emitNotification('pause_debut', {
+            employeId: this.employe.id,
+            raison   : raisonFinale,
+            heure    : now.toLocaleTimeString()
+        });
+        console.log('☕ Signal pause_debut envoyé');
         }
 
         this.closePauseDialog();
@@ -1053,6 +1270,12 @@ getTauxClass(): string {
 
         // ✅ Recharger la journée pour que la pause apparaisse dans les activités
         this.checkCurrentPointage(this.employe.id);
+
+         this.SocketService.emitNotification('pause_fin', {
+        employeId: this.employe.id,
+        heure    : new Date().toLocaleTimeString()
+        });
+        console.log('▶️ Signal pause_fin envoyé');
 
         // ✅ Relancer le timer de travail après la pause
         if (this.currentJournee) {

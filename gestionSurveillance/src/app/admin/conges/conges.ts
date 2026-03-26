@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { Pause } from '../../Services2/pause';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-conges',
@@ -40,6 +41,7 @@ export class Conges {
   demandesPausesEnAttente: number = 0;
 
   private titleInterval: any;
+  private alertSub!:Subscription;
 
 
   constructor(private PauseService:Pause,
@@ -73,6 +75,8 @@ export class Conges {
 
   toNotifications() { this.router.navigate(['/admin/notifications']); }
 
+  toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
+
   ////////////log out /////////////////////////////////////////////////////////////////
   logout() {
     if (isPlatformBrowser(this.platformId)) {
@@ -91,6 +95,21 @@ export class Conges {
       if (!this.user) {
         this.router.navigate(['/login']);
       }
+      this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.playNotificationSound();
+        
+        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
+
+        if (this.notification) {
+          this.notification.show(
+            titre,
+            `L'employé ${data.employeNom} : ${data.message}`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    });
       this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
         // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
         // (les callbacks Socket.IO s'exécutent hors zone par défaut)
@@ -164,7 +183,8 @@ export class Conges {
   }
 
   ngOnDestroy() {
-  if (this.titleInterval) clearInterval(this.titleInterval);
+    if (this.alertSub) this.alertSub.unsubscribe();
+    if (this.titleInterval) clearInterval(this.titleInterval);
 }
 
   ///////////////////////// song et titre  /////////////////////////////////////

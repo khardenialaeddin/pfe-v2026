@@ -18,6 +18,7 @@ export class Pause {
   );
 }
 
+
   // GET pause par ID
   getPauseById(id: number | string): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/${id}?populate=*`);

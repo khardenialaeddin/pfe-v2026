@@ -43,6 +43,24 @@
       "relation": "oneToOne",
       "target": "api::soldes-pause.soldes-pause",
       "inversedBy": "journee"
+    },
+    "captures": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::capture.capture",
+      "mappedBy": "journee"
+    },
+    "alertes": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::alerte.alerte",
+      "mappedBy": "journee"
+    },
+    "souris_activities": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::souris-activity.souris-activity",
+      "mappedBy": "journee"
     }
   }
 }

@@ -35,6 +35,8 @@ export class Dashbord {
 
   toNotifications(){ this.router.navigate(['/admin/notifications']);}
 
+   toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
+
    //log out 
   logout() {
     if (isPlatformBrowser(this.platformId)) {

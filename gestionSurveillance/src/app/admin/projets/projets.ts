@@ -6,7 +6,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { EmployeService } from '../../Services/employe';
 import { Router, ActivatedRoute } from '@angular/router';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { Affectation } from '../../Services/affectation';
 import { SocketService } from '../../Services2/socket-service';
 import { CustomNotification } from '../../custom-notification/custom-notification';
@@ -83,6 +83,7 @@ export class Projets {
   filtreDateFin: string = '';
 
   private titleInterval: any;
+   private alertSub!: Subscription;
 
   constructor(private PauseService:Pause,
     private CongeService:CongesService,
@@ -107,7 +108,7 @@ export class Projets {
 
   ToEmployee() { this.router.navigate(['/admin/employes']); }
 
-  ToSurveillance() { }
+   toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
 
   ToConges() { this.router.navigate(['/admin/conges']); }
 
@@ -184,6 +185,23 @@ this.RapportService.getAllLignesRapports().subscribe({
   },
   error: (err) => console.error('❌ Erreur rapports total:', err)
 });
+
+
+this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.playNotificationSound();
+        
+        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
+
+        if (this.notification) {
+          this.notification.show(
+            titre,
+            `L'employé ${data.employeNom} : ${data.message}`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    });
 
      this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
         // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
@@ -313,6 +331,10 @@ formatDeadline(dateStr: string): string {
                  'Jul','Aoû','Sep','Oct','Nov','Déc'];
   return `${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
 }
+
+ngOnDestroy() {
+    if (this.alertSub) this.alertSub.unsubscribe();
+  }
 
 // ─── Méthode ──────────────────────────────────────────────────────────────
 chargerDemandesPausesEnAttente() {

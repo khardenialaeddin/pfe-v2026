@@ -510,7 +510,7 @@ export interface ApiAlerteAlerte extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
+    journee: Schema.Attribute.Relation<'manyToOne', 'api::journee.journee'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -547,7 +547,7 @@ export interface ApiCaptureCapture extends Struct.CollectionTypeSchema {
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     dateCapture: Schema.Attribute.DateTime;
-    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
+    journee: Schema.Attribute.Relation<'manyToOne', 'api::journee.journee'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -647,8 +647,6 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::affectation.affectation'
     >;
-    alertes: Schema.Attribute.Relation<'oneToMany', 'api::alerte.alerte'>;
-    captures: Schema.Attribute.Relation<'oneToMany', 'api::capture.capture'>;
     compte: Schema.Attribute.Relation<
       'oneToOne',
       'plugin::users-permissions.user'
@@ -671,10 +669,6 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
     phone: Schema.Attribute.String;
     poste: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
-    souris_activities: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::souris-activity.souris-activity'
-    >;
     statut: Schema.Attribute.String;
     type_conge: Schema.Attribute.Relation<
       'oneToOne',
@@ -697,6 +691,8 @@ export interface ApiJourneeJournee extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    alertes: Schema.Attribute.Relation<'oneToMany', 'api::alerte.alerte'>;
+    captures: Schema.Attribute.Relation<'oneToMany', 'api::capture.capture'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -716,6 +712,10 @@ export interface ApiJourneeJournee extends Struct.CollectionTypeSchema {
     soldes_pause: Schema.Attribute.Relation<
       'oneToOne',
       'api::soldes-pause.soldes-pause'
+    >;
+    souris_activities: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::souris-activity.souris-activity'
     >;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -943,8 +943,8 @@ export interface ApiSourisActivitySourisActivity
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     dureeInactivite: Schema.Attribute.Integer;
-    employe: Schema.Attribute.Relation<'manyToOne', 'api::employe.employe'>;
     inactive: Schema.Attribute.Boolean;
+    journee: Schema.Attribute.Relation<'manyToOne', 'api::journee.journee'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',

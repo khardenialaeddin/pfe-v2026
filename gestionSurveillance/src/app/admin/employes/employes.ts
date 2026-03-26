@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { EmployeService } from '../../Services/employe';
 import { CardEmp } from '../../shared/components/card-emp/card-emp';
 import { catchError, switchMap } from 'rxjs/operators';
-import { of } from 'rxjs';
+import { of, Subscription } from 'rxjs';
 import { MailService } from '../../mail-service';
 import { Employe } from '../../Models/Employe';
 import { Affectation } from '../../Services/affectation';
@@ -66,6 +66,7 @@ export class Employes {
   demandesPausesEnAttente: number = 0;
 
   private titleInterval: any;
+  private alertSub!: Subscription;
 
   constructor(private PauseService:Pause,
     private CongeService:CongesService,
@@ -100,6 +101,8 @@ export class Employes {
 
   toNotifications() { this.router.navigate(['/admin/notifications']); }
 
+   toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
+
   /////////////////log out //////////////////////////////////////////////////////////////
 
   logout() {
@@ -120,6 +123,22 @@ export class Employes {
         this.router.navigate(['/login']);
       }
       this.loadEmployes();
+
+     this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.playNotificationSound();
+        
+        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
+
+        if (this.notification) {
+          this.notification.show(
+            titre,
+            `L'employé ${data.employeNom} : ${data.message}`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    });
 
        this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
         // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
@@ -170,6 +189,12 @@ export class Employes {
 
         this.chargerDemandesEnAttente();
     }
+  }
+
+
+  ngOnDestroy() {
+    // ⚠️ Très important pour éviter les fuites de mémoire
+    if (this.alertSub) this.alertSub.unsubscribe();
   }
 
   // ─── Méthode ──────────────────────────────────────────────────────────────

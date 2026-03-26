@@ -8,6 +8,7 @@ import { SocketService } from '../../Services2/socket-service';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { EmployeService } from '../../Services/employe';
 import { CongesService } from '../../Services/conges';
+import { Subscription } from 'rxjs';
 
 
 @Component({
@@ -32,7 +33,8 @@ export class Pauses {
 
   private titleInterval: any;
 
- 
+
+  private alertSub!:Subscription;
 
   constructor(
     private PauseService:  Pause,
@@ -56,7 +58,7 @@ export class Pauses {
   toProjets()       { this.router.navigate(['/admin/projets']); }
   ToEmployee()      { this.router.navigate(['/admin/employes']); }
   ToConges()        { this.router.navigate(['/admin/conges']); }
-  ToSurveillance()  { }
+  toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
   toNotifications() { this.router.navigate(['/admin/notifications']); }
 
   logout() {
@@ -72,6 +74,42 @@ export class Pauses {
   ngOnInit() {
     this.chargerPauses();
     this.chargerDemandesCongesEnAttente();
+    
+     this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.playNotificationSound();
+        
+        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
+
+        if (this.notification) {
+          this.notification.show(
+            titre,
+            `L'employé ${data.employeNom} : ${data.message}`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    });
+
+          // Dans ngOnInit ou le constructeur
+     // Dans votre classe de composant
+  this.socketService.onNettoyagePauses().subscribe((data) => {
+    const idSortie = data.employeId;
+    console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
+
+    this.pausesEnAttente = this.pausesEnAttente.filter(pause => 
+      pause.journee?.employe?.id !== idSortie && 
+      pause.journee?.employe?.documentId !== idSortie
+    );
+
+    // 3. Mise à jour de la liste globale (historique de la session)
+    this.toutesLesPauses = this.toutesLesPauses.filter(pause => 
+      pause.journee?.employe?.id !== idSortie && 
+      pause.journee?.employe?.documentId !== idSortie
+    );
+    this.construireRecap(); 
+  });
+
 
     // ✅ Socket — nouvelle demande de pause "Autre raison" en temps réel
     this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
@@ -108,6 +146,10 @@ export class Pauses {
   if (!this.toutesLesPauses?.length) return 0;
   return this.toutesLesPauses.filter(p => p.statut === statut).length;
 }
+
+ngOnDestroy() {
+    if (this.alertSub) this.alertSub.unsubscribe();
+  }
 
 ///////////////////////// song et titre  /////////////////////////////////////
   private flashTitle(message: string) {
@@ -169,44 +211,44 @@ export class Pauses {
   // On ne charge que les pauses "Autre raison" car ce sont les seules
   // qui nécessitent une approbation manuelle
 
-  chargerPauses() {
-    this.loading = true;
+ chargerPauses() {
+  this.loading = true;
 
-    this.PauseService.getPauses().subscribe({
-      next: (res: any) => {
-        const toutes = res.data ?? [];
+  this.PauseService.getPauses().subscribe({
+    next: (res: any) => {
+      const toutes = res.data ?? [];
 
-        // ✅ Filtrer uniquement les pauses "Autre raison"
-        // (les pauses rapides/déjeuner sont auto-approuvées côté employé)
-        this.toutesLesPauses = toutes.filter((p: any) => {
-          const raison = p.raison?.toLowerCase() ?? '';
-          // ✅ On exclut les raisons prédéfinies — tout ce qui n'est pas
-          // toilettes, café, déjeuner, prière, cigarette = "autre raison"
-          const raisonsPredefinies = [
-            'toilettes', 'pause café', 'pause déjeuner',
-            'pause prière', 'pause cigarette'
-          ];
-          return !raisonsPredefinies.includes(raison);
-        });
+      this.toutesLesPauses = toutes.filter((p: any) => {
+        // Condition sur la journée en cours
+        const estJourneeEnCours = p.journee?.dateFin === null || p.journee?.dateFin === undefined;
+        
+        // Condition sur la raison "Autre"
+        const raison = p.raison?.toLowerCase() ?? '';
+        const raisonsPredefinies = [
+          'toilettes', 'pause café', 'pause déjeuner',
+          'pause prière', 'pause cigarette'
+        ];
+        const estRaisonAutre = !raisonsPredefinies.includes(raison);
 
-        // ✅ Parmi ces pauses "autre", filtrer celles en attente
-        this.pausesEnAttente = this.toutesLesPauses.filter(
-          (p: any) => p.statut === 'En attente'
-        );
+        return estJourneeEnCours && estRaisonAutre;
+      });
 
-        // ✅ Construire le récapitulatif
-        this.construireRecap();
+      // 2. Filtrer celles en attente parmi les sessions actives
+      this.pausesEnAttente = this.toutesLesPauses.filter(
+        (p: any) => p.statut === 'En attente'
+      );
 
-        this.loading = false;
-        console.log('📊 Pauses autre chargées:', this.toutesLesPauses.length);
-        console.log('📊 En attente:', this.pausesEnAttente.length);
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement pauses:', err);
-        this.loading = false;
-      }
-    });
-  }
+      this.construireRecap();
+      this.loading = false;
+      
+      console.log('📊 Pauses actives chargées:', this.toutesLesPauses.length);
+    },
+    error: (err) => {
+      console.error('❌ Erreur:', err);
+      this.loading = false;
+    }
+  });
+}
 
   // ─── Récapitulatif par employé ────────────────────────────────────────────
   construireRecap() {
@@ -228,7 +270,7 @@ export class Pauses {
 
       map[nomComplet].total++;
       if (p.statut === 'En attente') map[nomComplet].enAttente++;
-      if (p.statut === 'Approuvé')   map[nomComplet].approuvees++;
+      if (p.statut === 'Approuvé' ||p.statut === 'Terminé')   map[nomComplet].approuvees++;
       if (p.statut === 'Refusé')     map[nomComplet].refusees++;
     });
 
@@ -272,6 +314,12 @@ export class Pauses {
             statut       : 'En pause'
           }).subscribe();
         }
+
+        this.socketService.emitNotification('pause_approuvee', {
+        employeId: employe?.id, 
+        dateFin: nouvelleFin.toISOString(),
+        raison: pause.raison
+      });
 
         this.chargerPauses();
       },
