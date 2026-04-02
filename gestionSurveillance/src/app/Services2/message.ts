@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class MessageService {
+  
   private baseUrl = 'http://localhost:1337/api';
 
   constructor(private http: HttpClient) {}
@@ -26,7 +27,16 @@ export class MessageService {
     return this.http.get(`${this.baseUrl}/destinataire-messages?filters[destinataire][id][$eq]=${userId}&populate[message][populate]=expediteur`, this.httpOptions);
   }
 
-  setLu(id: number): Observable<any> {
-    return this.http.put(`${this.baseUrl}/destinataire-messages/${id}`, { data: { estLu: true } }, this.httpOptions);
+  setLu(idOrDocumentId: number | string): Observable<any> {
+    return this.http.put(`${this.baseUrl}/destinataire-messages/${idOrDocumentId}`, { data: { estLu: true } }, this.httpOptions);
   }
+
+  deleteDestinataireMessage(idOrDocumentId: number | string): Observable<any> {
+  return this.http.delete(
+    `${this.baseUrl}/destinataire-messages/${idOrDocumentId}`,
+    this.httpOptions
+  );
+}
+
+
 }

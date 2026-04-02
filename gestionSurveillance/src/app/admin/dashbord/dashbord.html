@@ -17,9 +17,7 @@
           IOWATCH <span>Admin Panel</span>
         </div>
       </div>
-      <button class="toggle-btn" disabled="disabled" aria-label="Toggle menu">
-        <i class="bi bi-list"></i>
-      </button>
+      <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
     </div>
 
     <nav class="sidebar-nav">
@@ -80,12 +78,19 @@
     </nav>
 
     <!-- Footer avec le "2" (compteur notifications) et le bouton déconnexion -->
-    <div class="sidebar-footer">
-      <a class="logout-btn" (click)="logout()">
-        <i class="bi bi-box-arrow-right"></i>
-        <span>Déconnexion</span>
-      </a>
+     <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name">{{ this.user.username }}</div>
+        <div class="sidebar-user-role">Administrateur - Accès complet</div>
+      </div>
     </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      <span>Déconnexion</span>
+    </button>
+  </div>
   </aside>
 
   <!-- MAIN CONTENT (pour donner du contexte, comme un vrai dashboard) -->

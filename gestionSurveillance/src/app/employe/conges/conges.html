@@ -15,24 +15,62 @@
   <header class="navbar">
     <div class="brand">
       <div class="brand-logo">
-        <img src="assets/images/logo.png" alt="RemoteWatch Logo">
-      </div>
+      <i class="bi bi-eye-fill"></i>
+    </div>
       <div class="brand-titles">
-        <span class="brand-main">RemoteWatch</span>
+        <span class="brand-main">IOWATCH</span>
         <span class="brand-sub">Espace Employé</span>
       </div>
     </div>
+
+    <!-- Nav centré -->
+  <div class="nav-center">
     <div class="nav-links">
-      <span class="nav-item " (click)="ToDashbord()"><i class="fa-solid fa-house"></i>Tableau de bord</span>
-      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointages</span>
-      <span class="nav-item" (click)="toRapports()"><i class="fa-solid fa-file-alt"></i>Rapports</span>
-      <span class="nav-item active"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
-      <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+      <span class="nav-item" (click)="ToDashbord()">
+        <i class="bi bi-columns-gap"></i>Tableau de bord
+      </span>
+      <span class="nav-item" (click)="toPointages()">
+        <i class="bi bi-clock"></i>Pointages
+      </span>
+      <span class="nav-item" (click)="toRapports()">
+        <i class="bi bi-file-earmark-text"></i>Rapports
+      </span>
+      <span class="nav-item active">
+        <i class="bi bi-calendar-event"></i>Demandes de congés
+      </span>
     </div>
+  </div>
+
+  <!-- Droite -->
+  <div class="nav-right">
+
+     <div class="notif-btn" [class.has-notif]="unreadCount > 0" (click)="drawerOpen = true">
+  <i class="bi bi-bell"></i>
+  <span class="notif-badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
+</div>
+
+    <div class="user-chip">
+      <div class="user-av">{{ getUserInitials() }}</div>
+      <div>
+        <div class="user-name">{{ this.employe?.nomComplet }}</div>
+        <div class="user-role">{{ this.employe?.poste }}</div>
+      </div>
+    </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>Déconnexion
+    </button>
+  </div>
   </header>
 
   <!-- Conteneur principal de la page des congés -->
   <div class="app-container">
+
+    <app-notif-drawer
+  [userId]="this.user?.id"
+  [open]="drawerOpen"
+  (closeDrawer)="drawerOpen = false"
+  (unreadChange)="unreadCount = $event">
+</app-notif-drawer>
 
    <!-- ✅ Toast logout bloqué -->
 <div class="logout-toast" *ngIf="showLogoutToast" [class.visible]="showLogoutToast">
@@ -64,49 +102,79 @@
       </div>
     </div>
 
-    <!-- Statistiques -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-value">{{conges.length}}</div>
-        <div class="stat-label">Total demandes</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{getEnAttenteCount()}}</div>
-        <div class="stat-label">En attente</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{getApprouvesCount()}}</div>
-        <div class="stat-label">Approuvés</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{getJoursApprouvesCount()}}</div>
-        <div class="stat-label">Jours approuvés</div>
-      </div>
-    </div>
+    <!--------------------------- Statistiques ------------------------------->
 
-    <!-- Barre de recherche et filtres (exactement comme sur l'image) -->
-   <div class="search-section">
-  <div class="search-bar">
-    <i class="fa-solid fa-magnifying-glass"></i>
-    <input 
-      type="text" 
-      placeholder="Rechercher une demande..."
-      [value]="searchQuery"
-      (input)="onSearch($event)"
-    >
+   <div class="stats-grid">
+
+  <div class="stat-card sc-total">
+    <div class="stat-icon si-total">
+      <i class="bi bi-calendar3"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ conges.length }}</div>
+      <div class="stat-label">Total demandes</div>
+    </div>
   </div>
-  <div class="filter-tabs">
-    <span 
-      class="filter-tab" 
-      *ngFor="let f of ['Tous', 'En attente', 'Approuvés', 'Refusés']"
-      [class.active]="activeFilter === f"
-      (click)="setFilter(f)"
-    >
-      {{ f }}
-    </span>
+
+  <div class="stat-card sc-pending">
+    <div class="stat-icon si-pending">
+      <i class="bi bi-hourglass-split"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ getEnAttenteCount() }}</div>
+      <div class="stat-label">En attente</div>
+    </div>
   </div>
+
+  <div class="stat-card sc-approved">
+    <div class="stat-icon si-approved">
+      <i class="bi bi-check-circle"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ getApprouvesCount() }}</div>
+      <div class="stat-label">Approuvés</div>
+    </div>
+  </div>
+
+  <div class="stat-card sc-days">
+    <div class="stat-icon si-days">
+      <i class="bi bi-sun-fill"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ getJoursApprouvesCount() }}</div>
+      <div class="stat-label">Jours approuvés</div>
+    </div>
+  </div>
+
 </div>
 
+<!------------- Barre d'outils de recherche et de filtrage ------------------------>
+
+   <div class="toolbar">
+
+  <div class="search-wrap">
+    <i class="bi bi-search"></i>
+    <input type="text"
+           placeholder="Rechercher une demande…"
+           [value]="searchQuery"
+           (input)="onSearch($event)">
+  </div>
+
+  <div class="toolbar-sep"></div>
+
+  <div class="filter-tabs">
+    <button class="filter-tab"
+            *ngFor="let f of ['Tous', 'En attente', 'Approuvés', 'Refusés']"
+            [class.active]="activeFilter === f"
+            (click)="setFilter(f)">
+      {{ f }}
+      <span class="tab-count">{{ getCountForFilter(f) }}</span>
+    </button>
+  </div>
+
+</div>
+
+<!--------------------------- Liste des demandes de congés ------------------------------->
 
     <div class="demands-container">
       <div *ngFor="let conge of filteredConges" class="demand-card" [ngClass]="{

@@ -17,7 +17,7 @@
           IOWATCH <span>Admin Panel</span>
         </div>
       </div>
-      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+     <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
     </div>
     
      <nav class="sidebar-nav">
@@ -48,8 +48,8 @@
         <a class="nav-link" (click)="toPauses()">
           <i class="bi bi-cup-hot"></i>
           <span>Demandes de pause</span>
-          <span class="badge" *ngIf="demandesPausesEnAttente > 0">
-            {{ demandesPausesEnAttente }}
+          <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
+            {{ getPauseEnAttenteCount() }}
           </span>
         </a>
       </li>
@@ -81,12 +81,19 @@
       </ul>
     </nav>
 
-    <div class="sidebar-footer">
-      <a class="logout-btn" (click)="logout()">
-        <i class="bi bi-box-arrow-right"></i>
-        <span>Déconnexion</span>
-      </a>
+     <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name">{{ this.user.username }}</div>
+        <div class="sidebar-user-role">Administrateur - Accès complet</div>
+      </div>
     </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      <span>Déconnexion</span>
+    </button>
+  </div>
   </aside>
 
   <!-- MAIN CONTENT : PAGE EMPLOYÉS -->
@@ -111,16 +118,16 @@
 
     <div class="section-subtitle"></div>
 
-    <!--filtre et recherche -->
+<!-- ── Filtres ── -->
 <div class="filters-container">
+
   <div class="search-bar">
     <div class="search-wrapper">
       <i class="bi bi-search"></i>
       <input type="text"
              [(ngModel)]="searchTerm"
              (input)="filterEmployes()"
-             placeholder="Rechercher par nom...">
-      <!-- ← croix pour vider la recherche -->
+             placeholder="Rechercher par nom…">
       <i class="bi bi-x-circle clear-icon"
          *ngIf="searchTerm"
          (click)="searchTerm = ''; filterEmployes()">
@@ -137,48 +144,159 @@
       <option value="Marketing">Marketing</option>
     </select>
   </div>
+
+  <span class="emp-count-badge">{{ employes.length }} employé(s)</span>
+
+  <!-- Toggle vue -->
+  <div class="view-toggle">
+    <button class="view-btn"
+            [class.active]="viewMode === 'cards'"
+            (click)="viewMode = 'cards'"
+            title="Vue cartes">
+      <i class="bi bi-grid-3x3-gap"></i>
+    </button>
+    <button class="view-btn"
+            [class.active]="viewMode === 'table'"
+            (click)="viewMode = 'table'"
+            title="Vue tableau">
+      <i class="bi bi-list-ul"></i>
+    </button>
+  </div>
+
 </div>
 
-    <!-- liste des employés -->
-<div class="employees-grid" *ngIf="employes && employes.length > 0; else noEmployees">
-  <app-card-emp 
-    *ngFor="let emp of employes" 
+
+<!-- ── Vue CARDS ── -->
+<div class="employees-grid"
+     *ngIf="employes && employes.length > 0 && viewMode === 'cards'; else tableOrEmpty">
+  <app-card-emp
+    *ngFor="let emp of employes"
     [employee]="emp"
-    (actionTriggered)="handleEmployeeAction($event, emp)"> 
-    
+    (actionTriggered)="handleEmployeeAction($event, emp)">
     <div class="contact-details extra-info">
       <div class="contact-item" *ngIf="emp.compte?.email">
-        <i class="bi bi-envelope"></i> {{emp.compte?.email}}
+        <i class="bi bi-envelope"></i>
+        <span>{{ emp.compte?.email }}</span>
       </div>
       <div class="contact-item" *ngIf="emp.phone">
-        <i class="bi bi-phone"></i> {{emp.phone}}
+        <i class="bi bi-phone"></i>
+        <span>{{ emp.phone }}</span>
       </div>
       <div class="contact-item" *ngIf="emp.localisation">
-        <i class="bi bi-geo-alt"></i> {{emp.localisation}}
+        <i class="bi bi-geo-alt"></i>
+        <span>{{ emp.localisation }}</span>
       </div>
     </div>
   </app-card-emp>
 </div>
-<ng-template #noEmployees>
-  <div class="no-employees">
+
+
+<!-- ── Vue TABLEAU + Empty state ── -->
+<ng-template #tableOrEmpty>
+
+  <!-- Empty -->
+  <div class="no-employees" *ngIf="!employes || employes.length === 0">
     <i class="bi bi-person-x"></i>
-
-    <!-- message différent selon contexte -->
-    <p *ngIf="searchTerm || selectedDept">
-      Aucun employé ne correspond à votre recherche.
-    </p>
-    <p *ngIf="!searchTerm && !selectedDept">
-      Aucun employé disponible.
-    </p>
-
-    <button class="btn-reset"
-            *ngIf="searchTerm || selectedDept"
-            (click)="resetFilters()">
-      Effacer les filtres
+    <p *ngIf="searchTerm || selectedDept">Aucun employé ne correspond à votre recherche.</p>
+    <p *ngIf="!searchTerm && !selectedDept">Aucun employé disponible.</p>
+    <button class="btn-reset" *ngIf="searchTerm || selectedDept" (click)="resetFilters()">
+      <i class="bi bi-x-circle"></i> Effacer les filtres
     </button>
   </div>
-</ng-template>
 
+  <!-- Tableau -->
+  <div class="emp-table-wrap" *ngIf="employes && employes.length > 0">
+    <table class="emp-table">
+      <thead>
+        <tr>
+          <th>Employé</th>
+          <th>Statut</th>
+          <th>Contact</th>
+          <th>Projets</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let emp of employes">
+
+          <!-- Employé -->
+          <td>
+            <div class="tbl-emp-cell">
+              <div class="tbl-avatar">{{ getinitials(emp.nomComplet) }}</div>
+              <div>
+                <div class="tbl-emp-name">{{ emp.nomComplet }}</div>
+                <div class="tbl-emp-role">{{ emp.poste }}</div>
+              </div>
+            </div>
+          </td>
+
+          <!-- Statut -->
+          <td>
+            <span class="status-badge tbl-status-badge" [ngClass]="{
+              'status-active':   emp.statut === 'Actif',
+              'status-inactive': emp.statut === 'Inactif',
+              'status-pause':    emp.statut === 'En pause'
+            }">
+              <i [class]="emp.statut === 'Actif'     ? 'bi bi-check-circle-fill' :
+                           emp.statut === 'En pause'  ? 'bi bi-pause-circle-fill' :
+                                                        'bi bi-x-circle-fill'"></i>
+              {{ emp.statut }}
+            </span>
+          </td>
+
+          <!-- Contact -->
+          <td>
+            <div class="tbl-contact-cell">
+              <div class="tbl-contact-row" *ngIf="emp.compte?.email">
+                <i class="bi bi-envelope"></i>
+                <span>{{ emp.compte?.email }}</span>
+              </div>
+              <div class="tbl-contact-row" *ngIf="emp.phone">
+                <i class="bi bi-phone"></i>
+                <span>{{ emp.phone }}</span>
+              </div>
+              <div class="tbl-contact-row" *ngIf="emp.localisation">
+                <i class="bi bi-geo-alt"></i>
+                <span>{{ emp.localisation }}</span>
+              </div>
+            </div>
+          </td>
+
+          <!-- Projets -->
+          <td>
+            <span class="tbl-proj-pill">
+              <i class="bi bi-kanban"></i>
+              {{ emp.affectations?.length ?? 0 }}
+            </span>
+          </td>
+
+          <!-- Actions -->
+          <td>
+            <div class="tbl-actions">
+              <button class="tbl-action-btn edit"
+                      (click)="handleEmployeeAction('edit', emp)"
+                      title="Modifier">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button class="tbl-action-btn cal"
+                      (click)="handleEmployeeAction('calendar', emp)"
+                      title="Calendrier">
+                <i class="bi bi-calendar-event"></i>
+              </button>
+              <button class="tbl-action-btn del"
+                      (click)="handleEmployeeAction('delete', emp)"
+                      title="Supprimer">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </td>
+
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</ng-template>
 
 <!-- dialogue d'ajout employe -->
 <div class="modal-overlay" *ngIf="displayModal" (click)="closeDialogOnOverlay($event)">

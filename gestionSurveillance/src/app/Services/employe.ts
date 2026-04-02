@@ -16,6 +16,8 @@ export class EmployeService {
     })
   };
   
+
+  
   constructor(private http: HttpClient) {}
 
   GetAll(): Observable<any> {
@@ -23,7 +25,7 @@ export class EmployeService {
   }
 
 GetAdmin(): Observable<any[]> {
-  const url = `http://localhost:1337/api/users?filters[fonction][$eq]=Admin`;
+  const url = `http://localhost:1337/api/users?filters[fonction][$eq]=Admin&populate=*`;
   return this.http.get<any[]>(url, this.httpOptions);
 }
 
@@ -40,6 +42,7 @@ GetAdmin(): Observable<any[]> {
     );
     
     }
+
   
 
   getById(id: string): Observable<any> {

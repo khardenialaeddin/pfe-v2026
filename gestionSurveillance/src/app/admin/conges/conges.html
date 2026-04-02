@@ -19,7 +19,7 @@
           IOWATCH <span>Admin Panel</span>
         </div>
       </div>
-      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+      <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
     </div>
     <nav class="sidebar-nav">
       <ul class="nav-list">
@@ -48,8 +48,8 @@
         <a class="nav-link" (click)="toPauses()">
           <i class="bi bi-cup-hot"></i>
           <span>Demandes de pause</span>
-          <span class="badge" *ngIf="demandesPausesEnAttente > 0">
-            {{ demandesPausesEnAttente }}
+          <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
+            {{ getPauseEnAttenteCount() }}
           </span>
         </a>
       </li>
@@ -80,12 +80,19 @@
         </li>
       </ul>
     </nav>
-    <div class="sidebar-footer">
-      <a class="logout-btn" (click)="logout()">
-        <i class="bi bi-box-arrow-right"></i>
-        <span>Déconnexion</span>
-      </a>
+     <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name">{{ this.user.username }}</div>
+        <div class="sidebar-user-role">Administrateur - Accès complet</div>
+      </div>
     </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      <span>Déconnexion</span>
+    </button>
+  </div>
   </aside>
 
   <!-- MAIN CONTENT : PAGE DEMANDES DE CONGÉS -->
@@ -118,153 +125,194 @@
 
     <div class="section-subtitle"></div>
 
-    <!-- Statistiques -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-value">{{conges.length }}</div>
-        <div class="stat-label">Total demandes</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{getEnAttenteCount()}}</div>
-        <div class="stat-label">En attente</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{getApprouvesCount()}}</div>
-        <div class="stat-label">Approuvés</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{getRefusesCount()}}</div>
-        <div class="stat-label">Refusés</div>
-      </div>
-    </div>
+<!-- ── Stats ── -->
+<div class="stats-grid">
 
-    <!-- Barre de recherche et filtres (exactement comme sur l'image) -->
-   <div class="search-section">
-  <div class="search-bar">
-    <i class="fa-solid fa-magnifying-glass"></i>
-    <input 
-      type="text" 
-      placeholder="Rechercher une demande..."
-      [value]="searchQuery"
-      (input)="onSearch($event)"
-    >
+  <div class="stat-card sc-total">
+    <div class="stat-icon si-total">
+      <i class="bi bi-clipboard-data"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ conges.length }}</div>
+      <div class="stat-label">Total demandes</div>
+    </div>
   </div>
-  <div class="filter-tabs">
-    <span 
-      class="filter-tab" 
-      *ngFor="let f of ['Tous', 'En attente', 'Approuvés', 'Refusés']"
-      [class.active]="activeFilter === f"
-      (click)="setFilter(f)"
-    >
-      {{ f }}
-    </span>
+
+  <div class="stat-card sc-pending">
+    <div class="stat-icon si-pending">
+      <i class="bi bi-clock"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ getEnAttenteCount() }}</div>
+      <div class="stat-label">En attente</div>
+    </div>
   </div>
+
+  <div class="stat-card sc-approved">
+    <div class="stat-icon si-approved">
+      <i class="bi bi-check-circle"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ getApprouvesCount() }}</div>
+      <div class="stat-label">Approuvés</div>
+    </div>
+  </div>
+
+  <div class="stat-card sc-rejected">
+    <div class="stat-icon si-rejected">
+      <i class="bi bi-x-circle"></i>
+    </div>
+    <div class="stat-text">
+      <div class="stat-value">{{ getRefusesCount() }}</div>
+      <div class="stat-label">Refusés</div>
+    </div>
+  </div>
+
 </div>
 
+<!-- ── Toolbar : recherche + filtres ── -->
+<div class="toolbar">
 
+  <div class="search-wrap">
+    <i class="bi bi-search"></i>
+    <input type="text"
+           placeholder="Rechercher une demande…"
+           [value]="searchQuery"
+           (input)="onSearch($event)">
+  </div>
 
-    <!-- Liste des demandes -->
-    <div class="requests-grid">
-      <div class="leave-card" *ngFor="let conge of filteredConges" [class.card-status-approved]="conge.statut === 'Approuvé'"
-        [class.card-status-rejected]="conge.statut === 'Réfusé'">
+  <div class="toolbar-sep"></div>
 
-        <div class="card-header-row">
-          <div class="avatar-container">
-            <span class="emoji-icon" [ngSwitch]="conge.type">
-              <span *ngSwitchCase="'paye'">🏖️</span>
-              <span *ngSwitchCase="'maladie'">🤒</span>
-              <span *ngSwitchCase="'sans-solde'">💼</span>
-              <span *ngSwitchDefault>📝</span>
-            </span>
-          </div>
-          <div class="profile-text">
-            <div class="name-line">
-              <h4>{{ conge.employe?.nomComplet }}</h4>
-              <span class="id-badge">{{ conge.employe?.matricule }}</span>
+  <div class="filter-tabs">
+    <button class="filter-tab"
+            *ngFor="let f of ['Tous', 'En attente', 'Approuvés', 'Refusés']"
+            [class.active]="activeFilter === f"
+            (click)="setFilter(f)">
+      {{ f }}
+      <span class="tab-count">{{ getCountForFilter(f) }}</span>
+    </button>
+  </div>
 
-              <span class="status-pill" [ngClass]="{
-              'pending': conge.statut === 'En attente',
-              'approved': conge.statut === 'Approuvé',
-              'rejected': conge.statut === 'Réfusé'
-            }">
-                <i class="bi" [ngClass]="{
-                'bi-clock': conge.statut === 'En attente',
-                'bi-check-circle': conge.statut === 'Approuvé',
-                'bi-x-circle': conge.statut === 'Réfusé'
-              }"></i>
-                {{ conge.statut }}
-              </span>
-            </div>
-            <div class="leave-category">Congé {{ conge.type }}</div>
+</div>
 
-            <div class="leave-info-bar-mini">
-              <i class="bi bi-calendar3"></i> Du {{ conge.dateDebut | date:'dd/MM/yyyy' }} au {{ conge.dateFin |
-              date:'dd/MM/yyyy' }}
-              <span class="duration-tag"><i class="bi bi-clock-history"></i> {{ calculerJours(conge.dateDebut,
-                conge.dateFin) }} jours</span>
-            </div>
-          </div>
+<!-----------------------------liste des demandes------------------------------------------->
+
+<div class="requests-grid">
+
+  <div class="leave-card" *ngFor="let conge of filteredConges">
+
+    <div class="card-body">
+
+      <!-- Ligne 1 -->
+      <div class="lc-row1">
+        <div class="emp-avatar"
+             [class.avatar-pending]="conge.statut === 'En attente'"
+             [class.avatar-approved]="conge.statut === 'Approuvé'"
+             [class.avatar-rejected]="conge.statut === 'Réfusé'">
+          {{ getinitials(conge.employe?.nomComplet) }}
         </div>
 
-        <div class="reason-section">
-          <div class="reason-label">Motif :</div>
-          <p class="reason-text">{{ conge.raison }}</p>
-        </div>
-
-        <!-- Justificatif : fichier présent depuis Strapi -->
-        <div class="attachment-box" *ngIf="conge.justificatif">
-          <div class="attachment-info">
-            <i class="bi bi-file-earmark-check"></i>
-            <span>Justificatif médical fourni</span>
-          </div>
-          <a [href]="getAttachmentUrl(conge.justificatif.url)" target="_blank" class="btn-download">
-            <i class="bi bi-download"></i> Télécharger
-          </a>
-        </div>
-
-        <!-- Maladie sans justificatif (ex: reçu en temps réel avant chargement) -->
-        <div class="attachment-box attachment-pending" *ngIf="!conge.justificatif && conge.type === 'maladie'">
-          <div class="attachment-info">
-            <i class="bi bi-hourglass-split"></i>
-            <span>Justificatif en cours de chargement — actualisez pour voir le fichier</span>
+        <div class="emp-info">
+          <div class="emp-name">{{ conge.employe?.nomComplet }}</div>
+          <div class="emp-meta">
+            <span class="mat-badge">{{ conge.employe?.matricule }}</span>
+            <span *ngIf="conge.employe?.poste">· {{ conge.employe?.poste }}</span>
           </div>
         </div>
 
-        <div class="submission-date">
-          Soumis le {{ conge.dateDemande | date:'dd/MM/yyyy' }}
-          <span *ngIf="conge.updatedAt && conge.statut !== 'En attente'">
-            • Traité le {{ conge.updatedAt | date:'dd/MM/yyyy' }}
+        <div class="right-tags">
+          <span class="tag-type">Congé {{ conge.type }}</span>
+          <span class="status-pill"
+                [class.pill-pending]="conge.statut === 'En attente'"
+                [class.pill-approved]="conge.statut === 'Approuvé'"
+                [class.pill-rejected]="conge.statut === 'Réfusé'">
+            <i class="bi"
+               [class.bi-clock-fill]="conge.statut === 'En attente'"
+               [class.bi-check-circle-fill]="conge.statut === 'Approuvé'"
+               [class.bi-x-circle-fill]="conge.statut === 'Réfusé'">
+            </i>
+            {{ conge.statut }}
           </span>
         </div>
+      </div>
 
-        <div class="admin-comment-section" *ngIf="conge.statut !== 'En attente' && conge.commentaire_admin">
-          <div class="comment-header">
-            <i class="bi bi-chat-left-text"></i> Votre commentaire :
-          </div>
-          <p class="comment-text">{{ conge.commentaire_admin }}</p>
+      <div class="lc-divider"></div>
+
+      <!-- Ligne 2 : dates -->
+      <div class="lc-row2">
+        <div class="info-item">
+          <i class="bi bi-calendar3"></i>
+          <strong>{{ conge.dateDebut | date:'dd MMM' }}</strong>
+          →
+          <strong>{{ conge.dateFin | date:'dd MMM yyyy' }}</strong>
         </div>
-
-        <div class="action-buttons" *ngIf="conge.statut === 'En attente'">
-          <button class="btn-approve" (click)="openDialog(conge, 'approuver')">
-            <i class="bi bi-check2-circle"></i> Approuver
-          </button>
-          <button class="btn-reject" (click)="openDialog(conge, 'refuser')">
-            <i class="bi bi-x-circle"></i> Refuser
-          </button>
+        <span class="dur-chip"
+              [class.dur-pending]="conge.statut === 'En attente'"
+              [class.dur-approved]="conge.statut === 'Approuvé'"
+              [class.dur-rejected]="conge.statut === 'Réfusé'">
+          {{ calculerJours(conge.dateDebut, conge.dateFin) }} jours
+        </span>
+        <div class="info-item">
+          <i class="bi bi-send"></i>
+          Soumis le {{ conge.dateDemande | date:'dd/MM/yyyy' }}
+          <span *ngIf="conge.updatedAt && conge.statut !== 'En attente'">
+            · Traité le {{ conge.updatedAt | date:'dd/MM/yyyy' }}
+          </span>
         </div>
       </div>
 
-      <div *ngIf="conges.length === 0" class="no-data-msg">
-        <div class="empty-icon">
-          <i class="bi bi-clipboard-x"></i>
-        </div>
-        <p>Aucune demande de congé n'a été trouvée.</p>
+      <!-- Motif -->
+      <div class="motif-row">
+        <span class="motif-lbl">Motif</span>
+        <span class="motif-txt">{{ conge.raison }}</span>
       </div>
 
+      <!-- Justificatif présent -->
+      <div class="attach-row attach-ok" *ngIf="conge.justificatif">
+        <i class="bi bi-file-earmark-check"></i>
+        <span>Justificatif médical fourni</span>
+        <a class="btn-download"
+           (click)="downloadFile(getAttachmentUrl(conge.justificatif.url), generateFileName(conge))">
+          <i class="bi bi-download"></i> Télécharger
+        </a>
+      </div>
+
+      <!-- Maladie sans justificatif -->
+      <div class="attach-row attach-wait"
+           *ngIf="!conge.justificatif && conge.type === 'maladie'">
+        <i class="bi bi-hourglass-split"></i>
+        <span>Justificatif en attente — actualisez la page pour le voir</span>
+      </div>
+
+      <!-- Commentaire admin -->
+      <div class="comment-row"
+           *ngIf="conge.statut !== 'En attente' && conge.commentaire_admin"
+           [class.comment-approved]="conge.statut === 'Approuvé'"
+           [class.comment-rejected]="conge.statut === 'Réfusé'">
+        <span class="comment-lbl">Admin</span>
+        <span class="comment-txt">{{ conge.commentaire_admin }}</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="lc-actions" *ngIf="conge.statut === 'En attente'">
+        <button class="btn-reject" (click)="openDialog(conge, 'refuser')">
+          <i class="bi bi-x-circle"></i> Refuser
+        </button>
+        <button class="btn-approve" (click)="openDialog(conge, 'approuver')">
+          <i class="bi bi-check2-circle"></i> Approuver
+        </button>
+      </div>
 
     </div>
+  </div>
 
+  <!-- Empty -->
+  <div class="conge-empty" *ngIf="filteredConges.length === 0">
+    <i class="bi bi-clipboard-x"></i>
+    <p>Aucune demande de congé trouvée.</p>
+  </div>
 
+</div>
 
 
     <!------------------------------------------------------------------------>

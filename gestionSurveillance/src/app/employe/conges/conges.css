@@ -31,119 +31,262 @@
   z-index: 100;
 }
 
-/* ─── Brand ───────────────────────────────────────────── */
+/* ═══════════ BRANDING SECTION ═══════════ */
 .brand {
   display: flex;
   align-items: center;
-  gap: 14px;
-  text-decoration: none;
+  gap: 12px;
+  padding: 24px 16px;
+  /* Optionnel: border-bottom: 1px solid #f1f5f9; */
 }
 
+/* Container de l'icône */
 .brand-logo {
-  width: 42px;
+   width: 42px;
   height: 42px;
-  background: #0f172a;
-  border-radius: 12px;
+  background: #3a4bf0;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  color: #fff;
+  font-size: 20px;
   flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(99,102,241,.4);
+
 }
 
-.brand-logo img {
-  width: 72%;
-  height: 72%;
-  object-fit: contain;
-  filter: brightness(0) invert(1); /* ✅ logo blanc sur fond noir */
+.brand-logo i {
+  color: #ffffff;
+  font-size: 1.4rem;
 }
 
+/* Textes du Logo */
 .brand-titles {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   line-height: 1.2;
 }
 
 .brand-main {
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.4px;
+  color: #1e293b; /* Bleu ardoise foncé */
+  letter-spacing: -0.5px;
 }
 
 .brand-sub {
   font-size: 0.75rem;
-  font-weight: 500;
-  color: #94a3b8;
-  letter-spacing: 0.2px;
+  font-weight: 600;
+  color: #94a3b8; /* Gris bleuté */
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-top: 2px;
 }
 
-/* ─── Nav links ───────────────────────────────────────── */
+/* Petit effet au survol du bloc complet */
+.brand:hover .brand-logo {
+  transform: scale(1.05);
+  transition: transform 0.2s ease;
+} 
+
+/* ── Navigation centrée ── */
+.nav-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  background: #f6f7fb;
+  border: 1px solid #eaecf5;
+  border-radius: 12px;
+  padding: 6px;
+  gap: 6px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 16px;
-  border-radius: 10px;
-  font-size: 0.88rem;
+  padding: 7px 16px;
+  border-radius: 9px;
+  font-size: 13px;
   font-weight: 500;
-  color: #64748b;
+  color: #7c80a0;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: all .18s;
   white-space: nowrap;
   user-select: none;
 }
 
 .nav-item i {
-  font-size: 0.85rem;
+  font-size: 13.5px;
   flex-shrink: 0;
 }
 
 .nav-item:hover {
-  background: #f8fafc;
-  color: #1e293b;
+  background: #ffffff;
+  color: #1c1e2b;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
 }
 
-/* ─── Item actif ──────────────────────────────────────── */
+/* Item actif */
 .nav-item.active {
-  background: #0f172a;
-  color: #ffffff;
+  background: #ffffff;
+  color: #4f62ee;
+  font-weight: 700;
+  box-shadow:
+    0 2px 8px rgba(79,98,238,.12),
+    0 0 0 1px #c7d2fe;
+}
+
+.nav-item.active i { color: #4f62ee; }
+
+/* ── Zone droite ── */
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Chip utilisateur */
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 10px;
+  border: 1.5px solid #eaecf5;
+  background: #f9fafb;
+  cursor: default;
+  transition: border-color .15s;
+}
+
+.user-chip:hover { border-color: #c7d2fe; }
+
+.user-av {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #4f62ee, #818cf8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.user-name {
+  font-size: 12.5px;
   font-weight: 600;
+  color: #1c1e2b;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.nav-item.active:hover {
-  background: #1e293b;
-  color: #ffffff;
+.user-role {
+  font-size: 10px;
+  color: #9099b5;
 }
 
-/* ─── Déconnexion ─────────────────────────────────────── */
-.nav-item:last-child {
+/* Bouton déconnexion */
+.logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 15px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1.5px solid #fecaca;
   color: #ef4444;
-  margin-left: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all .15s;
+  white-space: nowrap;
 }
 
-.nav-item:last-child:hover {
+.logout-btn i { font-size: 13px; }
+
+.logout-btn:hover {
   background: #fef2f2;
-  color: #dc2626;
+  border-color: #ef4444;
 }
 
-/* ─── Responsive ──────────────────────────────────────── */
-@media (max-width: 1024px) {
-  .navbar        { padding: 0 1.5rem; }
+
+.notif-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #f6f7fb;
+  border: 1.5px solid #eaecf5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7c80a0;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all .15s;
+  flex-shrink: 0;
+}
+
+.notif-btn:hover {
+  background: #eef0fd;
+  border-color: #c7d2fe;
+  color: #4f62ee;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 20px;
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+@keyframes ring {
+  0%, 100% { transform: rotate(0); }
+  20%       { transform: rotate(15deg); }
+  40%       { transform: rotate(-12deg); }
+  60%       { transform: rotate(8deg); }
+  80%       { transform: rotate(-5deg); }
+}
+
+.notif-btn.has-notif i {
+  animation: ring 1.2s ease-in-out;
+}
+
+
+/* ════════════════════════════════
+   RESPONSIVE
+════════════════════════════════ */
+@media (max-width: 1100px) {
+  .navbar        { padding: 0 20px; gap: 16px; }
   .nav-item span { display: none; }
 }
 
 @media (max-width: 768px) {
-  .brand-sub  { display: none; }
-  .nav-item   { padding: 8px 10px; font-size: 0; }
-  .nav-item i { font-size: 1rem; }
+  .nav-center    { display: none; }
+  .brand-name sup{ display: none; }
 }
 
  /* --------------------------- Conteneur principal (largeur limitée) ----------------------------------------- */
@@ -295,143 +438,131 @@
 }
 
  /* ---------------------------------- Cartes statistiques -------------------------------------------------- */
- .stats-grid {
-   display: grid;
-   grid-template-columns: repeat(4, 1fr);
-   gap: 1.5rem;
-   margin-bottom: 2rem;
- }
-
- .stat-card {
-   background: white;
-   border-radius: 24px;
-   padding: 1.5rem 1rem;
-   text-align: center;
-   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
-   border: 1px solid #e9eef7;
- }
-
- .stat-value {
-   font-size: 2.5rem;
-   font-weight: 700;
-   color: #162b4a;
-   line-height: 1.2;
- }
-
- .stat-label {
-   color: #61799e;
-   font-weight: 500;
-   font-size: 0.95rem;
-   text-transform: uppercase;
-   letter-spacing: 0.3px;
- }
-
- /* ─── Responsive ──────────────────────────────────────── */
-@media (max-width: 900px) {
-  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
 }
 
-@media (max-width: 480px) {
-  .stats-grid { grid-template-columns: 1fr; }
+.stat-card {
+  background: #fff;
+  border: 1px solid #eaecf0;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  transition: box-shadow .15s, transform .15s;
+  position: relative;
+  overflow: hidden;
 }
 
- /* ----- Barre de recherche ----- */
+.stat-card:hover {
+  box-shadow: 0 4px 16px rgba(0,0,0,.08);
+  transform: translateY(-1px);
+}
 
- .search-section {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   padding: 15px 20px;
-   background-color: #ffffff;
-   border: 1px solid #eef2f6;
-   margin-bottom: 1rem;
-   border-radius: 12px;
-   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
- }
+.stat-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
 
- /****************************** Barre de recherche (partie gauche) *********************************************/
- .search-bar {
-   display: flex;
-   align-items: center;
-   flex: 1;
-   background: #ffffff;
-   border: 1px solid #dce4ed;
-   border-radius: 8px;
-   margin-right: 1rem;
-   padding: 8px;
-   transition: border-color 0.3s;
- }
+.si-total    { background: #eef0fd; color: #6366f1; }
+.si-pending  { background: #fffbeb; color: #f59e0b; }
+.si-approved { background: #f0fdf4; color: #22c55e; }
+.si-days     { background: #eff6ff; color: #3b82f6; }  /* ✅ bleu pour les jours */
 
- .search-bar:focus-within {
-   border-color: #3b4252;
- }
+.stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1;
+  letter-spacing: -.5px;
+}
 
- .search-bar i {
-   color: #94a3b8;
-   /* Couleur de l'icône loupe */
-   margin-right: 10px;
-   font-size: 16px;
- }
+.stat-label {
+  font-size: 11.5px;
+  color: #9ca3af;
+  margin-top: 3px;
+  font-weight: 500;
+}
+ /* ------------------------------------- Barre de recherche -------------------------- */
+ 
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #eaecf0;
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.04);
+  flex-wrap: wrap;
+}
 
- .search-bar input {
-   border: none;
-   outline: none;
-   width: 100%;
-   font-size: 15px;
-   color: #64748b;
- }
+.search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f7f8fa;
+  border: 1px solid #eaecf0;
+  border-radius: 9px;
+  padding: 8px 13px;
+  flex: 1;
+  min-width: 200px;
+  transition: border-color .15s, background .15s;
+}
+.search-wrap:focus-within {
+  border-color: #6366f1;
+  background: #fff;
+}
+.search-wrap i    { color: #9ca3af; font-size: 13px; flex-shrink: 0; }
+.search-wrap input {
+  border: none; background: transparent;
+  outline: none; font-size: 13px;
+  color: #111827; width: 100%; font-family: inherit;
+}
+.search-wrap input::placeholder { color: #c4c9d4; }
 
- .search-bar input::placeholder {
-   color: #94a3b8;
- }
+.toolbar-sep { width: 1px; height: 28px; background: #eaecf0; flex-shrink: 0; }
 
- /* Groupe des onglets/filtres (partie droite) */
- .filter-tabs {
-   display: flex;
-   gap: 10px;
-   align-items: center;
- }
+.filter-tabs {
+  display: flex; gap: 4px;
+  background: #f7f8fa;
+  border: 1px solid #eaecf0;
+  border-radius: 9px;
+  padding: 3px;
+}
 
- .filter-tab {
-   padding: 8px 20px;
-   border-radius: 8px;
-   font-size: 14px;
-   font-weight: 500;
-   cursor: pointer;
-   transition: all 0.2s ease;
-   border: none;
- }
+.filter-tab {
+  display: flex; align-items: center; gap: 5px;
+  padding: 6px 14px; border-radius: 7px;
+  border: none; background: transparent;
+  color: #6b7280; font-size: 12.5px; font-weight: 500;
+  cursor: pointer; font-family: inherit;
+  white-space: nowrap; transition: all .15s;
+}
+.filter-tab:hover { color: #111827; background: rgba(0,0,0,.04); }
+.filter-tab.active {
+  background: #fff; color: #6366f1;
+  font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.1);
+}
 
- /* État : TOUS (Sombre) */
- .filter-tab.active {
-   background-color: #0f172a;
-   /* Bleu très foncé / Noir */
-   color: white;
- }
-
- /* État : EN ATTENTE (Bleu clair) */
- .filter-tab:nth-child(2) {
-   background-color: #eff6ff;
-   color: #2563eb;
- }
-
- /* État : APPROUVÉS (Vert clair) */
- .filter-tab:nth-child(3) {
-   background-color: #f0fdf4;
-   color: #16a34a;
- }
-
- /* État : REFUSÉS (Rouge clair) */
- .filter-tab:nth-child(4) {
-   background-color: #fef2f2;
-   color: #dc2626;
- }
-
- /* Effet au survol pour l'interactivité */
- .filter-tab:hover {
-   opacity: 0.8;
-   transform: translateY(-1px);
- }
+.tab-count {
+  font-size: 10.5px; font-weight: 700;
+  padding: 1px 6px; border-radius: 10px;
+}
+.filter-tab.active .tab-count    { background: #eef0fd; color: #6366f1; }
+.filter-tab:not(.active) .tab-count { background: #f3f4f6; color: #9ca3af; }
 
 
  /* ---------------------------------------- Carte de demande ------------------------------------------------- */

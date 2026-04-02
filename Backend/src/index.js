@@ -1,4 +1,5 @@
 'use strict';
+// @ts-ignore
 
 const { Server } = require('socket.io');
 
@@ -15,8 +16,11 @@ module.exports = {
       });
 
       // ─── Stockage agents connectés ──────────────────────
-      /** @type {{ [key: string]: { nom: string, actif: boolean, socketId: string, heure: string } }} */
+      /** @type {{ [key: string]: { nom: string, actif: boolean, socketId: string, heure: string, journeeId?: number | null } }} */
       const agentsConnectes = {};
+      // Connexion "agent Python" (installé + WebSocket en ligne), sans être lié à un employé précis.
+      /** @type {Map<string, { connectedAt: Date }>} */
+      const agentsPython = new Map();
 
       io.on('connection', (socket) => {
         console.log(`🚀 Client connecté : ${socket.id}`);
@@ -27,6 +31,11 @@ module.exports = {
           socket.broadcast.emit('nouvelle_demande_conge', data);
         });
 
+        socket.on('nouvelle_message', (data) => {
+          console.log(`Message du : ${data.employeNom}`);
+          socket.broadcast.emit('nouvelle_message', data);
+        });
+
         socket.on('nouvelle_demande_pause', (data) => {
           console.log(`☕ Pause : ${data.employeNom}`);
           socket.broadcast.emit('nouvelle_demande_pause', data);
@@ -35,6 +44,7 @@ module.exports = {
         // ── Agent Python se connecte ───────────────────────
         socket.on('agent_pret', (data) => {
           console.log(`🟡 Agent prêt : ${data.message || 'en attente du pointage'}`);
+          agentsPython.set(socket.id, { connectedAt: new Date() });
           io.emit('agent_pret', data);
         });
 
@@ -52,21 +62,49 @@ module.exports = {
 
         // ── Statut agent (démarré/arrêté) ──────────────────
         socket.on('agent_statut', (data) => {
-          const { employeId, actif } = data;
-          if (agentsConnectes[employeId]) {
-            agentsConnectes[employeId].actif = actif;
+          const { employeId, employeNom, actif, journeeId } = data;
+          if (employeId == null) return;
+
+          const key = String(employeId);
+          if (!agentsConnectes[key]) {
+            agentsConnectes[key] = {
+              nom: employeNom ?? 'Inconnu',
+              actif: false,
+              socketId: socket.id,
+              heure: new Date().toLocaleTimeString(),
+              journeeId: journeeId ?? null,
+            };
           }
-          console.log(`📡 Agent ${data.employeNom} → ${actif ? '▶️ Actif' : '⏹️ Inactif'}`);
+
+          agentsConnectes[key] = {
+            ...agentsConnectes[key],
+            nom: employeNom ?? agentsConnectes[key].nom,
+            actif: !!actif,
+            socketId: socket.id,
+            heure: new Date().toLocaleTimeString(),
+            journeeId: journeeId ?? agentsConnectes[key].journeeId ?? null,
+          };
+
+          console.log(`📡 Agent ${employeNom} → ${actif ? '▶️ Actif' : '⏹️ Inactif'} (journeeId=${journeeId ?? 'n/a'})`);
           io.emit('agent_statut', data);
           io.emit('agent_liste', agentsConnectes);
         });
 
-          socket.on('ping_agent', (data) => {
+        socket.on('ping_agent', (data) => {
           const { employeId } = data;
-          const agent = agentsConnectes[employeId];
+
+          const key = employeId != null ? String(employeId) : null;
+          const agent = key ? agentsConnectes[key] : undefined;
+
+          const installe = agentsPython.size > 0;
+          const connecte = agentsPython.size > 0;
+
           socket.emit('pong_agent', {
             employeId,
-            actif : agent?.actif === true,
+            installe,
+            connecte,
+            actifEmploye: agent?.actif === true,
+            journeeId: agent?.journeeId ?? null,
             heure : new Date().toLocaleTimeString()
           });
         });
@@ -111,6 +149,11 @@ module.exports = {
           io.emit('arreter_agent', data);
         });
 
+        // ── Afficher la console de l'agent ─────────────────
+        socket.on('show_console', (data) => {
+          io.emit('show_console', data);
+        });
+
        // ── Pause début ────────────────────────────────────────────
         socket.on('pause_debut', (data) => {
             console.log(`☕ Pause début → employé ${data.employeId}`);
@@ -129,38 +172,63 @@ module.exports = {
             io.emit('pause_approuvee', data);
           });
 
-          // Dans ton fichier socket (Strapi)
-              socket.on('pointage_sortie_nettoyage_pauses', async (data) => {
-                const { employeId } = data;
-                console.log(`🗑️ Suppression définitive des pauses pour l'employé ${employeId}`);
+           // ── Refus de pause (Admin -> Employé) ────────────────
+          socket.on('pause_refusee', (data) => {
+            console.log(`❌ Pause REFUSÉE → employé ${data.employeId} jusqu'à ${data.dateFin}`);
+            io.emit('pause_refusee', data);
+          });
+          // ── Pause rapide démarrée (sans approbation) ───────────────
+            socket.on('pause_rapide_debut', (data) => {
+              console.log(`☕ Pause rapide → employé ${data.employeId} (${data.raison}) jusqu'à ${data.dateFin}`);
+              io.emit('pause_rapide_debut', data);
+            });
 
-                try {
-                  // 1. On cherche toutes les pauses en attente liées à cet employé via sa journée active
-                  const pausesASupprimer = await strapi.documents('api::pause.pause').findMany({
-                    filters: {
-                      statut: 'En attente',
-                      journee: {
-                        employe: { id: employeId },
-                        dateFin: { $null: true } // Uniquement pour la session qui vient de se fermer
-                      }
-                    }
-                  });
-                  for (const pause of pausesASupprimer) {
-                    await strapi.documents('api::pause.pause').delete({
-                      documentId: pause.documentId
-                    });
-                  }
-                  io.emit('nettoyer_pauses_employe', { employeId });
-                  
-                } catch (error) {
-                  console.error('❌ Erreur lors de la suppression des pauses:', error);
+         // ────────────── effacer les pauses ────────────────────────
+             socket.on('pointage_sortie_nettoyage_pauses', async (data) => {
+            const { employeId, journeeId } = data || {};
+            console.log(`🗑️ Suppression pauses en attente — employé ${employeId} | journee ${journeeId}`);
+
+            try {
+              if (!employeId || !journeeId) {
+                console.log(`⚠️ Nettoyage ignoré — employeId/journeeId manquants`);
+                io.emit('nettoyer_pauses_employe', { employeId, journeeId });
+                return;
+              }
+
+              // ✅ Supprimer strictement les pauses "En attente" de CETTE journée
+              const pausesASupprimer = await strapi.documents('api::pause.pause').findMany({
+                filters: {
+                  statut: { $eq: 'En attente' },
+                  journee: { id: { $eq: journeeId } },
                 }
+              });
+              console.log(`🔍 ${pausesASupprimer.length} pause(s) à supprimer`);
+              // ✅ Étape 4 : Supprimer chaque pause
+              for (const pause of pausesASupprimer) {
+                await strapi.documents('api::pause.pause').delete({
+                  documentId: pause.documentId
+                });
+                console.log(`   ✅ Pause supprimée — documentId: ${pause.documentId}`);
+              }
+              // ✅ Étape 5 : Notifier Angular
+              io.emit('nettoyer_pauses_employe', { employeId, journeeId, deleted: pausesASupprimer.length });
+              console.log(`✅ Nettoyage terminé — ${pausesASupprimer.length} pause(s) supprimée(s)`);
+
+            } catch (error) {
+              console.error('❌ Erreur suppression pauses:', error);
+            }
           });
         // ── Déconnexion ────────────────────────────────────
         socket.on('disconnect', () => {
+          // Si c'était un agent Python, on retire son "présence" globale.
+          if (agentsPython.has(socket.id)) {
+            agentsPython.delete(socket.id);
+          }
+
           for (const [empId, agent] of Object.entries(agentsConnectes)) {
             if (agent.socketId === socket.id) {
               agentsConnectes[empId].actif = false;
+              agentsConnectes[empId].journeeId = null;
               console.log(`❌ Agent déconnecté : ${agent.nom}`);
               io.emit('agent_liste', agentsConnectes);
               break;

@@ -81,9 +81,16 @@ export class Projets {
   filtreEmployeRapport: string = '';
   filtreDateDebut: string = '';
   filtreDateFin: string = '';
+  viewMode: 'cards' | 'table' = 'table';
+
+
+  // ✅ Listes pour le nettoyage socket au pointage sortie
+  toutesLesPauses: any[] = [];
+  pausesEnAttente: any[] = [];
 
   private titleInterval: any;
-   private alertSub!: Subscription;
+  private alertSub!: Subscription;
+  private subscriptions: Subscription[] = [];
 
   constructor(private PauseService:Pause,
     private CongeService:CongesService,
@@ -100,6 +107,7 @@ export class Projets {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
       this.user = userData ? JSON.parse(userData) : null;
+      console.log('Utilisateur chargé depuis localStorage :', this.user);
       if (!this.user) {
         this.router.navigate(['/login']);
       }
@@ -253,6 +261,30 @@ this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
           });
         });
 
+         /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
+   const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
+  this.ngZone.run(() => {                         
+    const idSortie  = data.employeId;
+    const journeeId = data.journeeId;
+    console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
+
+    const appartientEmploye = (pause: any) =>
+      (journeeId ? pause.journee?.id === journeeId : false) ||
+      Number(pause.journee?.employe?.id) === Number(idSortie) ||
+      pause.journee?.employe?.documentId === idSortie;
+
+    this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
+    this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
+
+    // ✅ Recalculer le badge
+    this.demandesPausesEnAttente = this.pausesEnAttente.length;
+
+    this.cdr.detectChanges(); 
+  });
+});
+this.subscriptions.push(subNettoyage);
+
+
         this.chargerDemandesEnAttente();
         this.chargerDemandesPausesEnAttente();
   }
@@ -337,23 +369,34 @@ ngOnDestroy() {
   }
 
 // ─── Méthode ──────────────────────────────────────────────────────────────
-chargerDemandesPausesEnAttente() {
-  this.PauseService.getPauses().subscribe({
-    next: (res: any) => {
-      // ✅ Uniquement les pauses "Autre raison" en attente
-      const raisonsPredefinies = [
-        'toilettes', 'pause café', 'pause déjeuner',
-        'pause prière', 'pause cigarette'
-      ];
+  chargerDemandesPausesEnAttente() {
+    const raisonsPredefinies = [
+      'toilettes', 'pause café', 'pause déjeuner', 'pause prière', 'pause cigarette'
+    ];
+    this.PauseService.getPauses().subscribe({
+      next: (res: any) => {
+        const toutes = res.data ?? [];
 
-      this.demandesPausesEnAttente = (res.data ?? []).filter((p: any) => {
-        const raison = p.raison?.toLowerCase() ?? '';
-        return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
-      }).length;
-    },
-    error: (err) => console.error('❌ Erreur compteur pauses:', err)
-  });
-}
+        // ✅ Stocker toutes les pauses pour le nettoyage socket
+        this.toutesLesPauses = toutes;
+
+        // ✅ Filtrer "Autre raison" en attente uniquement
+        this.pausesEnAttente = toutes.filter((p: any) => {
+          const raison = p.raison?.toLowerCase() ?? '';
+          return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
+        });
+
+        // ✅ Badge = nombre réel
+        this.demandesPausesEnAttente = this.pausesEnAttente.length;
+      },
+      error: (err) => console.error('❌ Pauses:', err)
+    });
+  }
+
+  // ✅ Utilisé dans le HTML pour le badge sidebar pauses
+  getPauseEnAttenteCount(): number {
+    return this.demandesPausesEnAttente;
+  }
 
 
 chargerDemandesEnAttente() {

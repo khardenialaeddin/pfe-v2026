@@ -31,6 +31,9 @@
       "relation": "manyToOne",
       "target": "api::journee.journee",
       "inversedBy": "pauses"
+    },
+    "dureeRetard": {
+      "type": "integer"
     }
   }
 }

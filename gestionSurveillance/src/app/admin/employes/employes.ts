@@ -65,8 +65,16 @@ export class Employes {
   demandesCongesEnAttente: number = 0;
   demandesPausesEnAttente: number = 0;
 
+  // ✅ Listes pour le nettoyage socket au pointage sortie
+  toutesLesPauses: any[] = [];
+  pausesEnAttente: any[] = [];
+
   private titleInterval: any;
   private alertSub!: Subscription;
+  private subscriptions: Subscription[] = [];
+
+  viewMode: 'cards' | 'table' = 'table';
+
 
   constructor(private PauseService:Pause,
     private CongeService:CongesService,
@@ -140,6 +148,29 @@ export class Employes {
       });
     });
 
+    /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
+   const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
+  this.ngZone.run(() => {                         
+    const idSortie  = data.employeId;
+    const journeeId = data.journeeId;
+    console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
+
+    const appartientEmploye = (pause: any) =>
+      (journeeId ? pause.journee?.id === journeeId : false) ||
+      Number(pause.journee?.employe?.id) === Number(idSortie) ||
+      pause.journee?.employe?.documentId === idSortie;
+
+    this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
+    this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
+
+    // ✅ Recalculer le badge
+    this.demandesPausesEnAttente = this.pausesEnAttente.length;
+
+    this.cdr.detectChanges(); 
+  });
+});
+this.subscriptions.push(subNettoyage);
+
        this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
         // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
         // (les callbacks Socket.IO s'exécutent hors zone par défaut)
@@ -187,6 +218,62 @@ export class Employes {
           });
         });
 
+        // ✅ Pause rapide démarrée → statut "En pause" en temps réel
+        this.subscriptions.push(
+          this.socketService.listenToNotifications('pause_rapide_debut').subscribe((data) => {
+            this.ngZone.run(() => {
+              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+              if (emp) {
+                emp.statut = 'En pause';
+                this.filterEmployes();
+                this.cdr.detectChanges();
+              }
+            });
+          })
+        );
+
+        // ✅ Pause approuvée (Autre raison) → statut "En pause" en temps réel
+        this.subscriptions.push(
+          this.socketService.listenToNotifications('pause_approuvee').subscribe((data) => {
+            this.ngZone.run(() => {
+              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+              if (emp) {
+                emp.statut = 'En pause';
+                this.filterEmployes();
+                this.cdr.detectChanges();
+              }
+            });
+          })
+        );
+
+        // ✅ Pause terminée → statut "Actif" en temps réel
+        this.subscriptions.push(
+          this.socketService.listenToNotifications('pause_fin').subscribe((data) => {
+            this.ngZone.run(() => {
+              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+              if (emp) {
+                emp.statut = 'Actif';
+                this.filterEmployes();
+                this.cdr.detectChanges();
+              }
+            });
+          })
+        );
+
+        // ✅ Pause refusée → statut reste "Actif" (annuler le En attente visuel si affiché)
+        this.subscriptions.push(
+          this.socketService.listenToNotifications('pause_refusee').subscribe((data) => {
+            this.ngZone.run(() => {
+              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+              if (emp && emp.statut === 'En pause') {
+                emp.statut = 'Actif';
+                this.filterEmployes();
+                this.cdr.detectChanges();
+              }
+            });
+          })
+        );
+
         this.chargerDemandesEnAttente();
     }
   }
@@ -198,23 +285,34 @@ export class Employes {
   }
 
   // ─── Méthode ──────────────────────────────────────────────────────────────
-chargerDemandesPausesEnAttente() {
-  this.PauseService.getPauses().subscribe({
-    next: (res: any) => {
-      // ✅ Uniquement les pauses "Autre raison" en attente
-      const raisonsPredefinies = [
-        'toilettes', 'pause café', 'pause déjeuner',
-        'pause prière', 'pause cigarette'
-      ];
+  chargerDemandesPausesEnAttente() {
+    const raisonsPredefinies = [
+      'toilettes', 'pause café', 'pause déjeuner', 'pause prière', 'pause cigarette'
+    ];
+    this.PauseService.getPauses().subscribe({
+      next: (res: any) => {
+        const toutes = res.data ?? [];
 
-      this.demandesPausesEnAttente = (res.data ?? []).filter((p: any) => {
-        const raison = p.raison?.toLowerCase() ?? '';
-        return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
-      }).length;
-    },
-    error: (err) => console.error('❌ Erreur compteur pauses:', err)
-  });
-}
+        // ✅ Stocker toutes les pauses pour le nettoyage socket
+        this.toutesLesPauses = toutes;
+
+        // ✅ Filtrer "Autre raison" en attente uniquement
+        this.pausesEnAttente = toutes.filter((p: any) => {
+          const raison = p.raison?.toLowerCase() ?? '';
+          return !raisonsPredefinies.includes(raison) && p.statut === 'En attente';
+        });
+
+        // ✅ Badge = nombre réel
+        this.demandesPausesEnAttente = this.pausesEnAttente.length;
+      },
+      error: (err) => console.error('❌ Pauses:', err)
+    });
+  }
+
+  // ✅ Utilisé dans le HTML pour le badge sidebar pauses
+  getPauseEnAttenteCount(): number {
+    return this.demandesPausesEnAttente;
+  }
 
 
   // Modifier loadEmployes — resynchroniser allEmployes aussi
@@ -327,6 +425,14 @@ chargerDemandesPausesEnAttente() {
     });
   }
 
+  getinitials(nom: string): string {
+    if (!nom) return '??';
+    return nom.split(' ')
+      .map((n: any) => n[0])
+      .join('')
+      .toUpperCase();
+  }
+
   // (optionnel) reset complet
   resetFilters(): void {
     this.searchTerm = '';
@@ -361,6 +467,15 @@ chargerDemandesPausesEnAttente() {
     this.message = '';
   }
 
+  private generateSecureSuffix(length: number = 4): string {
+  const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let result = '';
+  for (let i = 0; i < length; i++) {
+    result += characters.charAt(Math.floor(Math.random() * characters.length));
+  }
+  return result;
+}
+
 saveEmployee() {
     if (!this.nomComplet || !this.email || !this.phone) {
       this.message = "Veuillez remplir tous les champs obligatoires.";
@@ -382,7 +497,10 @@ saveEmployee() {
 
     this.message = "";
 
-    const generatedPassword = this.phone + "iowatch";
+  const phoneSuffix = this.phone.slice(-4); 
+  const randomKey = this.generateSecureSuffix(4);
+
+const generatedPassword = `${phoneSuffix}@iowatch${randomKey}`;
 
     const userPayload = {
       username: this.nomComplet.replace(/\s/g, '').toLowerCase(),

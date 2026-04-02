@@ -1,6 +1,6 @@
 import { CommonModule, formatDate, isPlatformBrowser } from '@angular/common';
 import { HttpClientModule } from '@angular/common/http';
-import { Component, Inject, PLATFORM_ID } from '@angular/core';
+import { Component, Inject, OnInit, PLATFORM_ID } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { EmployeService } from '../../Services/employe';
@@ -11,24 +11,23 @@ import { SocketService } from '../../Services2/socket-service';
 import { Chatbot } from '../../chatbot/chatbot';
 import { Journee } from '../../Services2/journee';
 import { Pause } from '../../Services2/pause';
-
+import { MessageService } from '../../Services2/message';
+import { NotifDrawer } from '../../notif-drawer/notif-drawer';
 
 @Component({
   selector: 'app-conges',
-  imports: [CommonModule, FormsModule, HttpClientModule,Chatbot],
+  imports: [CommonModule, FormsModule, HttpClientModule, Chatbot, NotifDrawer],
   templateUrl: './conges.html',
   styleUrl: './conges.css',
 })
-export class CongesEmp {
+export class CongesEmp implements OnInit {
 
+  user     : any = {};
+  employe  : any = {};
+  message  : string = '';
 
-  user: any = {};
-  employe: any = {};
-
-  message: string = '';
-
-  searchQuery: string = '';
-  activeFilter: string = 'Tous';
+  searchQuery  : string = '';
+  activeFilter : string = 'Tous';
   filteredConges: any[] = [];
 
   selectedFile: File | null = null;
@@ -36,91 +35,76 @@ export class CongesEmp {
   conges: any[] = [];
 
   displayModal: boolean = false;
-  type: string = '';
+  type    : string = '';
   datedebut: string = '';
-  motif: string = '';
-  datefin: string = '';
+  motif   : string = '';
+  datefin : string = '';
 
-  constructor(private PauseService:Pause,
-    private socketService: SocketService,private JourneeService:Journee,
-    private employeService: EmployeService, private congesService: CongesService,
-    private router: Router, @Inject(PLATFORM_ID) private platformId: Object
+  // ✅ Drawer notifications
+  drawerOpen  : boolean = false;
+  unreadCount : number  = 0;       // ✅ 0 par défaut, mis à jour par le drawer
 
+  // ✅ Logout guards
+  currentJournee  : any     = null;
+  pauseEnCours    : boolean = false;
+  showLogoutToast : boolean = false;
+  logoutMessage   : string  = '';
+  logoutBlocked   : boolean = false;
+
+  constructor(
+    private PauseService   : Pause,
+    private socketService  : SocketService,
+    private JourneeService : Journee,
+    private employeService : EmployeService,
+    private congesService  : CongesService,
+    private messageService : MessageService,
+    private router         : Router,
+    @Inject(PLATFORM_ID) private platformId: Object
   ) {
     if (isPlatformBrowser(this.platformId)) {
-      const userData = localStorage.getItem('user');
-      this.user = userData ? JSON.parse(userData) : null;
-      if (!this.user) {
-        this.router.navigate(['/login']);
-      }
+      const raw = localStorage.getItem('user');
+      this.user = raw ? JSON.parse(raw) : null;
+      if (!this.user) this.router.navigate(['/login']);
     }
   }
 
-  ToDashbord() { this.router.navigate(['/employe/dashboard']); }
+  // ─── Navigation ───────────────────────────────────────────────────────────
+  ToDashbord()  { this.router.navigate(['/employe/dashboard']); }
+  toPointages() { this.router.navigate(['/employe/pointage']);  }
+  toRapports()  { this.router.navigate(['/employe/rapport']);   }
 
-  toPointages() { this.router.navigate(['/employe/pointage']); }
-
-  toRapports() { this.router.navigate(['/employe/rapport']); }
-
-
-  ////////////////////////////////////////////log out///////////////////////////////////////////////// 
-  
-  currentJournee: any = null;
-  pauseEnCours: boolean = false;
-  showLogoutToast: boolean = false;
-  logoutMessage: string = '';
-  logoutBlocked: boolean = false;
-
-logout() {
-  if (!isPlatformBrowser(this.platformId)) return;
-
-  // Si aucune journée n'est commencée, on peut déconnecter directement
-  if (!this.currentJournee) {
-    this.executerLogout();
-    return;
+  getUserInitials(): string {
+    return (this.employe?.nomComplet ?? '')
+      .split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
   }
 
-  const journeeId = this.currentJournee.id;
+  // ─── Déconnexion ──────────────────────────────────────────────────────────
+  logout() {
+    if (!isPlatformBrowser(this.platformId)) return;
 
-  // On vérifie d'abord les pauses via le service
-  this.PauseService.getPausesByJournee(journeeId).subscribe({
-    next: (res: any) => {
-      const pauses = res.data || [];
-      const now = new Date();
+    if (!this.currentJournee) { this.executerLogout(); return; }
 
-      // 1️⃣ Vérification de la pause active
-      const pauseActive = pauses.find((p: any) => {
-        const attrs = p;
-        return attrs.statut === 'Approuvé' && new Date(attrs.dateFin) > now;
-      });
+    this.PauseService.getPausesByJournee(this.currentJournee.id).subscribe({
+      next: (res: any) => {
+        const now = new Date();
+        const pauseActive = (res.data ?? []).find((p: any) =>
+          p.statut === 'Approuvé' && new Date(p.dateFin) > now
+        );
+        if (pauseActive) { this.triggerToast('Terminez votre pause avant de vous déconnecter.'); return; }
 
-      if (pauseActive) {
-        this.triggerToast(' Terminez votre pause avant de vous déconnecter.');
-        return; // On arrête ici
-      }
+        const attrs = this.currentJournee.attributes ?? this.currentJournee;
+        if (!attrs.dateFin) { this.triggerToast('Pointez votre sortie avant de vous déconnecter.'); return; }
 
-      // 2️⃣ Vérification de la journée active (Pointage sortie)
-      // Attention : on vérifie les attributs de currentJournee
-      const journeeAttrs = this.currentJournee.attributes || this.currentJournee;
-      
-      if (!journeeAttrs.dateFin) {
-        this.triggerToast(' Pointez votre sortie avant de vous déconnecter.');
-        return; 
-      }
-
-      this.executerLogout();
-    },
-    error: (err) => {
-      console.error('Erreur lors de la vérification des pauses', err);
-      this.triggerToast('Erreur de vérification. Veuillez réessayer.');
-    }
-  });
-}
+        this.executerLogout();
+      },
+      error: () => this.triggerToast('Erreur de vérification. Veuillez réessayer.')
+    });
+  }
 
   triggerToast(msg: string) {
-    this.logoutMessage = msg;
+    this.logoutMessage   = msg;
     this.showLogoutToast = true;
-    setTimeout(() => this.showLogoutToast = false, 3500);
+    setTimeout(() => { this.showLogoutToast = false; }, 3500);
   }
 
   executerLogout() {
@@ -129,19 +113,15 @@ logout() {
     this.router.navigate(['/login']);
   }
 
-
-   //////////////////////////////////////// ng On Init ///////////////////////////////////////////////////
-
+  // ─── ngOnInit ─────────────────────────────────────────────────────────────
   ngOnInit() {
-    if (isPlatformBrowser(this.platformId)) {
-      const userData = localStorage.getItem('user');
-      this.user = userData ? JSON.parse(userData) : null;
-      if (!this.user) {
-        this.router.navigate(['/login']);
-      }
-      this.loadUserInfos();
+    if (!isPlatformBrowser(this.platformId)) return;
 
-    }
+    const raw = localStorage.getItem('user');
+    this.user = raw ? JSON.parse(raw) : null;
+    if (!this.user) { this.router.navigate(['/login']); return; }
+
+    this.loadUserInfos();
   }
 
   loadUserInfos() {
@@ -153,174 +133,128 @@ logout() {
           this.checkTodayStatus(this.employe.id);
         }
       },
-      error: (err) => console.error('Erreur employé:', err)
+      error: (err) => console.error('❌ Employé:', err)
     });
   }
 
   checkTodayStatus(employeId: number) {
-    const now = new Date();
-    // Format local YYYY-MM-DD pour éviter les décalages ISO
-    const today = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
-    
+    const now   = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     this.JourneeService.getTodayPointage(employeId, today).subscribe({
-      next: (res) => {
-        this.currentJournee = res;
-        console.log('Pointage actuel chargé:', this.currentJournee);
-      },
-      error: (err) => console.error('Erreur pointage:', err)
+      next: (res) => { this.currentJournee = res; },
+      error: (err) => console.error('❌ Pointage:', err)
     });
   }
 
-   fetchConges(id: number) {
+  fetchConges(id: number) {
     this.congesService.getCongesByEmploye(id).subscribe({
       next: (res: any) => {
-        console.log('Congés trouvés:', res);
         this.conges = res.data;
-        this.filteredConges = [...this.conges]; // initialiser
-      this.applyFilters(); // appliquer les filtres par défaut
+        this.filteredConges = [...this.conges];
+        this.applyFilters();
       },
-      error: (err) => {
-        console.error('Erreur lors de la récupération des congés:', err);
-      }
+      error: (err) => console.error('❌ Congés:', err)
     });
   }
 
-
-
-  showDialog() {
-    this.displayModal = true;
-  }
-
-  closeDialog() {
-    this.displayModal = false;
-    this.resetForm();
-  }
-
-  resetForm() {
-    this.type = '';
-    this.datedebut = '';
-    this.motif = '';
-    this.datefin = '';
-    this.selectedFile = null;
-    this.message = '';
-  }
+  // ─── Modal congé ──────────────────────────────────────────────────────────
+  showDialog()   { this.displayModal = true; }
+  closeDialog()  { this.displayModal = false; this.resetForm(); }
+  resetForm()    { this.type = ''; this.datedebut = ''; this.motif = ''; this.datefin = ''; this.selectedFile = null; this.message = ''; }
 
   closeDialogOnOverlay(event: MouseEvent) {
-    if ((event.target as HTMLElement).classList.contains('modal-overlay')) {
-      this.closeDialog();
-    }
+    if ((event.target as HTMLElement).classList.contains('modal-overlay')) this.closeDialog();
   }
 
+  onFileSelected(event: any) { this.selectedFile = event.target.files[0]; }
+
   saveConge() {
-    // 1. Contrôles de base
-    if (!this.employe?.type_conge) {
-      this.message = "❌ Erreur : Profil de congé introuvable.";
-      return;
-    }
-    if (!this.type) {
-      this.message = "⚠️ Veuillez sélectionner un type de congé.";
-      return;
-    }
-    if (!this.datedebut || !this.datefin) {
-      this.message = "⚠️ Veuillez sélectionner les dates.";
-      return;
-    }
+    if (!this.employe?.type_conge) { this.message = '❌ Profil de congé introuvable.'; return; }
+    if (!this.type)                 { this.message = '⚠️ Sélectionnez un type.'; return; }
+    if (!this.datedebut || !this.datefin) { this.message = '⚠️ Sélectionnez les dates.'; return; }
 
-    // 2. Calcul de la durée
     const debut = new Date(this.datedebut + 'T00:00:00');
-    const fin = new Date(this.datefin + 'T00:00:00');
-    if (fin < debut) {
-      this.message = "⚠️ La date de fin ne peut pas être antérieure au début.";
-      return;
-    }
-    const duree = Math.round((fin.getTime() - debut.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    const fin   = new Date(this.datefin   + 'T00:00:00');
+    if (fin < debut) { this.message = '⚠️ La date de fin ne peut pas être antérieure au début.'; return; }
 
-    // 3. Logique de bascule automatique
+    const duree = Math.round((fin.getTime() - debut.getTime()) / 86400000) + 1;
     let finalType = this.type;
-    if (this.type === 'maladie' && !this.selectedFile) {
-      finalType = 'paye';
-    }
+    if (this.type === 'maladie' && !this.selectedFile) finalType = 'paye';
 
-    // 4. Vérification prévisionnelle
     const nPaye = Number(this.employe.type_conge.paye);
-    const nMaladie = Number(this.employe.type_conge.maladie);
-
     if (finalType === 'paye' && duree > nPaye) {
-      this.message = `🚫 Solde payé insuffisant (${duree}j demandés, ${nPaye}j dispos).`;
-      return;
+      this.message = `🚫 Solde payé insuffisant (${duree}j demandés, ${nPaye}j dispos).`; return;
     }
 
-    // 5. Payload
-    this.message = "⏳ Envoi de votre demande...";
+    this.message = '⏳ Envoi de votre demande...';
 
     const dataPayload = {
-      type: finalType,
-      dateDebut: this.datedebut,
-      dateFin: this.datefin,
-      raison: this.motif || 'Demande de congé',
-      statut: 'En attente',
+      type      : finalType,
+      dateDebut : this.datedebut,
+      dateFin   : this.datefin,
+      raison    : this.motif || 'Demande de congé',
+      statut    : 'En attente',
       dateDemande: formatDate(new Date(), 'yyyy-MM-dd', 'en-US'),
-      employe: this.employe.id
+      employe   : this.employe.id
     };
 
-    // 6. Envoi : on crée d'abord le congé (JSON), puis on upload le justificatif si besoin
     this.congesService.createConge(dataPayload).pipe(
       switchMap((res) => {
         const congeId = res?.data?.id;
-
-        const notificationData = {
-          id: congeId,
-          documentId: res?.data?.documentId,
-          employeNom: this.employe.nomComplet || 'Un employé',
-          employeId: this.employe.id,
-          matricule: this.employe.matricule || '',
-          type: finalType,
-          duree: duree,
-          dateDebut: this.datedebut,
-          dateFin: this.datefin,
-          raison: this.motif || 'Demande de congé',
+        const notifData = {
+          id         : congeId,
+          documentId : res?.data?.documentId,
+          employeNom : this.employe.nomComplet || 'Un employé',
+          employeId  : this.employe.id,
+          matricule  : this.employe.matricule  || '',
+          type       : finalType, duree,
+          dateDebut  : this.datedebut,
+          dateFin    : this.datefin,
+          raison     : this.motif || 'Demande de congé',
         };
-
         if (finalType === 'maladie' && this.selectedFile && congeId) {
-          return this.congesService.uploadJustificatif(congeId, this.selectedFile).pipe(
-            map(() => notificationData)
-          );
+          return this.congesService.uploadJustificatif(congeId, this.selectedFile).pipe(map(() => notifData));
         }
-
-        return of(notificationData);
+        return of(notifData);
       })
     ).subscribe({
       next: (notifData) => {
         this.socketService.emitNotification('nouvelle_demande_conge', notifData);
         this.message = (finalType === 'paye' && this.type === 'maladie')
-          ? "✅ Enregistré en Congé Payé (justificatif manquant)."
-          : "✅ Demande envoyée avec succès !";
-
+          ? '✅ Enregistré en Congé Payé (justificatif manquant).'
+          : '✅ Demande envoyée avec succès !';
         this.loadUserInfos();
         this.selectedFile = null;
         setTimeout(() => this.closeDialog(), 1000);
       },
       error: (err) => {
-        console.error('Erreur Strapi:', err);
-        this.message = "❌ Erreur : " + (err.error?.error?.message || "L'envoi a échoué.");
+        this.message = '❌ Erreur : ' + (err.error?.error?.message || "L'envoi a échoué.");
       }
     });
   }
 
-  onFileSelected(event: any) {
-    this.selectedFile = event.target.files[0];
+  // ─── Statistiques ─────────────────────────────────────────────────────────
+  getEnAttenteCount()   : number { return this.conges?.filter(c => c.statut === 'En attente').length ?? 0; }
+  getApprouvesCount()   : number { return this.conges?.filter(c => c.statut === 'Approuvé').length   ?? 0; }
+  getJoursApprouvesCount(): number {
+    return (this.conges ?? []).filter(c => c.statut === 'Approuvé').reduce((acc, c) => {
+      return acc + Math.round((new Date(c.dateFin).getTime() - new Date(c.dateDebut).getTime()) / 86400000) + 1;
+    }, 0);
   }
 
- 
-
-
+  // ─── Utilitaires affichage ────────────────────────────────────────────────
+  getTypeEmoji(type: string): string { return '👤'; }
+  calculateDuration(d: string, f: string): number {
+    return Math.round((new Date(f).getTime() - new Date(d).getTime()) / 86400000) + 1;
+  }
+  getStatusClass(s: string) { if (s === 'Approuvé') return 'badge-success'; if (s === 'Réfusé') return 'badge-danger'; return 'badge-primary'; }
+  getStatusIcon(s: string)  { if (s === 'Approuvé') return 'bi bi-check-circle'; if (s === 'Réfusé') return 'bi bi-x-circle'; return 'bi bi-clock-history'; }
+  getStatusBorderClass(s: string) { if (s === 'Approuvé') return 'border-success'; if (s === 'Réfusé') return 'border-danger'; return 'border-pending'; }
   getMessageClass() {
     if (this.message.includes('✅') || this.message.includes('succès')) return 'msg-success';
-    if (this.message.includes('⚠️') || this.message.includes('🚫') || this.message.includes('Erreur') || this.message.includes('insuffisant')) return 'msg-error';
-    return 'msg-info'; // Pour le message "⏳ Traitement..."
+    if (this.message.includes('⚠️') || this.message.includes('🚫') || this.message.includes('Erreur')) return 'msg-error';
+    return 'msg-info';
   }
-
-  // Retourne l'icône Bootstrap selon le type
   getMessageIcon() {
     if (this.message.includes('✅')) return 'bi bi-check-circle-fill';
     if (this.message.includes('🚫') || this.message.includes('Erreur')) return 'bi bi-x-octagon-fill';
@@ -328,107 +262,32 @@ logout() {
     return 'bi bi-info-circle-fill';
   }
 
-//////////////////////////////////////////dashboard ///////////////////////////////////////////////////////
-
-  // Compte les demandes avec le statut 'En attente'
-  getEnAttenteCount(): number {
-    return this.conges ? this.conges.filter(c => c.statut === 'En attente').length : 0;
-  }
-
-  // Compte les demandes avec le statut 'Approuvé'
-  getApprouvesCount(): number {
-    return this.conges ? this.conges.filter(c => c.statut === 'Approuvé').length : 0;
-  }
-
-  // Calcule la somme des jours pour toutes les demandes approuvées
-  getJoursApprouvesCount(): number {
-    if (!this.conges) return 0;
-
-    return this.conges
-      .filter(c => c.statut === 'Approuvé')
-      .reduce((acc, c) => {
-        const debut = new Date(c.dateDebut);
-        const fin = new Date(c.dateFin);
-        const diff = Math.round((fin.getTime() - debut.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-        return acc + diff;
-      }, 0);
-  }
-
-  // Retourne l'emoji selon le type de congé
-  getTypeEmoji(type: string): string {
-    return '👤';
-  }
-
-  // Gère la couleur de la bordure gauche de la carte
-  getStatusBorderClass(statut: string): string {
-    switch (statut) {
-      case 'Approuvé': return 'border-success';
-      case 'Réfusé': return 'border-danger';
-      default: return 'border-pending';
+  // ─── Filtres ──────────────────────────────────────────────────────────────
+  applyFilters() {
+    let result = [...this.conges];
+    if (this.activeFilter !== 'Tous') {
+      const map: Record<string, string> = { 'En attente': 'En attente', 'Approuvés': 'Approuvé', 'Refusés': 'Réfusé' };
+      result = result.filter(c => c.statut === map[this.activeFilter]);
     }
+    if (this.searchQuery.trim()) {
+      const q = this.searchQuery.toLowerCase();
+      result = result.filter(c =>
+        c.type?.toLowerCase().includes(q) ||
+        c.raison?.toLowerCase().includes(q) ||
+        c.statut?.toLowerCase().includes(q)
+      );
+    }
+    this.filteredConges = result;
   }
 
-  // Fonctions déjà présentes mais vérifie la cohérence des noms
-  calculateDuration(debut: string, fin: string): number {
-    const d = new Date(debut);
-    const f = new Date(fin);
-    return Math.round((f.getTime() - d.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  }
-
-  getStatusClass(statut: string) {
-    if (statut === 'Approuvé') return 'badge-success';
-    if (statut === 'Réfusé') return 'badge-danger';
-    return 'badge-primary';
-  }
-
-  getStatusIcon(statut: string) {
-    if (statut === 'Approuvé') return 'bi bi-check-circle';
-    if (statut === 'Réfusé') return 'bi bi-x-circle';
-    return 'bi bi-clock-history';
-  }
-
-
- /////////////////////////////////////////// filtre et recherche /////////////////////////////////////////////
-
-
-  // Méthode principale de filtrage
-applyFilters() {
-  let result = [...this.conges];
-
-  // Filtre par statut
-  if (this.activeFilter !== 'Tous') {
-    const statutMap: { [key: string]: string } = {
-      'En attente': 'En attente',
-      'Approuvés': 'Approuvé',
-      'Refusés': 'Réfusé'
-    };
-    result = result.filter(c => c.statut === statutMap[this.activeFilter]);
-  }
-
-  // Filtre par recherche (type, raison, statut)
-  if (this.searchQuery.trim()) {
-    const q = this.searchQuery.toLowerCase().trim();
-    result = result.filter(c =>
-      c.type?.toLowerCase().includes(q) ||
-      c.raison?.toLowerCase().includes(q) ||
-      c.statut?.toLowerCase().includes(q)
-    );
-  }
-
-  this.filteredConges = result;
+  getCountForFilter(f: string): number {
+  if (f === 'Tous')       return this.conges.length;
+  if (f === 'En attente') return this.getEnAttenteCount();
+  if (f === 'Approuvés')  return this.getApprouvesCount();
+  if (f === 'Refusés')    return this.conges.filter(c => c.statut === 'Réfusé').length;
+  return 0;
 }
 
-// Changer le filtre actif
-setFilter(filter: string) {
-  this.activeFilter = filter;
-  this.applyFilters();
-}
-
-// Réagir à la saisie dans la barre de recherche
-onSearch(event: Event) {
-  this.searchQuery = (event.target as HTMLInputElement).value;
-  this.applyFilters();
-}
-
-
+  setFilter(filter: string) { this.activeFilter = filter; this.applyFilters(); }
+  onSearch(event: Event)    { this.searchQuery = (event.target as HTMLInputElement).value; this.applyFilters(); }
 }

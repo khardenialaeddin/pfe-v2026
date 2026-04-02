@@ -22,8 +22,8 @@
     min-height: 100vh;
   }
 
-  /* ─── Navbar ──────────────────────────────────────────── */
-.navbar {
+ /* ─── Navbar ──────────────────────────────────────────── */
+ .navbar {
   width: 100%;
   background: #ffffff;
   margin-bottom: 40px;
@@ -39,120 +39,302 @@
   z-index: 100;
 }
 
-/* ─── Brand ───────────────────────────────────────────── */
+/* ═══════════ BRANDING SECTION ═══════════ */
 .brand {
   display: flex;
   align-items: center;
-  gap: 14px;
-  text-decoration: none;
+  gap: 12px;
+  padding: 24px 16px;
+  /* Optionnel: border-bottom: 1px solid #f1f5f9; */
 }
 
+/* Container de l'icône */
 .brand-logo {
-  width: 42px;
+   width: 42px;
   height: 42px;
-  background: #0f172a;
-  border-radius: 12px;
+  background: #3a4bf0;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  color: #fff;
+  font-size: 20px;
   flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(99,102,241,.4);
+
 }
 
-.brand-logo img {
-  width: 72%;
-  height: 72%;
-  object-fit: contain;
-  filter: brightness(0) invert(1); /* ✅ logo blanc sur fond noir */
+.brand-logo i {
+  color: #ffffff;
+  font-size: 1.4rem;
 }
 
+/* Textes du Logo */
 .brand-titles {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   line-height: 1.2;
 }
 
 .brand-main {
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.4px;
+  color: #1e293b; /* Bleu ardoise foncé */
+  letter-spacing: -0.5px;
 }
 
 .brand-sub {
   font-size: 0.75rem;
-  font-weight: 500;
-  color: #94a3b8;
-  letter-spacing: 0.2px;
+  font-weight: 600;
+  color: #94a3b8; /* Gris bleuté */
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-top: 2px;
 }
 
-/* ─── Nav links ───────────────────────────────────────── */
+/* Petit effet au survol du bloc complet */
+.brand:hover .brand-logo {
+  transform: scale(1.05);
+  transition: transform 0.2s ease;
+} 
+
+/* ── Navigation centrée ── */
+.nav-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  background: #f6f7fb;
+  border: 1px solid #eaecf5;
+  border-radius: 12px;
+  padding: 6px;
+  gap: 6px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 16px;
-  border-radius: 10px;
-  font-size: 0.88rem;
+  padding: 7px 16px;
+  border-radius: 9px;
+  font-size: 13px;
   font-weight: 500;
-  color: #64748b;
+  color: #7c80a0;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: all .18s;
   white-space: nowrap;
   user-select: none;
 }
 
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.icon-container {
+  position: relative; /* Indispensable pour le placement du badge */
+  display: flex;
+  align-items: center;
+}
+
+.bi-file-earmark-text {
+  font-size: 1.2rem;
+  color: #555;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background-color: #e74c3c; /* Rouge moderne */
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2px;
+  border: 2px solid #ffffff; /* Pour que le badge "pop" sur l'icône */
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
 .nav-item i {
-  font-size: 0.85rem;
+  font-size: 13.5px;
   flex-shrink: 0;
 }
 
 .nav-item:hover {
-  background: #f8fafc;
-  color: #1e293b;
+  background: #ffffff;
+  color: #1c1e2b;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
 }
 
-/* ─── Item actif ──────────────────────────────────────── */
+/* Item actif */
 .nav-item.active {
-  background: #0f172a;
-  color: #ffffff;
+  background: #ffffff;
+  color: #4f62ee;
+  font-weight: 700;
+  box-shadow:
+    0 2px 8px rgba(79,98,238,.12),
+    0 0 0 1px #c7d2fe;
+}
+
+.nav-item.active i { color: #4f62ee; }
+
+/* ── Zone droite ── */
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Chip utilisateur */
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 10px;
+  border: 1.5px solid #eaecf5;
+  background: #f9fafb;
+  cursor: default;
+  transition: border-color .15s;
+}
+
+.user-chip:hover { border-color: #c7d2fe; }
+
+.user-av {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #4f62ee, #818cf8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.user-name {
+  font-size: 12.5px;
   font-weight: 600;
+  color: #1c1e2b;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.nav-item.active:hover {
-  background: #1e293b;
-  color: #ffffff;
+.user-role {
+  font-size: 10px;
+  color: #9099b5;
 }
 
-/* ─── Déconnexion ─────────────────────────────────────── */
-.nav-item:last-child {
+/* Bouton déconnexion */
+.logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 15px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1.5px solid #fecaca;
   color: #ef4444;
-  margin-left: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all .15s;
+  white-space: nowrap;
 }
 
-.nav-item:last-child:hover {
+.logout-btn i { font-size: 13px; }
+
+.logout-btn:hover {
   background: #fef2f2;
-  color: #dc2626;
+  border-color: #ef4444;
 }
 
-/* ─── Responsive ──────────────────────────────────────── */
-@media (max-width: 1024px) {
-  .navbar        { padding: 0 1.5rem; }
+
+.notif-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #f6f7fb;
+  border: 1.5px solid #eaecf5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7c80a0;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all .15s;
+  flex-shrink: 0;
+}
+
+.notif-btn:hover {
+  background: #eef0fd;
+  border-color: #c7d2fe;
+  color: #4f62ee;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 20px;
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+@keyframes ring {
+  0%, 100% { transform: rotate(0); }
+  20%       { transform: rotate(15deg); }
+  40%       { transform: rotate(-12deg); }
+  60%       { transform: rotate(8deg); }
+  80%       { transform: rotate(-5deg); }
+}
+
+.notif-btn.has-notif i {
+  animation: ring 1.2s ease-in-out;
+}
+
+
+/* ════════════════════════════════
+   RESPONSIVE
+════════════════════════════════ */
+@media (max-width: 1100px) {
+  .navbar        { padding: 0 20px; gap: 16px; }
   .nav-item span { display: none; }
 }
 
 @media (max-width: 768px) {
-  .brand-sub  { display: none; }
-  .nav-item   { padding: 8px 10px; font-size: 0; }
-  .nav-item i { font-size: 1rem; }
+  .nav-center    { display: none; }
+  .brand-name sup{ display: none; }
 }
+
 
 /****************************************************************************************************************/
 

@@ -1,6 +1,7 @@
 # ============================================================
 #   IOWatch Agent v3.0 — Interface graphique avec logs
 #   Fix complet : pause/reprend + journée active + int/str ID
+#   + agent_connecte avec statut correct pour Angular
 # ============================================================
 
 import time
@@ -13,7 +14,7 @@ import os
 import sys
 import tkinter as tk
 from tkinter import scrolledtext
-from datetime import datetime, timezone
+from datetime import datetime
 from PIL import Image
 
 # ─────────────────────────────────────────────────────────────
@@ -21,7 +22,6 @@ from PIL import Image
 # ─────────────────────────────────────────────────────────────
 STRAPI_URL  = "http://localhost:1337"
 SOCKET_URL  = "http://localhost:1337"
-STRAPI_TOKEN = os.getenv("STRAPI_TOKEN", "").strip()
 
 # ─────────────────────────────────────────────────────────────
 #   SEUILS — MODE TEST
@@ -29,7 +29,7 @@ STRAPI_TOKEN = os.getenv("STRAPI_TOKEN", "").strip()
 SCREENSHOT_INTERVAL = 15
 MOUSE_INTERVAL      = 15
 INACTIVITE_SEUIL    = 1
-SIMILARITE_SEUIL    = 98
+SIMILARITE_SEUIL    = 95
 
 # ─────────────────────────────────────────────────────────────
 #   ÉTAT GLOBAL
@@ -43,7 +43,6 @@ derniere_pos_souris       = None
 derniere_activite_time    = None
 alerte_inactivite_envoyee = False
 stop_event                = threading.Event()
-state_lock                = threading.Lock()
 
 # ─────────────────────────────────────────────────────────────
 #   INTERFACE GRAPHIQUE
@@ -52,6 +51,43 @@ root        = None
 log_widget  = None
 status_var  = None
 employe_var = None
+
+ 
+def fermer_application():
+    
+    global agent_actif, en_pause
+
+    # ✅ Bloquer si surveillance en cours
+    if agent_actif or en_pause:
+        ajouter_log("🚫 Fermeture interdite — surveillance en cours", "error")
+        ajouter_log("   → Pointez votre sortie avant de fermer l'agent", "warning")
+        if root:
+            root.after(0, lambda: root.lift())
+        return
+
+    # ✅ Aucune session → fermeture propre
+    ajouter_log("🔴 Fermeture de l'agent...", "warning")
+
+    try:
+        sio.emit("agent_statut", {
+            "employeId" : config.get("employeId"),
+            "employeNom": config.get("employeNom"),
+            "connecte"  : False,
+            "installe"  : True,
+            "actif"     : False,
+            "heure"     : datetime.now().strftime("%H:%M:%S")
+        })
+        time.sleep(0.3)
+        sio.disconnect()
+    except Exception:
+        pass
+
+    try:
+        root.destroy()
+    except Exception:
+        pass
+
+    os._exit(0)
 
 def creer_interface():
     global root, log_widget, status_var, employe_var
@@ -67,7 +103,6 @@ def creer_interface():
     y = (root.winfo_screenheight() // 2) - 260
     root.geometry(f"700x520+{x}+{y}")
 
-    # ── Header ─────────────────────────────────────────────
     frame_header = tk.Frame(root, bg="#0f172a", pady=12)
     frame_header.pack(fill="x", padx=20)
 
@@ -85,7 +120,6 @@ def creer_interface():
         fg="#f59e0b", bg="#0f172a"
     ).pack(side="right", padx=10)
 
-    # ── Info employé ────────────────────────────────────────
     frame_info = tk.Frame(root, bg="#1e293b", pady=8, padx=16)
     frame_info.pack(fill="x", padx=20, pady=(0, 8))
 
@@ -103,7 +137,6 @@ def creer_interface():
         fg="white", bg="#1e293b"
     ).pack(side="left", padx=8)
 
-    # ── Zone logs ───────────────────────────────────────────
     frame_logs = tk.Frame(root, bg="#0f172a")
     frame_logs.pack(fill="both", expand=True, padx=20, pady=(0, 8))
 
@@ -130,7 +163,6 @@ def creer_interface():
     log_widget.tag_config("alerte",  foreground="#f97316")
     log_widget.tag_config("pause",   foreground="#a855f7")
 
-    # ── Footer ──────────────────────────────────────────────
     frame_footer = tk.Frame(root, bg="#0f172a", pady=8)
     frame_footer.pack(fill="x", padx=20)
 
@@ -149,8 +181,7 @@ def creer_interface():
         command=vider_logs
     ).pack(side="right")
 
-    # ✅ Fermer = minimiser (pas quitter)
-    root.protocol("WM_DELETE_WINDOW", lambda: root.iconify())
+    root.protocol("WM_DELETE_WINDOW", fermer_application)
 
     ajouter_log("="*50, "info")
     ajouter_log("🛡️  IOWatch Agent v3.0 démarré", "success")
@@ -159,6 +190,12 @@ def creer_interface():
     ajouter_log(f"   Souris     : toutes les {MOUSE_INTERVAL}s", "info")
     ajouter_log(f"   Inactivité : {INACTIVITE_SEUIL} min", "info")
     ajouter_log("="*50, "info")
+
+
+
+
+
+
 
 def ajouter_log(message, type_log="info"):
     global log_widget, root
@@ -192,101 +229,86 @@ def update_employe(nom):
         root.after(0, lambda: employe_var.set(nom))
 
 # ─────────────────────────────────────────────────────────────
-#   ✅ HELPER — comparer IDs de façon sécurisée (int vs str)
+#   HELPER — comparer IDs (int vs str)
 # ─────────────────────────────────────────────────────────────
 def ids_egaux(id1, id2):
-    """Compare deux IDs même s'ils sont de types différents (int/str)"""
     try:
         return int(id1) == int(id2)
     except (TypeError, ValueError):
         return False
 
-def iso_utc(dt):
-    """Convertit une date locale en ISO UTC compatible Strapi."""
-    return dt.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-def get_strapi_headers():
-    headers = {}
-    if STRAPI_TOKEN:
-        headers["Authorization"] = f"Bearer {STRAPI_TOKEN}"
-    return headers
-
 # ─────────────────────────────────────────────────────────────
 #   VÉRIFIER JOURNÉE ACTIVE AU DÉMARRAGE
 # ─────────────────────────────────────────────────────────────
 def verifier_journee_active():
-    while True:
-        try:
-            ajouter_log("🔍 Vérification journée active...", "info")
+    try:
+        ajouter_log("🔍 Vérification journée active...", "info")
 
-            now_local = datetime.now().astimezone()
-            debut = iso_utc(now_local.replace(hour=0, minute=0, second=0, microsecond=0))
-            fin   = iso_utc(now_local.replace(hour=23, minute=59, second=59, microsecond=999000))
+        today = datetime.now().strftime("%Y-%m-%d")
+        debut = f"{today}T00:00:00.000Z"
+        fin   = f"{today}T23:59:59.000Z"
 
-            res = requests.get(
+        res = requests.get(
             f"{STRAPI_URL}/api/journees"
             f"?filters[dateDebut][$gte]={debut}"
             f"&filters[dateDebut][$lte]={fin}"
             f"&filters[dateFin][$null]=true"
             f"&populate=employe"
             f"&pagination[limit]=1",
-            headers=get_strapi_headers(),
             timeout=10
         )
 
-            if res.status_code != 200:
-                ajouter_log(f"⚠️ Impossible de vérifier : {res.status_code}", "warning")
-                update_status("⏳ En attente du pointage...", "#f59e0b")
-                return
-
-            response_json = res.json()
-            data = response_json.get("data", [])
-
-            if not data:
-                ajouter_log("ℹ️ Aucune journée active — en attente du pointage", "info")
-                update_status("⏳ En attente du pointage...", "#f59e0b")
-                return
-
-            journee    = data[0]
-            journee_id = journee.get("id")
-            employe_raw = journee.get("employe")
-
-            emp_id  = None
-            emp_nom = "Inconnu"
-
-            if isinstance(employe_raw, dict):
-                emp_id  = employe_raw.get("id")
-                emp_nom = employe_raw.get("nomComplet", "Inconnu")
-
-            if not emp_id or not journee_id:
-                ajouter_log("⚠️ Journée trouvée mais données incomplètes", "warning")
-                ajouter_log(f"   → employe_raw = {employe_raw}", "warning")
-                update_status("⏳ En attente du pointage...", "#f59e0b")
-                return
-
-            with state_lock:
-                if agent_actif or en_pause:
-                    ajouter_log("ℹ️ Journée active détectée mais agent déjà occupé", "info")
-                    return
-
-            ajouter_log(f"✅ Journée active — {emp_nom} (ID: {emp_id})", "success")
-            ajouter_log(f"   → Journée ID : {journee_id}", "info")
-            ajouter_log("▶️ Démarrage automatique...", "success")
-
-            threading.Thread(
-                target=charger_employe_et_demarrer,
-                args=(emp_id, journee_id),
-                daemon=True
-            ).start()
+        if res.status_code != 200:
+            ajouter_log(f"⚠️ Impossible de vérifier : {res.status_code}", "warning")
+            update_status("⏳ En attente du pointage...", "#f59e0b")
             return
 
-        except requests.exceptions.ConnectionError:
-            ajouter_log("❌ Strapi inaccessible — retry 10s", "error")
-            time.sleep(10)
-        except Exception as e:
-            ajouter_log(f"❌ Erreur vérification journée : {e}", "error")
+        response_json = res.json()
+        data = response_json.get("data", [])
+
+        if not data:
+            ajouter_log("ℹ️ Aucune journée active — en attente du pointage", "info")
             update_status("⏳ En attente du pointage...", "#f59e0b")
-        return
+            return
+
+        journee    = data[0]
+        journee_id = journee.get("id")
+
+        employe_raw = journee.get("employe")
+        emp_id  = None
+        emp_nom = "Inconnu"
+
+        if isinstance(employe_raw, dict):
+            emp_id  = employe_raw.get("id")
+            emp_nom = employe_raw.get("nomComplet", "Inconnu")
+            if emp_id is None and "data" in employe_raw:
+                inner   = employe_raw["data"] or {}
+                emp_id  = inner.get("id")
+                attrs   = inner.get("attributes", inner)
+                emp_nom = attrs.get("nomComplet", "Inconnu")
+
+        if not emp_id or not journee_id:
+            ajouter_log("⚠️ Journée trouvée mais données incomplètes", "warning")
+            ajouter_log(f"   → employe_raw = {employe_raw}", "warning")
+            update_status("⏳ En attente du pointage...", "#f59e0b")
+            return
+
+        ajouter_log(f"✅ Journée active — {emp_nom} (ID: {emp_id})", "success")
+        ajouter_log("▶️ Démarrage automatique...", "success")
+
+        threading.Thread(
+            target=charger_employe_et_demarrer,
+            args=(emp_id, journee_id),
+            daemon=True
+        ).start()
+
+    except requests.exceptions.ConnectionError:
+        ajouter_log("❌ Strapi inaccessible — retry 10s", "error")
+        time.sleep(10)
+        verifier_journee_active()
+    except Exception as e:
+        ajouter_log(f"❌ Erreur vérification journée : {e}", "error")
+        update_status("⏳ En attente du pointage...", "#f59e0b")
 
 # ─────────────────────────────────────────────────────────────
 #   SOCKET.IO
@@ -302,10 +324,22 @@ sio = socketio.Client(
 def connect():
     ajouter_log("🔌 Socket connecté au serveur", "success")
     update_status("🔌 Connecté — En attente du pointage", "#f59e0b")
+
+    # ✅ Émettre agent_statut avec connecte=True pour Angular
+    sio.emit("agent_statut", {
+        "connecte"  : True,
+        "connected" : True,
+        "statut"    : "connecte",
+        "installe"  : True,
+        "actif"     : False,
+        "heure"     : datetime.now().strftime("%H:%M:%S")
+    })
+
     sio.emit("agent_pret", {
-        "message": "Agent connecté",
+        "message": "Agent connecté — en attente du pointage",
         "heure"  : datetime.now().strftime("%H:%M:%S")
     })
+
     # ✅ Vérifier journée active dès connexion
     threading.Thread(target=verifier_journee_active, daemon=True).start()
 
@@ -314,7 +348,18 @@ def disconnect():
     ajouter_log("⚠️ Socket déconnecté — reconnexion...", "warning")
     update_status("⚠️ Déconnecté", "#ef4444")
 
-# ── Capture manuelle admin ─────────────────────────────────
+    # ✅ Informer Angular que l'agent est déconnecté
+    try:
+        sio.emit("agent_statut", {
+            "connecte" : False,
+            "connected": False,
+            "statut"   : "deconnecte",
+            "actif"    : False,
+            "heure"    : datetime.now().strftime("%H:%M:%S")
+        })
+    except Exception:
+        pass
+
 @sio.on("demande_capture")
 def on_demande_capture(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
@@ -334,77 +379,73 @@ def on_demande_capture(data):
         daemon=True
     ).start()
 
-# ── Pointage arrivée ───────────────────────────────────────
 @sio.on("demarrer_agent")
 def on_demarrer(data):
-    emp_id  = data.get("employeId")  if isinstance(data, dict) else None
-    j_id    = data.get("journeeId")  if isinstance(data, dict) else None
+    emp_id = data.get("employeId") if isinstance(data, dict) else None
+    j_id   = data.get("journeeId") if isinstance(data, dict) else None
 
     if not emp_id or not j_id:
         ajouter_log("⚠️ Signal reçu mais IDs manquants", "warning")
         return
 
-    # ✅ Afficher l'interface au premier plan
     if root:
         root.after(0, lambda: (root.deiconify(), root.lift()))
 
-    with state_lock:
-        if agent_actif or en_pause:
-            if ids_egaux(config.get("employeId"), emp_id):
-                ajouter_log("⚠️ Surveillance déjà active pour cet employé", "warning")
-            else:
-                ajouter_log("⚠️ Démarrage ignoré — une autre session est déjà en cours", "warning")
-            return
+    if agent_actif and ids_egaux(config.get("employeId"), emp_id):
+        ajouter_log("⚠️ Surveillance déjà active", "warning")
+        return
 
-    ajouter_log(f"▶️ Signal DÉMARRAGE reçu — emp: {emp_id} journée: {j_id}", "success")
+    ajouter_log(f"▶️ Signal DÉMARRAGE — emp: {emp_id} journée: {j_id}", "success")
     threading.Thread(
         target=charger_employe_et_demarrer,
         args=(emp_id, j_id),
         daemon=True
     ).start()
 
-# ── Pointage sortie ────────────────────────────────────────
 @sio.on("arreter_agent")
 def on_arreter(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
     if emp_id and not ids_egaux(emp_id, config.get("employeId")):
-        ajouter_log(f"⚠️ arreter ignoré — ID reçu: {emp_id} ≠ config: {config.get('employeId')}", "warning")
         return
     ajouter_log("⏹️ Signal ARRÊT reçu", "warning")
+    if root:
+        root.after(0, lambda: root.iconify())
     threading.Thread(target=arreter_surveillance, daemon=True).start()
 
-# ── Pause début ────────────────────────────────────────────
+@sio.on("show_console")
+def on_show_console(_data):
+    ajouter_log("🖥️ Affichage console demandé", "info")
+    if root:
+        root.after(0, lambda: (root.deiconify(), root.lift()))
+
 @sio.on("pause_debut")
 def on_pause_debut(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
-    ajouter_log(f"☕ pause_debut reçu — emp_id: {emp_id} | config: {config.get('employeId')}", "info")
+    ajouter_log(f"☕ pause_debut — emp: {emp_id} | config: {config.get('employeId')}", "info")
 
     if emp_id and not ids_egaux(emp_id, config.get("employeId")):
-        ajouter_log(f"⚠️ pause_debut ignoré — ID différent", "warning")
+        ajouter_log("⚠️ pause_debut ignoré — ID différent", "warning")
         return
-
     if not agent_actif:
-        ajouter_log("⚠️ pause_debut ignoré — agent déjà inactif", "warning")
+        ajouter_log("⚠️ pause_debut ignoré — agent inactif", "warning")
         return
 
-    ajouter_log("☕ Pause début — suspension surveillance", "pause")
+    ajouter_log("☕ Suspension surveillance — Pause", "pause")
     threading.Thread(target=suspendre_surveillance, daemon=True).start()
 
-# ── Pause fin ──────────────────────────────────────────────
 @sio.on("pause_fin")
 def on_pause_fin(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
-    ajouter_log(f"▶️ pause_fin reçu — emp_id: {emp_id} | config: {config.get('employeId')}", "info")
+    ajouter_log(f"▶️ pause_fin — emp: {emp_id} | config: {config.get('employeId')}", "info")
 
     if emp_id and not ids_egaux(emp_id, config.get("employeId")):
-        ajouter_log(f"⚠️ pause_fin ignoré — ID différent", "warning")
+        ajouter_log("⚠️ pause_fin ignoré — ID différent", "warning")
         return
-
     if not en_pause:
         ajouter_log("⚠️ pause_fin ignoré — pas en pause", "warning")
         return
 
-    ajouter_log("▶️ Pause fin — reprise surveillance", "success")
+    ajouter_log("▶️ Reprise surveillance — Retour pause", "success")
     threading.Thread(target=reprendre_surveillance, daemon=True).start()
 
 # ─────────────────────────────────────────────────────────────
@@ -416,17 +457,8 @@ def charger_employe_et_demarrer(emp_id, journee_id):
     try:
         ajouter_log(f"🔍 Chargement employé ID: {emp_id}...", "info")
 
-        with state_lock:
-            if agent_actif or en_pause:
-                if ids_egaux(config.get("employeId"), emp_id):
-                    ajouter_log("ℹ️ Chargement ignoré — employé déjà surveillé", "info")
-                else:
-                    ajouter_log("⚠️ Chargement ignoré — session active pour un autre employé", "warning")
-                return
-
         res = requests.get(
             f"{STRAPI_URL}/api/employes?filters[id][$eq]={emp_id}&populate=compte",
-            headers=get_strapi_headers(),
             timeout=10
         )
 
@@ -440,21 +472,14 @@ def charger_employe_et_demarrer(emp_id, journee_id):
             return
 
         employe = data[0]
-        nouveau_config = {
+        config = {
             "employeId"  : employe.get("id"),
             "documentId" : employe.get("documentId"),
             "employeNom" : employe.get("nomComplet"),
         }
-
-        with state_lock:
-            if agent_actif or en_pause:
-                ajouter_log("⚠️ Démarrage annulé — l'état a changé pendant le chargement", "warning")
-                return
-            config = nouveau_config
-            current_journee_id = journee_id
+        current_journee_id = journee_id
 
         ajouter_log(f"✅ Employé : {config['employeNom']} (ID: {config['employeId']})", "success")
-        ajouter_log(f"   → Journée ID : {current_journee_id}", "info")
         update_employe(f"{config['employeNom']} (ID: {config['employeId']})")
         demarrer_surveillance()
 
@@ -471,18 +496,17 @@ def demarrer_surveillance():
     global derniere_capture_pixels, derniere_pos_souris
     global derniere_activite_time, alerte_inactivite_envoyee
 
-    with state_lock:
-        if agent_actif:
-            ajouter_log("⚠️ Surveillance déjà active", "warning")
-            return
+    if agent_actif:
+        ajouter_log("⚠️ Surveillance déjà active", "warning")
+        return
 
-        agent_actif               = True
-        en_pause                  = False
-        stop_event                = threading.Event()
-        derniere_capture_pixels   = None
-        derniere_pos_souris       = None
-        derniere_activite_time    = datetime.now()
-        alerte_inactivite_envoyee = False
+    agent_actif               = True
+    en_pause                  = False
+    stop_event                = threading.Event()
+    derniere_capture_pixels   = None
+    derniere_pos_souris       = None
+    derniere_activite_time    = datetime.now()
+    alerte_inactivite_envoyee = False
 
     ajouter_log("="*45, "success")
     ajouter_log("▶️  SURVEILLANCE DÉMARRÉE", "success")
@@ -496,6 +520,9 @@ def demarrer_surveillance():
     sio.emit("agent_statut", {
         "employeId" : config.get("employeId"),
         "employeNom": config.get("employeNom"),
+        "connecte"  : True,
+        "connected" : True,
+        "installe"  : True,
         "actif"     : True,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
@@ -507,20 +534,18 @@ def demarrer_surveillance():
     threading.Thread(target=loop_souris, daemon=True).start()
 
 # ─────────────────────────────────────────────────────────────
-#   SURVEILLANCE — ARRÊTER (pointage sortie)
+#   SURVEILLANCE — ARRÊTER
 # ─────────────────────────────────────────────────────────────
 def arreter_surveillance():
     global agent_actif, config, en_pause, current_journee_id
 
-    with state_lock:
-        if not agent_actif and not en_pause:
-            ajouter_log("⚠️ Surveillance déjà inactive", "warning")
-            return
+    if not agent_actif and not en_pause:
+        return
 
-        agent_actif        = False
-        en_pause           = False
-        current_journee_id = None
-        stop_event.set()
+    agent_actif        = False
+    en_pause           = False
+    current_journee_id = None
+    stop_event.set()
 
     ajouter_log("="*45, "warning")
     ajouter_log("⏹️  SURVEILLANCE ARRÊTÉE", "warning")
@@ -534,30 +559,30 @@ def arreter_surveillance():
     sio.emit("agent_statut", {
         "employeId" : config.get("employeId"),
         "employeNom": config.get("employeNom"),
+        "connecte"  : True,
+        "connected" : True,
+        "installe"  : True,
         "actif"     : False,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
 
-    with state_lock:
-        config = {}
+    config = {}
 
 # ─────────────────────────────────────────────────────────────
-#   SURVEILLANCE — SUSPENDRE (pause employé)
+#   SURVEILLANCE — SUSPENDRE (pause)
 # ─────────────────────────────────────────────────────────────
 def suspendre_surveillance():
     global agent_actif, en_pause
 
-    with state_lock:
-        if not agent_actif:
-            ajouter_log("⚠️ Impossible de suspendre — agent déjà inactif", "warning")
-            return
+    if not agent_actif:
+        return
 
-        agent_actif = False
-        en_pause    = True
-        stop_event.set()
+    agent_actif = False
+    en_pause    = True
+    stop_event.set()
 
     ajouter_log("="*45, "pause")
-    ajouter_log("☕ SURVEILLANCE SUSPENDUE — Pause en cours", "pause")
+    ajouter_log("☕ SURVEILLANCE SUSPENDUE", "pause")
     ajouter_log(f"   Employé : {config.get('employeNom')}", "pause")
     ajouter_log("="*45, "pause")
 
@@ -566,38 +591,36 @@ def suspendre_surveillance():
     sio.emit("agent_statut", {
         "employeId" : config.get("employeId"),
         "employeNom": config.get("employeNom"),
+        "connecte"  : True,
+        "installe"  : True,
         "actif"     : False,
         "raison"    : "pause",
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
 
 # ─────────────────────────────────────────────────────────────
-#   SURVEILLANCE — REPRENDRE (retour de pause)
+#   SURVEILLANCE — REPRENDRE (retour pause)
 # ─────────────────────────────────────────────────────────────
 def reprendre_surveillance():
     global agent_actif, stop_event, en_pause
     global derniere_capture_pixels, derniere_pos_souris
     global derniere_activite_time, alerte_inactivite_envoyee
 
-    with state_lock:
-        if agent_actif:
-            ajouter_log("⚠️ Agent déjà actif", "warning")
-            return
+    if agent_actif:
+        return
+    if not en_pause:
+        return
 
-        if not en_pause:
-            ajouter_log("⚠️ Pas en pause — reprise ignorée", "warning")
-            return
-
-        agent_actif               = True
-        en_pause                  = False
-        stop_event                = threading.Event()
-        derniere_capture_pixels   = None
-        derniere_pos_souris       = None
-        derniere_activite_time    = datetime.now()
-        alerte_inactivite_envoyee = False
+    agent_actif               = True
+    en_pause                  = False
+    stop_event                = threading.Event()
+    derniere_capture_pixels   = None
+    derniere_pos_souris       = None
+    derniere_activite_time    = datetime.now()
+    alerte_inactivite_envoyee = False
 
     ajouter_log("="*45, "success")
-    ajouter_log("▶️ SURVEILLANCE REPRISE — Retour de pause", "success")
+    ajouter_log("▶️ SURVEILLANCE REPRISE", "success")
     ajouter_log(f"   Employé : {config.get('employeNom')}", "success")
     ajouter_log("="*45, "success")
 
@@ -606,6 +629,8 @@ def reprendre_surveillance():
     sio.emit("agent_statut", {
         "employeId" : config.get("employeId"),
         "employeNom": config.get("employeNom"),
+        "connecte"  : True,
+        "installe"  : True,
         "actif"     : True,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
@@ -617,7 +642,7 @@ def reprendre_surveillance():
     threading.Thread(target=loop_souris, daemon=True).start()
 
 # ─────────────────────────────────────────────────────────────
-#   BOUCLES THREADS
+#   BOUCLES
 # ─────────────────────────────────────────────────────────────
 def loop_screenshot():
     while not stop_event.wait(timeout=SCREENSHOT_INTERVAL):
@@ -652,7 +677,7 @@ def redimensionner(img, taille=(200, 150)):
     return img.resize(taille, Image.LANCZOS).convert("RGB")
 
 def prendre_screenshot(raison="auto"):
-    global derniere_capture_pixels
+    global derniere_capture_pixels, derniere_activite_time
     try:
         now            = datetime.now()
         ajouter_log(f"📸 Capture [{raison}] — {now.strftime('%H:%M:%S')}", "capture")
@@ -669,24 +694,25 @@ def prendre_screenshot(raison="auto"):
             if alerte_similarite:
                 ajouter_log(f"   → Similarité : {taux_similarite}% ⚠️ ALERTE", "alerte")
             else:
+                # ✅ Écran a changé → mettre à jour derniere_activite_time
+                derniere_activite_time = now
                 ajouter_log(f"   → Similarité : {taux_similarite}% ✅", "success")
         else:
             ajouter_log("   → Première capture", "info")
+            derniere_activite_time = now
 
         derniere_capture_pixels = pixels_actuels
 
         payload = {
-            "journee" : current_journee_id,
+            "journee"         : current_journee_id,
             "tauxSimilarite"  : taux_similarite,
             "alerteSimilarite": alerte_similarite,
             "raison"          : raison,
             "dateCapture"     : now.isoformat()
         }
 
-
         res = requests.post(
             f"{STRAPI_URL}/api/captures",
-            headers=get_strapi_headers(),
             json={"data": payload},
             timeout=10
         )
@@ -695,7 +721,7 @@ def prendre_screenshot(raison="auto"):
             capture_id = res.json().get("data", {}).get("id")
             ajouter_log(f"   ✅ Strapi OK — ID: {capture_id}", "success")
         else:
-            ajouter_log(f"   ❌ Erreur Strapi : {res.status_code} — {res.text[:100]}", "error")
+            ajouter_log(f"   ❌ Erreur Strapi : {res.status_code}", "error")
 
         sio.emit("capture_prise", {
             "employeId"       : config.get("employeId"),
@@ -733,7 +759,7 @@ def verifier_souris():
             if derniere_pos_souris is not None:
                 ajouter_log(f"🖱️ Souris bougée → ({x}, {y})", "info")
             derniere_pos_souris       = (x, y)
-            derniere_activite_time    = now
+            derniere_activite_time    = now   # ✅ mise à jour activité
             alerte_inactivite_envoyee = False
             envoyer_souris(x, y, inactive=False, duree=0)
         else:
@@ -757,37 +783,30 @@ def verifier_souris():
 
 def envoyer_souris(x, y, inactive, duree):
     try:
-        now = datetime.now()
         sw, sh = pyautogui.size()
         x_pct  = round((x / sw) * 100)
         y_pct  = round((y / sh) * 100)
 
         payload = {
+            "journee"        : current_journee_id,
             "positionX"      : x,
             "positionY"      : y,
             "inactive"       : inactive,
             "dureeInactivite": duree,
-            "timestamp"      : now.isoformat()
+            "timestamp"      : datetime.now().isoformat()
         }
 
-        if current_journee_id:
-            payload["journee"] = current_journee_id
-
-        sauvegarde_ok = False
-        activite_id = None
         res = requests.post(
             f"{STRAPI_URL}/api/souris-activities",
-            headers=get_strapi_headers(),
             json={"data": payload},
             timeout=10
         )
 
         if res.status_code in [200, 201]:
-            sauvegarde_ok = True
-            activite_id = res.json().get("data", {}).get("id")
-            ajouter_log(f"✅ Activité souris enregistrée — ID: {activite_id}", "success")
+            souris_id = res.json().get("data", {}).get("id")
+            ajouter_log(f"   ✅ Strapi OK — ID: {souris_id}", "success")
         else:
-            ajouter_log(f"❌ Erreur souris Strapi : {res.status_code} — {res.text[:150]}", "error")
+            ajouter_log(f"   ❌ Erreur Strapi : {res.status_code}", "error")
 
         sio.emit("activite_souris", {
             "employeId" : config.get("employeId"),
@@ -795,13 +814,12 @@ def envoyer_souris(x, y, inactive, duree):
             "x": x, "y": y,
             "x_pct": x_pct, "y_pct": y_pct,
             "inactive": inactive, "duree": duree,
-            "heure": now.strftime("%H:%M:%S"),
-            "sauvegardeOk": sauvegarde_ok,
-            "activiteId": activite_id
+            "heure": datetime.now().strftime("%H:%M:%S")
         })
 
-    except Exception as e:
-        ajouter_log(f"❌ Erreur envoi souris : {e}", "error")
+
+    except Exception:
+        pass
 
 # ─────────────────────────────────────────────────────────────
 #   ALERTES
@@ -809,32 +827,29 @@ def envoyer_souris(x, y, inactive, duree):
 def creer_alerte(type_alerte, message, valeur):
     try:
         now = datetime.now()
+        # On log le début de la création
+        ajouter_log(f"🚨 Création Alerte [{type_alerte}] — {now.strftime('%H:%M:%S')}", "alerte")
+
         payload = {
+            "journee"  : current_journee_id,
             "type"     : type_alerte,
             "message"  : message,
             "valeur"   : valeur,
-            "Lu"       : False,
+            "Lu"       : False, 
             "timestamp": now.isoformat()
         }
 
-        if current_journee_id:
-            payload["journee"] = current_journee_id
-
-        sauvegarde_ok = False
-        alerte_id = None
         res = requests.post(
             f"{STRAPI_URL}/api/alertes",
-            headers=get_strapi_headers(),
             json={"data": payload},
             timeout=10
         )
 
         if res.status_code in [200, 201]:
-            sauvegarde_ok = True
             alerte_id = res.json().get("data", {}).get("id")
-            ajouter_log(f"🚨 Alerte enregistrée — ID: {alerte_id} | [{type_alerte}] {message}", "alerte")
+            ajouter_log(f"   ✅ Strapi Alerte OK — ID: {alerte_id}", "success")
         else:
-            ajouter_log(f"❌ Erreur alerte Strapi : {res.status_code} — {res.text[:150]}", "error")
+            ajouter_log(f"   ❌ Erreur Strapi Alerte : {res.status_code} - {res.text}", "error")
 
         sio.emit("nouvelle_alerte", {
             "employeId" : config.get("employeId"),
@@ -843,28 +858,27 @@ def creer_alerte(type_alerte, message, valeur):
             "message"   : message,
             "valeur"    : valeur,
             "heure"     : now.strftime("%H:%M:%S"),
-            "date"      : now.strftime("%d/%m/%Y"),
-            "sauvegardeOk": sauvegarde_ok,
-            "alerteId": alerte_id
+            "date"      : now.strftime("%d/%m/%Y")
         })
-
-        if not sauvegarde_ok:
-            ajouter_log(f"🚨 Alerte temps réel envoyée sans sauvegarde base | [{type_alerte}] {message}", "warning")
+        
     except Exception as e:
-        ajouter_log(f"❌ Erreur alerte : {e}", "error")
+        ajouter_log(f"   ❌ Erreur alerte : {e}", "error")
 
 # ─────────────────────────────────────────────────────────────
 #   CONNEXION SOCKET
 # ─────────────────────────────────────────────────────────────
 def connecter_socket():
+    delay = 5
     while True:
         try:
-            ajouter_log(f"🔌 Connexion → {SOCKET_URL}", "info")
+            ajouter_log(f"🔌 Connexion socket → {SOCKET_URL}", "info")
             sio.connect(SOCKET_URL, transports=["websocket", "polling"])
+            delay = 5  # reset après succès
             break
         except Exception as e:
-            ajouter_log(f"⚠️ Échec : {e} — retry 10s", "warning")
-            time.sleep(10)
+            ajouter_log(f"⚠️ Échec socket : {e} — retry dans {delay}s", "warning")
+            time.sleep(delay)
+            delay = min(delay * 2, 60)
 
 # ─────────────────────────────────────────────────────────────
 #   MAIN
@@ -872,7 +886,10 @@ def connecter_socket():
 def main():
     creer_interface()
     threading.Thread(target=connecter_socket, daemon=True).start()
-    root.mainloop()
-
+    try:
+        root.mainloop()
+    except KeyboardInterrupt:
+        ajouter_log("🛑 Arrêt manuel", "warning")
+ 
 if __name__ == "__main__":
     main()

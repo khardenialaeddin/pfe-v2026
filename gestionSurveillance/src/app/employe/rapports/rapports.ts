@@ -9,11 +9,13 @@ import { Journee } from '../../Services2/journee';
 import { Affectation } from '../../Services/affectation';
 import { Chatbot } from '../../chatbot/chatbot';
 import { Pause } from '../../Services2/pause';
+import { NotifDrawer } from '../../notif-drawer/notif-drawer';
+
 
 
 @Component({
   selector: 'app-rapports',
-  imports: [CommonModule,FormsModule,Chatbot],
+  imports: [CommonModule,FormsModule,Chatbot,NotifDrawer],
   templateUrl: './rapports.html',
   styleUrl: './rapports.css',
 })
@@ -47,6 +49,9 @@ export class Rapports {
   selectedProjet:  string = '';
   moisDisponibles: any[]  = [];
   projetsDisponibles: any[] = [];
+  drawerOpen  : boolean = false;
+  unreadCount : number  = 0;
+
 
   constructor(private PauseService:Pause,
     private AffectationService:Affectation,
@@ -154,6 +159,11 @@ logout() {
       });
     }
   }
+
+  getUserInitials(): string {
+  return (this.employe?.nomComplet ?? '')
+    .split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
+}
 
    checkTodayStatus(employeId: number) {
     const now = new Date();
@@ -414,9 +424,6 @@ chargerJourneesSansRapport() {
     next: (res: any) => {
       const journees = res.data ?? [];
 
-      // ✅ Garder seulement :
-      // - journées avec dateFin (journée terminée)
-      // - sans rapport déjà soumis
       this.journeesSansRapport = journees
         .filter((j: any) => j.dateFin !== null && j.rapport === null)
         .sort((a: any, b: any) =>

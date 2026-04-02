@@ -1,5 +1,6 @@
 <div class="cal-wrapper">
 
+  <!-- ── GAUCHE : calendrier ─────────────────────────────────────────────── -->
   <div class="cal-left">
 
     <div class="cal-nav">
@@ -21,27 +22,47 @@
              [class.selected]="isSelected(date)"
              [class.present]="getStatutJour(date) === 'present'"
              [class.retard]="getStatutJour(date) === 'retard'"
+             [class.absent]="getStatutJour(date) === 'absent'"
              [class.weekend]="getStatutJour(date) === 'weekend'"
              [class.conge]="getStatutJour(date) === 'conge'"
+             [class.future]="getStatutJour(date) === 'future'"
              [class.inaccessible]="isJourInaccessible(date)"
              (click)="selectDate(date)">
           <span *ngIf="date">{{ date.getDate() }}</span>
-          <span class="dot" *ngIf="getJourneeParDate(date)">•</span>
         </div>
       </ng-container>
     </div>
 
+    <!-- Légende -->
     <div class="cal-legend">
-      <span class="legend-item"><span class="legend-dot present"></span> Présent</span>
-      <span class="legend-item"><span class="legend-dot retard"></span> Retard</span>
-      <span class="legend-item"><span class="legend-dot absent"></span> Absent</span>
-      <span class="legend-item"><span class="legend-dot conge"></span> Congé</span>
-      <span class="legend-item"><span class="legend-dot today"></span> Aujourd'hui</span>
+      <span class="legend-item"><span class="legend-dot present"></span>Présent</span>
+      <span class="legend-item"><span class="legend-dot retard"></span>Retard</span>
+      <span class="legend-item"><span class="legend-dot absent"></span>Absent</span>
+      <span class="legend-item"><span class="legend-dot conge"></span>Congé / Weekend</span>
+      <span class="legend-item"><span class="legend-dot today"></span>Aujourd'hui</span>
+    </div>
+
+    <!-- ✅ Stats du mois -->
+    <div class="mois-stats">
+      <div class="mois-stat">
+        <span class="mois-stat-val">{{ getStatsMois().presences }}</span>
+        <span class="mois-stat-lbl">Présences</span>
+      </div>
+      <div class="mois-stat">
+        <span class="mois-stat-val retard-val">{{ getStatsMois().retards }}</span>
+        <span class="mois-stat-lbl">Retards</span>
+      </div>
+      <div class="mois-stat">
+        <span class="mois-stat-val absent-val">{{ getStatsMois().absences }}</span>
+        <span class="mois-stat-lbl">Absences</span>
+      </div>
     </div>
 
   </div>
 
+  <!-- ── DROITE : détail du jour ─────────────────────────────────────────── -->
   <div class="cal-right">
+
     <ng-container *ngIf="selectedDate; else noSelection">
 
       <div class="detail-header">
@@ -49,52 +70,91 @@
         <span class="detail-date">{{ formatDateSelectionnee() }}</span>
       </div>
 
-      <div class="statut-badge" [ngClass]="{
-        'present': statutLabel === 'Présent',
-        'retard': statutLabel === 'Retard',
-        'absent': statutLabel === 'Absent'
-      }">
-        <span class="statut-icon">
-          <i class="bi" [ngClass]="{
-            'bi-check-circle-fill': statutLabel === 'Présent',
-            'bi-clock-fill': statutLabel === 'Retard',
-            'bi-x-circle-fill': statutLabel === 'Absent'
-          }"></i>
-        </span>
+      <div class="statut-badge"
+           [class.badge-present]="statutLabel === 'Présent'"
+           [class.badge-retard]="statutLabel === 'Retard'"
+           [class.badge-absent]="statutLabel === 'Absent'">
+        <i class="bi"
+           [class.bi-check-circle-fill]="statutLabel === 'Présent'"
+           [class.bi-clock-fill]="statutLabel === 'Retard'"
+           [class.bi-x-circle-fill]="statutLabel === 'Absent'">
+        </i>
         {{ statutLabel }}
       </div>
 
       <ng-container *ngIf="selectedJournee; else absentDetail">
 
-        <div class="detail-row">
-          <span class="detail-icon"><i class="bi bi-clock"></i> Arrivée</span>
-          <span class="detail-val">{{ formatHeure(selectedJournee.dateDebut) }}</span>
+        <!-- Arrivée / Départ -->
+        <div class="detail-section">
+          <div class="detail-row">
+            <span class="detail-icon"><i class="bi bi-box-arrow-in-right"></i> Arrivée</span>
+            <span class="detail-val">{{ formatHeure(selectedJournee.dateDebut) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-icon"><i class="bi bi-box-arrow-right"></i> Départ</span>
+            <span class="detail-val">
+              {{ selectedJournee.dateFin ? formatHeure(selectedJournee.dateFin) : '—' }}
+              <span class="en-cours-badge" *ngIf="!selectedJournee.dateFin">En cours</span>
+            </span>
+          </div>
         </div>
 
-        <div class="detail-row">
-          <span class="detail-icon"><i class="bi bi-box-arrow-right"></i> Départ</span>
-          <span class="detail-val">{{ selectedJournee.dateFin ? formatHeure(selectedJournee.dateFin) : 'En cours' }}</span>
+        <!-- ✅ Heures brutes vs nettes -->
+        <div class="heures-section">
+          <div class="heures-card">
+            <span class="heures-label">Brutes</span>
+            <span class="heures-val">{{ getHeuresTotalesBrutes() }}</span>
+          </div>
+          <div class="heures-sep"></div>
+          <div class="heures-card">
+            <span class="heures-label">Nettes</span>
+            <span class="heures-val net-val">{{ getHeuresNettes() }}</span>
+            <span class="heures-sub" *ngIf="getMinutesPauses() > 0">
+              − {{ getMinutesPauses() }} min pause
+            </span>
+          </div>
         </div>
 
-        <div class="detail-row">
-          <span class="detail-icon"><i class="bi bi-hourglass-split"></i> Heures totales</span>
-          <span class="detail-val">{{ getHeuresTotales() }}</span>
-        </div>
+        <!-- ✅ Pauses détaillées -->
+       <ng-container *ngIf="getApprovedPauses().length > 0">
+            <div class="pauses-title">
+              <i class="bi bi-cup-hot"></i>
+              Pauses ({{ getApprovedPauses().length }})
+            </div>
 
-        <ng-container *ngIf="getApprovedPauses().length > 0">
-        <div class="pauses-title">
-          <i class="bi bi-cup-hot"></i> Pauses ({{ getApprovedPauses().length }})
-        </div>
-        <div class="pause-row" *ngFor="let pause of getApprovedPauses()">
-          <span>{{ formatHeure(pause.DateDebut) }} - {{ formatHeure(pause.dateFin) }}</span>
-          <span class="pause-duree">{{ calculerDureePause(pause.DateDebut, pause.dateFin) }}</span>
-        </div>
-</ng-container>
+            <div class="pauses-scroll-container">
+              <div class="pause-row"
+                  *ngFor="let pause of getApprovedPauses()"
+                  [class.pause-retard]="estPauseEnRetard(pause)">
+                <div class="pause-left">
+                  <span class="pause-horaire">
+                    {{ formatHeure(pause.DateDebut) }} → {{ formatHeure(pause.dateFin) }}
+                  </span>
+                  <span class="pause-raison">{{ pause.raison }}</span>
+                </div>
+                <div class="pause-right">
+                  <span class="pause-duree">{{ calculerDureePause(pause.DateDebut, pause.dateFin) }}</span>
+                  <span class="pause-retard-badge" *ngIf="estPauseEnRetard(pause)">
+                    <i class="bi bi-exclamation-triangle-fill"></i> Retard +{{ pause.dureeRetard }} min
+                  </span>
+                  <span class="pause-ok-badge" *ngIf="!estPauseEnRetard(pause)">
+                    <i class="bi bi-check-circle-fill"></i> À temps
+                  </span>
+                </div>
+              </div>
+            </div>
+          </ng-container>
 
+          <div class="no-pause-msg" *ngIf="getApprovedPauses().length === 0">
+            <i class="bi bi-cup"></i> Aucune pause ce jour
+          </div>
       </ng-container>
 
       <ng-template #absentDetail>
-        <div class="absent-msg">Aucun pointage enregistré pour ce jour.</div>
+        <div class="absent-msg">
+          <i class="bi bi-calendar-x"></i>
+          Aucun pointage enregistré pour ce jour.
+        </div>
       </ng-template>
 
     </ng-container>
@@ -105,6 +165,7 @@
         <p>Sélectionnez un jour pour voir les détails</p>
       </div>
     </ng-template>
+
   </div>
 
 </div>

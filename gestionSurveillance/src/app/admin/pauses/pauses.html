@@ -9,7 +9,7 @@
           IOWATCH <span>Admin Panel</span>
         </div>
       </div>
-      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
+      <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
     </div>
 
     <nav class="sidebar-nav">
@@ -73,12 +73,20 @@
       </ul>
     </nav>
 
-    <div class="sidebar-footer">
-      <a class="logout-btn" (click)="logout()">
-        <i class="bi bi-box-arrow-right"></i>
-        <span>Déconnexion</span>
-      </a>
+   <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name">{{ this.user.username }}</div>
+        <div class="sidebar-user-role">Administrateur - Accès complet</div>
+      </div>
     </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      <span>Déconnexion</span>
+    </button>
+  </div>
+  
   </aside>
 
   <!-- ════════════════════════════════════════ MAIN CONTENT ═══════════════════════════════════════════ -->
@@ -243,49 +251,73 @@
         </div>
       </div>
 
-      <!------------------------------ Récapitulatif par employé --------------------------------->
-      <div class="stats-card">
-        <h3>Récapitulatif des demandes</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Employé</th>
-              <th>Total</th>
-              <th>En attente</th>
-              <th>Approuvées</th>
-              <th>Refusées</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let emp of recapParEmploye">
-              <td>
-                <div class="recap-employee">
-                  <div class="avatar avatar-sm">{{ emp.initiales }}</div>
-                  <span>{{ emp.nomComplet }}</span>
-                </div>
-              </td>
-              <td>{{ emp.total }}</td>
-              <td>
-                <span class="recap-badge badge-attente-sm" *ngIf="emp.enAttente > 0">{{ emp.enAttente }}</span>
-                <span *ngIf="emp.enAttente === 0" style="color:#c8cee0">—</span>
-              </td>
-              <td>
-                <span class="recap-badge badge-approuve-sm" *ngIf="emp.approuvees > 0">{{ emp.approuvees }}</span>
-                <span *ngIf="emp.approuvees === 0" style="color:#c8cee0">—</span>
-              </td>
-              <td>
-                <span class="recap-badge badge-refuse-sm" *ngIf="emp.refusees > 0">{{ emp.refusees }}</span>
-                <span *ngIf="emp.refusees === 0" style="color:#c8cee0">—</span>
-              </td>
-            </tr>
-            <tr *ngIf="recapParEmploye.length === 0">
-              <td colspan="5" style="text-align:center; color:#9099b5; padding: 24px;">
-                Aucune donnée disponible
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+     <!------------------------------ Récapitulatif par employé --------------------------------->
+              <div class="stats-card">
+                <h3>Récapitulatif des demandes</h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Employé</th>
+                      <th>État</th>
+                      <th>Total</th>
+                      <th>En attente</th>
+                      <th>Approuvées</th>
+                      <th>Refusées</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let emp of recapParEmploye">
+
+                      <!-- Employé -->
+                      <td>
+                        <div class="recap-employee">
+                          <div class="avatar avatar-sm">{{ emp.initiales }}</div>
+                          <span>{{ emp.nomComplet }}</span>
+                        </div>
+                      </td>
+
+                      <!-- ✅ État pause -->
+                      <td>
+                        <div class="etat-pause" *ngIf="estEnPause(emp.employeId)">
+                          <span class="pause-dot-anim"></span>
+                          <div class="etat-texte">
+                            <span class="etat-label-pause">En pause</span>
+                            <span class="etat-detail">
+                              {{ getTempsRestant(getPauseActive(emp.employeId).dateFin) }} ·
+                              {{ getPauseActive(emp.employeId).raison }}
+                            </span>
+                          </div>
+                        </div>
+                        <div class="etat-dispo" *ngIf="!estEnPause(emp.employeId)">
+                          <span class="dispo-dot"></span>
+                          <span class="etat-label-dispo">Disponible</span>
+                        </div>
+                      </td>
+
+                      <!-- Compteurs -->
+                      <td>{{ emp.total }}</td>
+                      <td>
+                        <span class="recap-badge badge-attente-sm" *ngIf="emp.enAttente > 0">{{ emp.enAttente }}</span>
+                        <span *ngIf="emp.enAttente === 0" style="color:#c8cee0">—</span>
+                      </td>
+                      <td>
+                        <span class="recap-badge badge-approuve-sm" *ngIf="emp.approuvees > 0">{{ emp.approuvees }}</span>
+                        <span *ngIf="emp.approuvees === 0" style="color:#c8cee0">—</span>
+                      </td>
+                      <td>
+                        <span class="recap-badge badge-refuse-sm" *ngIf="emp.refusees > 0">{{ emp.refusees }}</span>
+                        <span *ngIf="emp.refusees === 0" style="color:#c8cee0">—</span>
+                      </td>
+
+                    </tr>
+                    <tr *ngIf="recapParEmploye.length === 0">
+                      <td colspan="6" style="text-align:center; color:#9099b5; padding:24px;">
+                        Aucune donnée disponible
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
 
     </ng-container>
 

@@ -46,4 +46,12 @@ export class Dashbord {
     }
   }
 
+   getinitials(nom: string): string {
+    if (!nom) return '??';
+    return nom.split(' ')
+      .map((n: any) => n[0])
+      .join('')
+      .toUpperCase();
+  }
+  
 }

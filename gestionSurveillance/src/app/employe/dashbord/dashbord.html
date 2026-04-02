@@ -9,25 +9,61 @@
 <body>
 
   <header class="navbar">
-    <div class="brand">
-      <div class="brand-logo">
-        <img src="assets/images/logo.png" alt="RemoteWatch Logo">
-      </div>
-      <div class="brand-titles">
-        <span class="brand-main">RemoteWatch</span>
-        <span class="brand-sub">Espace Employé</span>
-      </div>
+  <div class="brand">
+    <div class="brand-logo">
+      <i class="bi bi-eye-fill"></i>
     </div>
+    <div class="brand-titles">
+      <span class="brand-main">IOWATCH</span>
+      <span class="brand-sub">Espace Employé</span>
+    </div>
+  </div>
+
+  <div class="nav-center">
     <div class="nav-links">
-      <span class="nav-item active"><i class="fa-solid fa-house"></i>Tableau de bord</span>
-      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointages</span>
-      <span class="nav-item" (click)="toRapports()"><i class="fa-solid fa-file-alt"></i>Rapports</span>
-      <span class="nav-item" (click)="ToConges()"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
-      <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+      <span class="nav-item active">
+        <i class="bi bi-columns-gap"></i>Tableau de bord
+      </span>
+      <span class="nav-item" (click)="toPointages()">
+        <i class="bi bi-clock"></i>Pointages
+      </span>
+      <span class="nav-item" (click)="toRapports()">
+        <i class="bi bi-file-earmark-text"></i>Rapports
+        
+      </span>
+      <span class="nav-item" (click)="ToConges()">
+        <i class="bi bi-calendar-event"></i>Demandes de congés
+      </span>
     </div>
-  </header>
+  </div>
+
+  <div class="nav-right">
+    <div class="notif-btn" [class.has-notif]="unreadCount > 0" (click)="drawerOpen = true">
+      <i class="bi bi-bell"></i>
+      <span class="notif-badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
+    </div>
+    <div class="user-chip">
+      <div class="user-av">{{ getUserInitials() }}</div>
+      <div>
+        <div class="user-name">{{ employe?.nomComplet }}</div>
+        <div class="user-role">{{ employe?.poste }}</div>
+      </div>
+    </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>Déconnexion
+    </button>
+  </div>
+</header>
 
 <div class="app-container">
+
+  <app-notif-drawer
+  [userId]="this.user?.id"
+  [open]="drawerOpen"
+  (closeDrawer)="drawerOpen = false"
+  (unreadChange)="unreadCount = $event">
+</app-notif-drawer>
+
 <app-custom-notification #notif></app-custom-notification>
   <!-- ✅ Toast arrivée -->
   <div class="toast-container" [class.show]="arriveToast">
@@ -75,6 +111,7 @@
   </div>
 
   <!------------------------  welcome et button contact admin -------------------------------->
+ 
   <div class="welcome-row">
     <div class="welcome-greeting">
       <h2>Bonjour, {{ employe?.nomComplet }} 👋</h2>
@@ -101,68 +138,85 @@
   </div>
 
   <!--------------------------------- timer et buttons ----------------------------------------->
-  <div class="time-action-card">
+ <!--------------------------------- timer et buttons ----------------------------------------->
+<div class="time-action-card">
 
   <div class="time-container">
     <span class="time-label">Heure actuelle</span>
     <span class="time-value">{{ currentTime | date:'HH:mm:ss' }}</span>
 
+    <!-- Timer de travail — visible si pas de pause approuvée -->
     <span class="work-timer"
-          *ngIf="currentJournee && !currentJournee.dateFin && (!pauseEnCours || pauseEnCours.statut === 'En attente')">
+          *ngIf="currentJournee && !currentJournee.dateFin && pauseEnCours?.statut !== 'Approuvé'">
       <i class="bi bi-stopwatch"></i> Temps de travail : {{ workingTime }}
     </span>
 
+    <!-- Timer de pause — compte à rebours -->
     <span class="pause-timer-display"
-          *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'">
+          *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && !pauseEnRetard">
       <i class="bi bi-hourglass-split"></i> Retour dans :
-      <span [class.retard-actif]="pauseEnRetard">{{ pauseRestant }}</span>
+      <span class="pause-countdown-val">{{ pauseRestant }}</span>
     </span>
 
+    <!-- Heure de retour prévue -->
     <span class="retour-prevu"
           *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && !pauseEnRetard">
       <i class="bi bi-clock"></i>
       Retour prévu à {{ formatHeure(pauseEnCours.dateFin) }}
     </span>
 
+    <!-- ✅ Timer de RETARD — compte depuis l'expiration -->
     <span class="retard-prevu"
           *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé' && pauseEnRetard">
       <i class="bi bi-exclamation-triangle-fill"></i>
-      Temps de pause dépassé — cliquez sur "Terminer la pause"
+      Pause dépassée depuis
+      <span class="retard-counter">{{ formatRetard() }}</span>
     </span>
   </div>
 
   <div class="action-buttons">
-    
-   <button class="btn-arrival"
-        *ngIf="!currentJournee"
-        (click)="pointerArrivee()"
-        [disabled]="!peutPointerArrivee() || agentVerificationEnCours"
-        [title]="getPointageArriveeTitle()">
-    <ng-container *ngIf="agentVerificationEnCours">
-      <i class="bi bi-arrow-repeat spin-icon"></i> Vérification agent...
-    </ng-container>
-    <ng-container *ngIf="!agentVerificationEnCours">
-      <i class="bi bi-alarm"></i> Pointer arrivée
-    </ng-container>
-  </button>
 
+    <!-- Bouton pointer arrivée -->
+    <button class="btn-arrival"
+            *ngIf="!currentJournee"
+            (click)="pointerArrivee()"
+            [disabled]="!peutPointerArrivee() || agentVerificationEnCours"
+            [title]="getPointageArriveeTitle()">
+      <ng-container *ngIf="agentVerificationEnCours">
+        <i class="bi bi-arrow-repeat spin-icon"></i> Vérification agent...
+      </ng-container>
+      <ng-container *ngIf="!agentVerificationEnCours">
+        <i class="bi bi-alarm"></i> Pointer arrivée
+      </ng-container>
+    </button>
+
+    <!-- Session en cours -->
     <div class="session-actions" *ngIf="currentJournee && !currentJournee.dateFin">
 
-      <div class="pause-active-block" [class.retard-block]="pauseEnRetard"
+      <!-- Bloc pause active (Approuvée) -->
+      <div class="pause-active-block"
+           [class.retard-block]="pauseEnRetard"
            *ngIf="pauseEnCours && pauseEnCours.statut === 'Approuvé'">
         <div class="pause-active-info">
           <span class="pause-raison">
-            <i class="bi bi-cup-hot"></i> {{ pauseEnCours.reason || pauseEnCours.raison }}
+            <i class="bi bi-cup-hot"></i>
+            {{ pauseEnCours.reason || pauseEnCours.raison }}
           </span>
-          <span class="pause-countdown">{{ pauseRestant }}</span>
+          <!-- ✅ Affiche le compte à rebours OU le retard -->
+          <span class="pause-countdown" *ngIf="!pauseEnRetard">{{ pauseRestant }}</span>
+          <span class="pause-countdown retard-actif" *ngIf="pauseEnRetard">
+            +{{ formatRetard() }}
+          </span>
         </div>
         <button class="btn-terminer-pause"
                 (click)="terminerPause()"
                 [class.btn-retard]="pauseEnRetard">
           <i class="bi bi-check-circle"></i>
-          {{ pauseEnRetard ? 'Terminer (en retard)' : 'Terminer la pause' }}
+          {{ pauseEnRetard ? 'Terminer (retard : ' + formatRetard() + ')' : 'Terminer la pause' }}
         </button>
       </div>
+
+      <!-- Boutons Pause + Sortie (si pas de pause approuvée) -->
       <ng-container *ngIf="!pauseEnCours || pauseEnCours.statut === 'En attente'">
         <div class="session-info">
           <span class="arrivee-info">
@@ -172,24 +226,33 @@
           <span class="retard-badge" *ngIf="currentJournee.Retard">
             <i class="bi bi-exclamation-triangle"></i> Retard
           </span>
+          <!-- Badge informatif si demande en attente -->
+          <span class="attente-pause-badge" *ngIf="pauseEnCours?.statut === 'En attente'">
+            <i class="bi bi-hourglass-split"></i> Demande de pause en attente
+          </span>
         </div>
         <div class="action-btns-row">
-          <button class="btn-pause" 
-                  (click)="openPauseDialog()" 
-                  [disabled]="pauseEnCours?.statut === 'En attente'">
-            <i class="bi bi-cup-hot"></i> 
-            {{ pauseEnCours?.statut === 'En attente' ? 'En attente...' : 'Pause' }}
+          <button class="btn-pause"
+                  (click)="openPauseDialog()"
+                  [disabled]="pauseEnCoursLoading || !agentSessionActif">
+            <i class="bi bi-cup-hot"></i> Pause
           </button>
-          <button class="btn-exit" (click)="pointerSortie()">
+          <button class="btn-exit"
+                  (click)="pointerSortie()"
+                  [disabled]="!agentSessionActif">
             <i class="bi bi-box-arrow-right"></i> Pointer sortie
           </button>
         </div>
       </ng-container>
+
     </div>
+
+    <!-- Session terminée -->
     <div class="status-badge-done" *ngIf="currentJournee && currentJournee.dateFin">
       <i class="bi bi-check-circle-fill"></i>
       Session terminée · Départ : {{ formatHeure(currentJournee.dateFin) }}
     </div>
+
   </div>
 </div>
 
@@ -251,7 +314,12 @@
       <ng-container *ngIf="agentInstalle && agentConnecte">
         <h3>Agent connecté <i class="bi bi-check-circle-fill text-success"></i></h3>
         <p>
-          Surveillance active — vous pouvez pointer votre arrivée.
+          <ng-container *ngIf="agentSessionActif; else attenteSurveillance">
+            Surveillance active — vous pouvez pointer votre arrivée.
+          </ng-container>
+          <ng-template #attenteSurveillance>
+            Agent connecté — en attente du démarrage de la surveillance.
+          </ng-template>
           <span *ngIf="agentDernierPing" class="dernier-ping">
             Dernière vérification : {{ agentDernierPing | date:'HH:mm:ss' }}
           </span>
@@ -262,13 +330,13 @@
 
   <div class="agent-action-side">
     <!-- Bouton installer -->
-    <button class="btn-install-agent" *ngIf="!agentTelechargementDemande" (click)="installerAgent()">
+    <button class="btn-install-agent" *ngIf="!agentInstalle && !agentTelechargementDemande" (click)="installerAgent()">
       <i class="bi bi-download"></i> Installer l'agent
     </button>
 
     <!-- Vérification manuelle -->
     <button class="btn-verify-agent"
-            *ngIf="agentTelechargementDemande && !agentConnecte"
+            *ngIf="!agentConnecte && (agentTelechargementDemande || agentInstalle)"
             [disabled]="agentVerificationEnCours"
             (click)="verifierAgentEnTempsReel()">
       <i class="bi" [ngClass]="agentVerificationEnCours ? 'bi-arrow-repeat spin-icon' : 'bi-arrow-clockwise'"></i>
@@ -364,7 +432,7 @@
         <div class="card-body">
           <div class="project-header">
             <div class="project-icon-box" [class.icon-depasse]="isDepasse(projet.datelimite)">
-              <i class="bi" [ngClass]="getProjetIcon(projet.titre)"></i>
+              <i class="bi" [ngClass]="getProjetIcon()"></i>
             </div>
             <div class="project-title-block">
               <h3 class="project-name">{{ projet.titre }}</h3>
@@ -597,17 +665,22 @@
         <div class="section-label">Raison de la pause *</div>
         <div class="raisons-grid">
           <div class="raison-card"
-               *ngFor="let r of raisons"
-               [class.selected]="raisonPause === r.label"
-               [class.disabled]="(r.type === 'rapide'   && soldePause?.pauseRapide   === 0) ||
-                                  (r.type === 'dejeuner' && soldePause?.PauseDejeuner === 0)"
-               (click)="selectRaison(r.label)">
+              *ngFor="let r of raisons"
+              [class.selected]="raisonPause === r.label"
+              [class.disabled]="(r.type === 'rapide'   && soldePause?.pauseRapide   === 0) ||
+                                  (r.type === 'dejeuner' && soldePause?.PauseDejeuner === 0) ||
+                                  (r.type === 'autre'    && pauseEnCours?.statut === 'En attente')"
+              (click)="selectRaison(r.label)">
             <span class="raison-emoji">{{ r.emoji }}</span>
             <span class="raison-label">{{ r.label }}</span>
-            <span class="raison-badge attente" *ngIf="r.type === 'autre'">
+            <span class="raison-badge attente" *ngIf="r.type === 'autre' && pauseEnCours?.statut !== 'En attente'">
               Approbation requise
             </span>
-          </div>
+            <!-- ✅ Badge "En attente" si déjà soumise -->
+            <span class="raison-badge en-attente-badge" *ngIf="r.type === 'autre' && pauseEnCours?.statut === 'En attente'">
+              <i class="bi bi-hourglass-split"></i> En attente admin
+            </span>
+</div>
         </div>
 
         <div class="autre-raison-wrapper" *ngIf="raisonPause === 'Autre raison'">

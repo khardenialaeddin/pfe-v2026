@@ -810,6 +810,7 @@ export interface ApiPausePause extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     DateDebut: Schema.Attribute.DateTime;
     dateFin: Schema.Attribute.DateTime;
+    dureeRetard: Schema.Attribute.Integer;
     journee: Schema.Attribute.Relation<'manyToOne', 'api::journee.journee'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::pause.pause'> &

@@ -12,9 +12,21 @@ export class Pause {
 
   constructor(private http: HttpClient) {}
 
-  getPauses(): Observable<any> {
+getPauses(): Observable<any> {
   return this.http.get<any>(
-    `${this.apiUrl}?populate[journee][populate][employe][fields][0]=nomComplet&populate[journee][populate][employe][fields][1]=poste&populate[journee][populate][employe][fields][2]=documentId&pagination[pageSize]=1000`
+    `${this.apiUrl}`
+    + `?populate[journee][populate][employe][fields][0]=nomComplet`
+    + `&populate[journee][populate][employe][fields][1]=poste`
+    + `&populate[journee][populate][employe][fields][2]=documentId`
+    + `&populate[journee][populate][employe][fields][3]=id`
+    + `&populate[journee][populate][employe][fields][4]=phone`
+    + `&populate[journee][populate][employe][fields][5]=departement`
+    + `&populate[journee][populate][employe][fields][6]=localisation`
+    + `&populate[journee][populate][employe][populate][compte][fields][0]=id`
+    + `&populate[journee][fields][0]=dateFin`
+    + `&populate[journee][fields][1]=id`
+    + `&pagination[pageSize]=1000`
+    + `&sort=createdAt:desc`
   );
 }
 

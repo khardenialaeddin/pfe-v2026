@@ -8,26 +8,70 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 <body>
 
-  <header class="navbar">
-    <div class="brand">
-      <div class="brand-logo">
-        <img src="assets/images/logo.png" alt="RemoteWatch Logo">
-      </div>
-      <div class="brand-titles">
-        <span class="brand-main">RemoteWatch</span>
-        <span class="brand-sub">Espace Employé</span>
-      </div>
+ <header class="navbar">
+  <div class="brand">
+    <div class="brand-logo">
+      <i class="bi bi-eye-fill"></i>
     </div>
+    <div class="brand-titles">
+      <span class="brand-main">IOWATCH</span>
+      <span class="brand-sub">Espace Employé</span>
+    </div>
+  </div>
+
+  <!-- Nav centré -->
+  <div class="nav-center">
     <div class="nav-links">
-      <span class="nav-item" (click)="ToDashbord()"><i class="fa-solid fa-house"></i>Tableau de bord</span>
-      <span class="nav-item" (click)="toPointages()"><i class="fa-solid fa-clock"></i>Pointages</span>
-      <span class="nav-item active"><i class="fa-solid fa-file-alt"></i>Rapports</span>
-      <span class="nav-item" (click)="ToConges()"><i class="fa-solid fa-calendar-days"></i>Demandes de congés</span>
-      <span class="nav-item" (click)="logout()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+      <span class="nav-item" (click)="ToDashbord()">
+        <i class="bi bi-columns-gap"></i>Tableau de bord
+      </span>
+      <span class="nav-item" (click)="toPointages()">
+        <i class="bi bi-clock"></i>Pointages
+      </span>
+
+      <span class="nav-item active">
+          <div class="icon-container">
+            <i class="bi bi-file-earmark-text"></i>
+            <span class="notif-badge" *ngIf="journeesSansRapport.length > 0">
+              {{ journeesSansRapport.length }}
+            </span>
+          </div>
+          <span class="nav-label">Rapports</span>
+        </span>
+
+      <span class="nav-item" (click)="ToConges()">
+        <i class="bi bi-calendar-event"></i>Demandes de congés
+      </span>
     </div>
-  </header>
+  </div>
+
+  <!-- Droite -->
+  <div class="nav-right">
+    <div class="notif-btn" [class.has-notif]="unreadCount > 0" (click)="drawerOpen = true">
+      <i class="bi bi-bell"></i>
+      <span class="notif-badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
+    </div>
+    <div class="user-chip">
+      <div class="user-av">{{ getUserInitials() }}</div>
+      <div>
+        <div class="user-name">{{ employe?.nomComplet }}</div>
+        <div class="user-role">{{ employe?.poste }}</div>
+      </div>
+    </div>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>Déconnexion
+    </button>
+  </div>
+</header>
 
 <div class="app-container">
+
+   <app-notif-drawer
+  [userId]="this.user?.id"
+  [open]="drawerOpen"
+  (closeDrawer)="drawerOpen = false"
+  (unreadChange)="unreadCount = $event">
+</app-notif-drawer>
 
      <!-- ✅ Toast logout bloqué -->
 <div class="logout-toast" *ngIf="showLogoutToast" [class.visible]="showLogoutToast">

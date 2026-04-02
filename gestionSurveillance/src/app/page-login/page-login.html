@@ -1,57 +1,85 @@
-<div class="onboarding-container">
-  <div class="card">
-    <!-- Logo (image) -->
-    <img src="assets/images/logo.png" alt="RemoteWatch Logo" class="logo-img" />
-    
-    <!-- Titre et sous-titre -->
-    <h1 class="app-name">IOWatch</h1>
-    <p class="subtitle">Contrôle des employés à distance</p>
+<div class="login-page">
+  <div class="login-wrap">
 
-    <!-- Formulaire de connexion -->
-    <form (ngSubmit)="onSubmit()" class="login-form">
-     <div class="form-group">
-      <label for="email">Email</label>
-       <div class="input-wrapper">
-        <i class="bi bi-envelope-fill"></i>
-
-      <input
-        type="email"
-        id="email"
-        [(ngModel)]="email"
-        name="email"
-        required
-        placeholder="votre@email.com"
-        class="form-control"
-      />
-      </div> 
-    </div>
-
-    <div class="form-group">
-      <label for="password">Mot de passe</label>
-      <div class="input-wrapper">
-        <i class="bi bi-lock"></i>
-      <input
-        type="password"
-        id="password"
-        [(ngModel)]="password"
-        name="password"
-        required
-        placeholder="••••••••"
-        class="form-control"
-      />
-      </div>
-    </div>
-
-      <div *ngIf="errorMessage" class="error-message">
-        <i class="fas fa-exclamation-circle"></i>
-        {{ errorMessage }}
+    <!-- ── Panneau gauche ── -->
+    <div class="login-left">
+      <div class="brand">
+        <div class="brand-icon"><i class="bi bi-eye-fill"></i></div>
+        <div>
+          <div class="brand-name">IOWatch</div>
+          <div class="brand-tagline">Administration</div>
+        </div>
       </div>
 
-      <div class="form-footer">
-        <button type="submit" class="btn-primary">
-          <span>Se connecter</span>
+      <div class="left-body">
+        <h2 class="left-title">Superviser. Gérer.<br>En toute simplicité.</h2>
+        <p class="left-desc">
+          Plateforme de contrôle et de supervision des employés à distance, en temps réel.
+        </p>
+        <div class="feat-list">
+          <div class="feat-item">
+            <div class="feat-icon"><i class="bi bi-laptop"></i></div>
+            <span>Surveillance en temps réel</span>
+          </div>
+          <div class="feat-item">
+            <div class="feat-icon"><i class="bi bi-calendar-check"></i></div>
+            <span>Gestion des congés &amp; pauses</span>
+          </div>
+          <div class="feat-item">
+            <div class="feat-icon"><i class="bi bi-shield-check"></i></div>
+            <span>Accès sécurisé par rôle</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="left-footer">© 2026 IODEV · Tous droits réservés</div>
+    </div>
+
+    <!-- ── Panneau droit ── -->
+    <div class="login-right">
+
+      <div class="form-head">
+        <div class="form-eyebrow">Espace administrateur</div>
+        <h1 class="form-title">Connexion</h1>
+        <p class="form-sub">Entrez vos identifiants pour accéder au tableau de bord.</p>
+      </div>
+
+      <form (ngSubmit)="onSubmit()" class="login-form">
+
+        <div class="field">
+          <label for="email">Adresse e-mail</label>
+          <div class="inp-wrap">
+            <i class="bi bi-envelope"></i>
+            <input type="email" id="email"
+                   [(ngModel)]="email" name="email"
+                   required placeholder="votre@email.com">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Mot de passe</label>
+          <div class="inp-wrap">
+            <i class="bi bi-lock"></i>
+            <input type="password" id="password"
+                   [(ngModel)]="password" name="password"
+                   required placeholder="••••••••">
+          </div>
+        </div>
+
+        <div class="error-box" *ngIf="errorMessage">
+          <i class="bi bi-exclamation-circle-fill"></i>
+          {{ errorMessage }}
+        </div>
+
+        <button type="submit" class="btn-submit">
+          <i class="bi bi-box-arrow-in-right"></i>
+          Se connecter
         </button>
-      </div>
-    </form>
+
+      </form>
+
+      <p class="form-footer-note">Accès réservé aux administrateurs autorisés.</p>
+
+    </div>
   </div>
 </div>

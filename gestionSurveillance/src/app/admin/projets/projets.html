@@ -10,48 +10,52 @@
 <body>
   <!-- SIDEBAR (identique, avec Projets actif) -->
   <aside class="sidebar">
-    <div class="sidebar-header">
-      <div class="logo-area">
-        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
-        <div class="logo-text">
-          IOWATCH <span>Admin Panel</span>
-        </div>
+
+  <div class="sidebar-header">
+    <div class="logo-area">
+      <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+      <div class="logo-text">
+        <strong>IOWATCH</strong>
+        <span>Admin Panel</span>
       </div>
-      <button class="toggle-btn" disabled><i class="bi bi-list"></i></button>
     </div>
-     <nav class="sidebar-nav">
-      <ul class="nav-list">
-        <li class="nav-item ">
-          <a class="nav-link" (click)="toDashbord()">
-            <i class="bi bi-columns-gap"></i>
-            <span>Tableau de bord</span>
-          </a>
-        </li>
-        <!-- Projets -->
-        <li class="nav-item active">
-          <a class="nav-link">
-             <i class="bi bi-kanban"></i>
-            <span>Projets</span>
-          </a>
-        </li>
-        <!-- Employés -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToEmployee()">
-            <i class="bi bi-people"></i>
-            <span>Employés</span>
-          </a>
-        </li>
-        <!-- Demandes de pause  -->
-       <li class="nav-item">
+    <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
+  </div>
+
+  <nav class="sidebar-nav">
+    <ul class="nav-list">
+
+      <li class="nav-item">
+        <a class="nav-link" (click)="toDashbord()">
+          <i class="bi bi-columns-gap"></i>
+          <span>Tableau de bord</span>
+        </a>
+      </li>
+
+      <li class="nav-item active">
+        <a class="nav-link">
+          <i class="bi bi-kanban"></i>
+          <span>Projets</span>
+        </a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" (click)="ToEmployee()">
+          <i class="bi bi-people"></i>
+          <span>Employés</span>
+        </a>
+      </li>
+
+      <li class="nav-item">
         <a class="nav-link" (click)="toPauses()">
           <i class="bi bi-cup-hot"></i>
           <span>Demandes de pause</span>
-          <span class="badge" *ngIf="demandesPausesEnAttente > 0">
-            {{ demandesPausesEnAttente }}
+          <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
+            {{ getPauseEnAttenteCount() }}
           </span>
         </a>
       </li>
-        <!-- Demandes de congés  -->
+
       <li class="nav-item">
         <a class="nav-link" (click)="ToConges()">
           <i class="bi bi-calendar-event"></i>
@@ -61,30 +65,40 @@
           </span>
         </a>
       </li>
-        <!-- Surveillance -->
-        <li class="nav-item">
-          <a class="nav-link" (click)=" toSurveillance()">
-            <i class="bi bi-laptop"></i>
-            <span>Surveillance</span>
-          </a>
-        </li>
-        <!-- Notifications (icône différente pour coller à l'usage) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toNotifications()">
-            <i class="bi bi-bell"></i>
-            <span>Notifications</span>
-            <span class="badge">2</span>
-          </a>
-        </li>
-      </ul>
-    </nav>
-    <div class="sidebar-footer">
-      <a class="logout-btn" (click)="logout()">
-        <i class="bi bi-box-arrow-right"></i>
-        <span>Déconnexion</span>
-      </a>
+
+      <li class="nav-item">
+        <a class="nav-link" (click)="toSurveillance()">
+          <i class="bi bi-laptop"></i>
+          <span>Surveillance</span>
+        </a>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" (click)="toNotifications()">
+          <i class="bi bi-bell"></i>
+          <span>Notifications</span>
+          <span class="badge">2</span>
+        </a>
+      </li>
+
+    </ul>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name">{{ this.user.username }}</div>
+        <div class="sidebar-user-role">Administrateur - Accès complet</div>
+      </div>
     </div>
-  </aside>
+    <button class="logout-btn" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      <span>Déconnexion</span>
+    </button>
+  </div>
+
+</aside>
 
   <!-- MAIN CONTENT : PAGE PROJETS -->
   <main class="main-content">
@@ -156,16 +170,13 @@
 
 </div>
 
-<!-- ─────────────────── Barre filtrage & recherche ──────────────────────────────────────── -->
+<!-- ─────────────────── Barre filtrage & recherche ─────────────────── -->
 <div class="filter-bar">
 
   <!-- Recherche -->
   <div class="search-box">
     <i class="bi bi-search"></i>
-    <input
-      type="text"
-      [(ngModel)]="searchQuery"
-      placeholder="Rechercher un projet...">
+    <input type="text" [(ngModel)]="searchQuery" placeholder="Rechercher un projet...">
     <button class="clear-search" *ngIf="searchQuery" (click)="searchQuery = ''">
       <i class="bi bi-x"></i>
     </button>
@@ -173,41 +184,41 @@
 
   <!-- Filtre statut -->
   <div class="filter-group">
-    <button class="filter-btn"
-            [class.active]="filtreStatut === 'tous'"
-            (click)="filtreStatut = 'tous'">
+    <button class="filter-btn" [class.active]="filtreStatut === 'tous'" (click)="filtreStatut = 'tous'">
       Tous
     </button>
-    <button class="filter-btn"
-            [class.active]="filtreStatut === 'actif'"
-            (click)="filtreStatut = 'actif'">
+    <button class="filter-btn" [class.active]="filtreStatut === 'actif'" (click)="filtreStatut = 'actif'">
       <i class="bi bi-folder-check"></i> Actifs
     </button>
-    <button class="filter-btn"
-            [class.active]="filtreStatut === 'cloture'"
-            (click)="filtreStatut = 'cloture'">
+    <button class="filter-btn" [class.active]="filtreStatut === 'cloture'" (click)="filtreStatut = 'cloture'">
       <i class="bi bi-folder-x"></i> Clôturés
     </button>
   </div>
 
-
-  <!-- Reset + compteur -->
+  <!-- Compteur + Toggle vue -->
   <div class="filter-right">
     <span class="results-count">
       {{ projetsFiltres.length }} / {{ projects.length }} projet(s)
     </span>
 
+    <div class="view-toggle">
+      <button class="view-btn" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'" title="Vue cartes">
+        <i class="bi bi-grid-3x3-gap"></i>
+      </button>
+      <button class="view-btn" [class.active]="viewMode === 'table'" (click)="viewMode = 'table'" title="Vue tableau">
+        <i class="bi bi-list-ul"></i>
+      </button>
+    </div>
   </div>
 
 </div>
 
 
-   <!--──────────────────────────────── Grille des projets ────────────────────────────────-->
-<div *ngIf="projetsFiltres.length > 0; else noProjects" class="projects-grid">
+<!-- ──────────────────── Vue CARDS ──────────────────── -->
+<div *ngIf="projetsFiltres.length > 0 && viewMode === 'cards'; else tableOrEmpty" class="projects-grid">
   <div class="project-card" *ngFor="let project of projetsFiltres"
        [class.card-depasse]="isDepasse(project.datelimite)">
 
-    <!-- Header -->
     <div class="project-header">
       <div class="project-title-block">
         <div class="project-badge" [class.badge-depasse]="isDepasse(project.datelimite)">
@@ -220,10 +231,8 @@
       </div>
     </div>
 
-    <!-- Description -->
     <div class="project-description">{{ project.description }}</div>
 
-    <!-- Stats internes -->
     <div class="project-stats">
       <div class="stat-pill">
         <i class="bi bi-file-earmark-text"></i>
@@ -242,7 +251,6 @@
       </div>
     </div>
 
-    <!-- Deadline -->
     <div class="project-deadline" [class.deadline-depasse]="isDepasse(project.datelimite)">
       <i class="bi bi-calendar3"></i>
       <span>{{ formatDeadline(project.datelimite) }}</span>
@@ -251,7 +259,6 @@
       </span>
     </div>
 
-    <!-- Actions -->
     <div class="project-actions">
       <div class="action-icon edit" (click)="onEditProject(project)" title="Modifier">
         <i class="bi bi-pencil"></i>
@@ -260,19 +267,90 @@
         <i class="bi bi-trash"></i>
       </div>
       <div class="action-icon view" (click)="onViewReports(project)" title="Voir les rapports">
-      <i class="bi bi-file-text"></i>
-    </div>
+        <i class="bi bi-file-text"></i>
+      </div>
     </div>
   </div>
 </div>
 
-<ng-template #noProjects>
-  <div class="no-projects">
+
+<!-- ──────────────────── Vue TABLEAU + Empty state ──────────────────── -->
+<ng-template #tableOrEmpty>
+
+  <div *ngIf="projetsFiltres.length === 0" class="no-projects">
     <i class="bi bi-folder-x"></i>
     <p>Aucun projet disponible</p>
   </div>
-</ng-template>
 
+  <div *ngIf="projetsFiltres.length > 0 && viewMode === 'table'" class="projects-table-wrap">
+    <table class="projects-table">
+      <thead>
+        <tr>
+          <th>Projet</th>
+          <th>Statut</th>
+          <th>Rapports</th>
+          <th>Heures</th>
+          <th>Membres</th>
+          <th>Échéance</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let project of projetsFiltres"
+            [class.row-depasse]="isDepasse(project.datelimite)">
+
+          <td>
+            <div class="tbl-project-name">
+              <div class="tbl-project-icon" [class.icon-depasse]="isDepasse(project.datelimite)">
+                <i class="bi bi-person-workspace"></i>
+              </div>
+              <div>
+                <div class="tbl-title">{{ project.titre }}</div>
+                <div class="tbl-desc">{{ project.description | slice:0:60 }}{{ (project.description?.length ?? 0) > 60 ? '…' : '' }}</div>
+              </div>
+            </div>
+          </td>
+
+          <td>
+            <span class="tbl-badge" [class.badge-depasse]="isDepasse(project.datelimite)">
+              <i [class]="isDepasse(project.datelimite) ? 'bi bi-x-circle-fill' : 'bi bi-check-circle-fill'"></i>
+              {{ isDepasse(project.datelimite) ? 'Clôturé' : 'En cours' }}
+            </span>
+          </td>
+
+          <td class="tbl-num">{{ rapportsParProjet[project.id] ?? 0 }}</td>
+
+          <td class="tbl-num">{{ heuresParProjet[project.id] ?? 0 }}h</td>
+
+          <td class="tbl-num">{{ project.affectations?.length || 0 }}</td>
+
+          <td>
+            <span class="tbl-deadline" [class.deadline-depasse]="isDepasse(project.datelimite)">
+              <i class="bi bi-calendar3"></i>
+              {{ formatDeadline(project.datelimite) }}
+            </span>
+          </td>
+
+          <td>
+            <div class="tbl-actions">
+              <div class="action-icon edit" (click)="onEditProject(project)" title="Modifier">
+                <i class="bi bi-pencil"></i>
+              </div>
+              <div class="action-icon delete" (click)="onDelete(project)" title="Supprimer">
+                <i class="bi bi-trash"></i>
+              </div>
+              <div class="action-icon view" (click)="onViewReports(project)" title="Voir les rapports">
+                <i class="bi bi-file-text"></i>
+              </div>
+            </div>
+          </td>
+
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</ng-template>
 
 <!-- ────────────────────────────────── Modal Rapports Projet ────────────────────────────────────────── -->
 <div class="modal-overlay"
