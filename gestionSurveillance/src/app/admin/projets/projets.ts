@@ -13,6 +13,8 @@ import { CustomNotification } from '../../custom-notification/custom-notificatio
 import { Rapport } from '../../Services2/rapport';
 import { CongesService } from '../../Services/conges';
 import { Pause } from '../../Services2/pause';
+import { MessageService } from '../../Services2/message';
+import { Alertes } from '../../Services2/alertes';
 
 
 @Component({
@@ -41,6 +43,11 @@ export class Projets {
 
   today: string = new Date().toISOString().split('T')[0];
 
+  messageError: string = '';
+  isLoading: boolean = false;
+  minDate: string = '';
+  maxDate: string = '';
+
 
   titre: string = '';
   description: string = '';
@@ -58,7 +65,7 @@ export class Projets {
   editSelectedCount: number = 0;   
 
   showDeleteConfirm: boolean = false;
-  projectToDelete: Projet | null = null;
+  projectToDelete: any = null;
 
   rapportsParProjet: { [projetId: number]: number | undefined } = {};
   heuresParProjet:   { [projetId: number]: number | undefined } = {};
@@ -69,6 +76,15 @@ export class Projets {
 
   demandesCongesEnAttente: number = 0;
   demandesPausesEnAttente: number = 0;
+
+  messages: any[] = [];
+  messagesNonLuesCount: number = 0;
+  alertesNonLuesCount: number = 0;
+  alertes: any[] = [];
+
+  // ─── Sidebar state ──────────────────────────────────────────────────────
+   sidebarCollapsed: boolean = this.getSidebarState();
+    isReady = false;
 
 // ─── Modal rapports projet ────────────────────────────────────────────────
   displayRapportsModal: boolean = false;
@@ -92,7 +108,9 @@ export class Projets {
   private alertSub!: Subscription;
   private subscriptions: Subscription[] = [];
 
-  constructor(private PauseService:Pause,
+  constructor(private messageService: MessageService,
+    private AlerteService: Alertes,
+    private PauseService:Pause,
     private CongeService:CongesService,
     private EmployeService:EmployeService,
     private RapportService: Rapport,
@@ -134,13 +152,30 @@ export class Projets {
       this.router.navigate(['/login']);
     }
   }
+   getSidebarState(): boolean {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('sidebar_collapsed') === 'true';
+  }
+  return false;
+}
 
 
    //////////////////ng On Init ///////////////////////////////////////////////////////////
     @ViewChild('notif') notification!: CustomNotification
   ngOnInit() {
+
+    this.isReady = true;
+
+     const today = new Date();
+
+    const twoYearsLater = new Date(today);
+    twoYearsLater.setFullYear(twoYearsLater.getFullYear() + 2);
+    this.maxDate = twoYearsLater.toISOString().split('T')[0];
+    
      this.ProjectsService.GetAll().subscribe((res) => {
       this.projects = res.data;
+
+      
 
         // ✅ Total affectations
         this.totalAffectations = this.projects.reduce((total, project) => {
@@ -212,11 +247,7 @@ this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
     });
 
      this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
-        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
         this.ngZone.run(() => {
-
-
           const nouveauConge = {
             ...data,
             employe: {
@@ -239,8 +270,6 @@ this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
             this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
           }
            this.demandesCongesEnAttente++;
-
-          // Force la détection de changements
           this.cdr.detectChanges();
         });
       });
@@ -262,36 +291,44 @@ this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
         });
 
          /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
-   const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
-  this.ngZone.run(() => {                         
-    const idSortie  = data.employeId;
-    const journeeId = data.journeeId;
-    console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
+      const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
+      this.ngZone.run(() => {                         
+        const idSortie  = data.employeId;
+        const journeeId = data.journeeId;
+        console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
 
-    const appartientEmploye = (pause: any) =>
-      (journeeId ? pause.journee?.id === journeeId : false) ||
-      Number(pause.journee?.employe?.id) === Number(idSortie) ||
-      pause.journee?.employe?.documentId === idSortie;
+        const appartientEmploye = (pause: any) =>
+          (journeeId ? pause.journee?.id === journeeId : false) ||
+          Number(pause.journee?.employe?.id) === Number(idSortie) ||
+          pause.journee?.employe?.documentId === idSortie;
 
-    this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
-    this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
+        this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
+        this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
 
-    // ✅ Recalculer le badge
-    this.demandesPausesEnAttente = this.pausesEnAttente.length;
+        // ✅ Recalculer le badge
+        this.demandesPausesEnAttente = this.pausesEnAttente.length;
 
-    this.cdr.detectChanges(); 
-  });
-});
-this.subscriptions.push(subNettoyage);
+        this.cdr.detectChanges(); 
+      });
+    });
+  this.subscriptions.push(subNettoyage);
 
 
         this.chargerDemandesEnAttente();
         this.chargerDemandesPausesEnAttente();
+        this.chargerNotifications();
   }
 
 
 
+
    ///////////////////////// song et titre  /////////////////////////////////////
+
+toggleSidebar() {
+  this.sidebarCollapsed = !this.sidebarCollapsed;
+  localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
+}
+
   private flashTitle(message: string) {
   const original = document.title;
   let toggle = false;
@@ -416,6 +453,31 @@ chargerDemandesEnAttente() {
 }
 
 
+get totalNotifications(): number {
+    return this.alertesNonLuesCount + this.messagesNonLuesCount;
+  }
+
+  chargerNotifications(): void {
+    if (!this.user?.id) return;
+
+
+    this.messageService.getMessagesByDestinataire(this.user.id).subscribe({
+      next: (res: any) => {
+        this.messages = res.data ?? [];
+
+        this.messagesNonLuesCount = this.messages.filter((m: any) => !m.estLu).length;
+        this.cdr.detectChanges();
+      }
+    });
+
+    this.AlerteService.getAlertesNonLues().subscribe({
+      next: (data: any) => {
+        this.alertesNonLuesCount = data?.length ?? 0;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
 //////////////////////////// filtrage //////////////////////////////////////////
 
 get projetsFiltres(): any[] {
@@ -451,6 +513,7 @@ get filtresActifs(): boolean {
   return this.searchQuery.trim() !== '' ||
          this.filtreStatut   !== 'tous' 
 }
+
 
 
 //////////////////////// selection des employés dans le modal ////////////////////////////////////
@@ -501,45 +564,61 @@ get filtresActifs(): boolean {
   /////////////////////// ajouter projet /////////////////////////////////////////////////
 
   onSubmit(form: NgForm): void {
-    this.formSubmitted = true;
-    if (form.valid && this.selectedCount > 0) {
-      const newProject = new Projet('', this.titre, this.description, this.dateLimite);
+  this.formSubmitted = true;
+  this.messageError = '';
 
-      this.ProjectsService.addProject(newProject).subscribe({
-        next: (res) => {
-          const projetId = res?.data?.id; // Ou documentId selon ta version
-
-          if (!projetId) return;
-
-          const affectations$ = this.selectedEmployes.map((empId: any) =>
-            this.AffectationService.affecter(projetId.toString(), empId.toString())
-          );
-
-          // UN SEUL subscribe ici
-          forkJoin(affectations$).subscribe({
-            next: (results) => {
-              console.log('Affectations réussies :', results);
-              this.ngOnInit();
-              this.onClose();
-            },
-            error: (err) => {
-              console.error("Erreur d'affectation :", err);
-              this.ngOnInit();
-              this.onClose();
-            }
-          });
-        },
-        error: (err) => console.error("Erreur projet :", err)
-      });
-    }
+  if (form.invalid) {
+    this.messageError = 'Veuillez remplir tous les champs obligatoires correctement.';
+    return;
   }
+
+  if (this.selectedCount === 0) {
+    this.messageError = 'Veuillez affecter au moins un employé au projet.';
+    return;
+  }
+
+  this.isLoading = true;
+  const newProject = new Projet('', this.titre, this.description, this.dateLimite);
+
+  this.ProjectsService.addProject(newProject).subscribe({
+    next: (res) => {
+      const projetId = res?.data?.id;
+      if (!projetId) {
+        this.messageError = 'Le projet a été créé mais son identifiant est introuvable.';
+        this.isLoading = false;
+        return;
+      }
+
+      const affectations$ = this.selectedEmployes.map((empId: any) =>
+        this.AffectationService.affecter(projetId.toString(), empId.toString())
+      );
+
+      forkJoin(affectations$).subscribe({
+        next: () => {
+          this.isLoading = false;
+          this.ngOnInit();
+          this.onClose();
+        },
+        error: (err) => {
+          this.isLoading = false;
+          this.messageError = `Projet créé, mais l'affectation a échoué : ${err?.error?.message ?? 'erreur inconnue'}.`;
+        }
+      });
+    },
+    error: (err) => {
+      this.isLoading = false;
+      this.messageError = `Échec de la création du projet : ${err?.error?.message ?? 'erreur serveur'}.`;
+    }
+  });
+}
+
 
 
 
  
 //////////////////////////////////////delete projet ////////////////////////////////////////////////////// 
  
-onDelete(p: Projet) {
+onDelete(p: any) {
     console.log('Projet sélectionné pour suppression:', p);
     this.projectToDelete = p;
     this.showDeleteConfirm = true;
@@ -552,58 +631,112 @@ onDelete(p: Projet) {
   }
 
 confirmDelete() {
-  if (!this.projectToDelete) return;
-
-  const project = this.projects.find(
-    (prj) => prj.idProjet === this.projectToDelete?.idProjet
-  );
-
+  const project  = this.projectToDelete;
   if (!project) return;
-  this.docId = project.documentId;
 
-  this.docId = project.documentId;
-  if (!this.docId) {
-    console.error('documentId manquant sur le projet');
-    return;
-  }
+  const docId    = project.documentId;
+  const projetId = Number(project.id);
 
-  const anciennes = this.affectations.filter((a: any) => a.projet?.id === project.id);
+  if (!docId) { console.error('documentId manquant:', project); return; }
 
-  console.log('Affectations à supprimer:', anciennes);
+  console.log(`🗑️ Suppression projet "${project.titre}" — ID: ${projetId}`);
 
-  const deleteRequests$ = anciennes.map((a: any) =>
-    this.AffectationService.deleteAffectationByProject(a.documentId || a.id));
+  // ── Charger affectations + toutes les lignes rapports en parallèle ──
+  forkJoin({
+    affectations  : this.AffectationService.getAll(),
+    lignesRapports: this.RapportService.getAllLignesRapports()
+  }).pipe(
 
-  // 3. Supprimer affectations D'ABORD, puis le projet
-  const executeSuppression = deleteRequests$.length > 0
-    ? forkJoin(deleteRequests$)
-    : of([]);
+    // ── Étape 1 : traiter les rapports intelligemment ─────────────
+    switchMap(({ affectations, lignesRapports }) => {
+      const toutesLignes: any[] = lignesRapports.data ?? [];
 
-  executeSuppression.subscribe({
-    next: () => {
-      console.log('Affectations supprimées, suppression du projet...');
+      // Lignes appartenant au projet cible
+      const lignesDuProjet = toutesLignes.filter(
+        (l: any) => Number(l.projet?.id) === projetId
+      );
 
-      // 4. Supprimer le projet après
-      this.ProjectsService.deleteProjet(this.docId).subscribe({
-        next: () => {
-          console.log('Projet supprimé avec succès');
-          this.ngOnInit();
-          this.cancelDelete();
-        },
-        error: (err) => {
-          console.error('Erreur suppression projet:', err);
-          this.cancelDelete();
+      // Rapports uniques touchés par ce projet
+      const rapportIds = [...new Set(
+        lignesDuProjet.map((l: any) => l.rapport?.id).filter(Boolean)
+      )] as number[];
+
+      console.log(`📋 Rapports touchés: ${rapportIds.length}`);
+
+      if (rapportIds.length === 0) return of(affectations);
+
+      // Pour chaque rapport : vérifier si il a des lignes d'AUTRES projets
+      const ops$ = rapportIds.map((rapportId: number) => {
+        const lignesDeceRapport = toutesLignes.filter(
+          (l: any) => Number(l.rapport?.id) === rapportId
+        );
+        const lignesAutresProjets = lignesDeceRapport.filter(
+          (l: any) => Number(l.projet?.id) !== projetId
+        );
+        const lignesACibler = lignesDeceRapport.filter(
+          (l: any) => Number(l.projet?.id) === projetId
+        );
+
+        // Trouver le documentId du rapport
+        const rapportDocId = lignesDeceRapport[0]?.rapport?.documentId
+                          ?? lignesDeceRapport[0]?.rapport?.id;
+
+        if (lignesAutresProjets.length === 0) {
+          //  Toutes les lignes → ce projet → supprimer le rapport entier
+          console.log(`🗂️ Rapport ${rapportId} → suppression complète`);
+          return forkJoin(
+            lignesACibler.map((l: any) =>
+              this.RapportService.deleteLigneRapport(l.documentId || l.id)
+            )
+          ).pipe(
+            switchMap(() => this.RapportService.deleteRapport(rapportDocId))
+          );
+        } else {
+          //  Rapport partagé → supprimer uniquement les lignes du projet cible
+          console.log(`🗂️ Rapport ${rapportId} partagé → suppression lignes seulement (${lignesACibler.length})`);
+          return forkJoin(
+            lignesACibler.map((l: any) =>
+              this.RapportService.deleteLigneRapport(l.documentId || l.id)
+            )
+          );
         }
       });
+
+      return forkJoin(ops$).pipe(switchMap(() => of(affectations)));
+    }),
+
+    // ── Étape 2 : supprimer les affectations ──────────────────────
+    switchMap((affectations: any) => {
+      const anciennes: any[] = (affectations.data ?? []).filter(
+        (a: any) => Number(a.projet?.id) === projetId
+      );
+      console.log(`👥 Affectations à supprimer: ${anciennes.length}`);
+
+      return anciennes.length > 0
+        ? forkJoin(anciennes.map((a: any) =>
+            this.AffectationService.deleteAffectationByProject(a.documentId || a.id)
+          ))
+        : of([]);
+    }),
+
+    // ── Étape 3 : supprimer le projet ─────────────────────────────
+    switchMap(() => this.ProjectsService.deleteProjet(docId))
+
+  ).subscribe({
+    next: () => {
+      console.log('✅ Projet supprimé avec succès');
+      this.ngOnInit();
+      this.cancelDelete();
     },
     error: (err) => {
-      console.error('Erreur suppression affectations:', err);
+      console.error('❌ Erreur suppression:', err);
       this.cancelDelete();
     }
   });
 }
 
 /////////// view rapport /////////////////////////////////////////////////////////////////
+
 // ─── Ouvrir le modal rapports ─────────────────────────────────────────────
 onViewReports(project: any) {
   this.selectedProjetRapports = project;
@@ -615,7 +748,7 @@ onViewReports(project: any) {
 
   this.RapportService.getAllLignesRapports().subscribe({
     next: (res: any) => {
-      // ✅ Filtrer uniquement les lignes de ce projet
+      //  Filtrer uniquement les lignes de ce projet
       this.lignesRapportProjet = (res.data ?? []).filter(
         (l: any) => l.projet?.id === project.id
       );
@@ -646,14 +779,14 @@ closeRapportsOnOverlay(event: any) {
 appliquerFiltresRapport() {
   let lignes = [...this.lignesRapportProjet];
 
-  // ✅ Filtre par employé
+  //  Filtre par employé
   if (this.filtreEmployeRapport) {
     lignes = lignes.filter(
       (l: any) => l.rapport?.journee?.employe?.id == this.filtreEmployeRapport
     );
   }
 
-  // ✅ Filtre par date début
+  //  Filtre par date début
   if (this.filtreDateDebut) {
     const debut = new Date(this.filtreDateDebut);
     debut.setHours(0, 0, 0, 0);
@@ -662,7 +795,7 @@ appliquerFiltresRapport() {
     );
   }
 
-  // ✅ Filtre par date fin
+  //  Filtre par date fin
   if (this.filtreDateFin) {
     const fin = new Date(this.filtreDateFin);
     fin.setHours(23, 59, 59, 999);
@@ -729,24 +862,24 @@ onEditProject(project: any): void {
       .toISOString().split('T')[0];
   }
 
-  // ✅ Réinitialiser avant chargement
+  //  Réinitialiser avant chargement
   this.editSelectedEmployes = [];
   this.editSelectedCount    = 0;
   this.displayEditModal     = true;
 
-  // ✅ Recharger les affectations fraîches pour ce projet spécifiquement
+  //  Recharger les affectations fraîches pour ce projet spécifiquement
   this.AffectationService.getAll().subscribe({
     next: (res: any) => {
       const toutes = res.data ?? [];
 
-      // ✅ Filtrer par project.id
+      //  Filtrer par project.id
       const affectationsProjet = toutes.filter(
         (a: any) => a.projet?.id === project.id
       );
 
       console.log('Affectations du projet:', affectationsProjet);
 
-      // ✅ Extraire les IDs employés affectés
+      //  Extraire les IDs employés affectés
       this.editSelectedEmployes = affectationsProjet
         .map((a: any) => a.employe?.id)
         .filter((id: any) => !!id);

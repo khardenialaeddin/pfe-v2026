@@ -6,6 +6,7 @@ import { from, Observable } from 'rxjs';
   providedIn: 'root',
 })
 export class MailService {
+  
 sendAccountEmail(email: string, nomComplet: string, password: string): Observable<any> {
     const templateParams = {
       nom: nomComplet,

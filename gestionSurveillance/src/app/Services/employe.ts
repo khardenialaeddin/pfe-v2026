@@ -43,7 +43,26 @@ GetAdmin(): Observable<any[]> {
     
     }
 
-  
+
+GetJourneesduJour(debutISO: string, finISO: string): Observable<any[]> {
+  const url = `http://localhost:1337/api/journees`
+    + `?filters[dateDebut][$gte]=${debutISO}`
+    + `&filters[dateDebut][$lte]=${finISO}`
+    + `&populate[pauses][fields][0]=DateDebut`
+    + `&populate[pauses][fields][1]=dateFin`
+    + `&populate[pauses][fields][2]=statut`
+    + `&populate[employe][fields][0]=nomComplet`
+    + `&populate[employe][fields][1]=id`
+    + `&pagination[pageSize]=200`  
+    + `&sort=dateDebut:asc`;
+
+  return this.http.get<{ data: any[] }>(url).pipe(
+    map((res: any) => {
+      console.log('🔍 Réponse brute Strapi journées:', res.data?.length, res.data?.[0]);
+      return res.data ?? [];
+    })
+  );
+}
 
   getById(id: string): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/${id}?populate=compte`); // GET by ID

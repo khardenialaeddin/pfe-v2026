@@ -1,79 +1,87 @@
 <div class="layout">
 
   <!-- ═══════════════════════════════════════════════════════════ SIDEBAR -->
-  <aside class="sidebar">
-    <div class="sidebar-header">
-      <div class="logo-area">
-        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
-        <div class="logo-text">
-          IOWATCH <span>Admin Panel</span>
-        </div>
-      </div>
-      <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
+<aside *ngIf="isReady" class="sidebar" [class.sidebar-collapsed]="sidebarCollapsed">
+
+  <div class="sidebar-header">
+    <div class="logo-area" *ngIf="!sidebarCollapsed">
+      <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+      <div class="logo-text">IOWATCH <span>Admin Panel</span></div>
     </div>
+    <div class="logo-icon-only" *ngIf="sidebarCollapsed">
+      <i class="bi bi-eye-fill"></i>
+    </div>
+    <button class="toggle-btn" (click)="toggleSidebar()">
+      <i class="bi" [class.bi-layout-sidebar]="!sidebarCollapsed"
+                    [class.bi-layout-sidebar-reverse]="sidebarCollapsed"></i>
+    </button>
+  </div>
 
-    <nav class="sidebar-nav">
-      <ul class="nav-list">
+  <nav class="sidebar-nav">
+    <ul class="nav-list">
 
-        <li class="nav-item">
-          <a class="nav-link" (click)="toDashbord()">
-            <i class="bi bi-columns-gap"></i>
-            <span>Tableau de bord</span>
-          </a>
-        </li>
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Tableau de bord' : ''">
+        <a class="nav-link" (click)="toDashbord()">
+          <i class="bi bi-columns-gap"></i>
+          <span *ngIf="!sidebarCollapsed">Tableau de bord</span>
+        </a>
+      </li>
 
-        <li class="nav-item">
-          <a class="nav-link" (click)="toProjets()">
-            <i class="bi bi-kanban"></i>
-            <span>Projets</span>
-          </a>
-        </li>
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Projets' : ''">
+        <a class="nav-link" (click)="toProjets()">
+          <i class="bi bi-kanban"></i>
+          <span *ngIf="!sidebarCollapsed">Projets</span>
+        </a>
+      </li>
 
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToEmployee()">
-            <i class="bi bi-people"></i>
-            <span>Employés</span>
-          </a>
-        </li>
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Employés' : ''">
+        <a class="nav-link" (click)="ToEmployee()">
+          <i class="bi bi-people"></i>
+          <span *ngIf="!sidebarCollapsed">Employés</span>
+        </a>
+      </li>
 
-        <li class="nav-item active">
-          <a class="nav-link">
-            <i class="bi bi-cup-hot"></i>
-            <span>Demandes de pause</span>
-            <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
-              {{ getPauseEnAttenteCount() }}
-            </span>
-          </a>
-        </li>
+      <li class="nav-item active" [title]="sidebarCollapsed ? 'Demandes de pause' : ''">
+        <a class="nav-link">
+          <i class="bi bi-cup-hot"></i>
+          <span *ngIf="!sidebarCollapsed">Demandes de pause</span>
+          <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
+            {{ getPauseEnAttenteCount() }}
+          </span>
+        </a>
+      </li>
 
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToConges()">
-            <i class="bi bi-calendar-event"></i>
-            <span>Demandes de congés</span>
-            <span class="badge" *ngIf="demandesCongesEnAttente > 0">
-              {{ demandesCongesEnAttente }}
-            </span>
-          </a>
-        </li>
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Demandes de congés' : ''">
+        <a class="nav-link" (click)="ToConges()">
+          <i class="bi bi-calendar-event"></i>
+          <span *ngIf="!sidebarCollapsed">Demandes de congés</span>
+          <span class="badge" *ngIf="demandesCongesEnAttente > 0">
+            {{ demandesCongesEnAttente }}
+          </span>
+        </a>
+      </li>
 
-        <li class="nav-item">
-          <a class="nav-link" (click)=" toSurveillance()">
-            <i class="bi bi-laptop"></i>
-            <span>Surveillance</span>
-          </a>
-        </li>
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Surveillance' : ''">
+        <a class="nav-link" (click)="toSurveillance()">
+          <i class="bi bi-laptop"></i>
+          <span *ngIf="!sidebarCollapsed">Surveillance</span>
+        </a>
+      </li>
 
-        <li class="nav-item">
-          <a class="nav-link" (click)="toNotifications()">
-            <i class="bi bi-bell"></i>
-            <span>Notifications</span>
-          </a>
-        </li>
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Notifications' : ''">
+        <a class="nav-link" (click)="toNotifications()" style="cursor: pointer;">
+          <i class="bi bi-bell"></i>
+          <span *ngIf="!sidebarCollapsed">Notifications</span>
+          <span class="badge bg-danger" *ngIf="totalNotifications > 0">
+            {{ totalNotifications }}
+          </span>
+        </a>
+      </li>
 
-      </ul>
-    </nav>
+    </ul>
+  </nav>
 
-   <div class="sidebar-footer">
+  <div class="sidebar-footer" *ngIf="!sidebarCollapsed">
     <div class="sidebar-user">
       <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
       <div class="sidebar-user-info">
@@ -86,27 +94,33 @@
       <span>Déconnexion</span>
     </button>
   </div>
-  
-  </aside>
+
+  <div class="sidebar-footer-collapsed" *ngIf="sidebarCollapsed">
+    <div class="sidebar-avatar" [title]="user.username">
+      {{ getinitials(this.user.username) }}
+    </div>
+    <button class="logout-btn-icon" (click)="logout()" title="Déconnexion">
+      <i class="bi bi-box-arrow-right"></i>
+    </button>
+  </div>
+
+</aside>
 
   <!-- ════════════════════════════════════════ MAIN CONTENT ═══════════════════════════════════════════ -->
   <main class="main-content">
     
     <app-custom-notification #notif></app-custom-notification>
-    <!-- Page header -->
-    <div class="page-header">
-      <div class="page-header-left">
-        <div class="page-header-icon">
-          <i class="bi bi-cup-hot"></i>
-        </div>
-        <div>
-          <h1>Demandes de pause</h1>
-          <span class="page-header-sub">
-            Approbation des pauses "Autre raison" uniquement
-          </span>
-        </div>
+    <!------------------ Page header ------------------->
+
+     <div class="page-header">
+    <div class="page-header-left">
+      <div class="page-header-icon"> <i class="bi bi-cup-hot"></i></div>
+      <div class="page-header-text">
+        <h1>Demandes de pause</h1>
+        <span class="page-header-sub"> Approbation des pauses "Autre raison" uniquement</span>
       </div>
-      <div class="header-pills">
+    </div>
+    <div class="header-pills">
         <div class="header-pill pill-warning">
           <i class="bi bi-hourglass-split"></i>
           {{ getPauseEnAttenteCount() }} en attente
@@ -116,13 +130,12 @@
           {{ toutesLesPauses.length }} total
         </div>
       </div>
-    </div>
+  </div>
 
-    <div class="section-subtitle">
-      Approuvez ou refusez les demandes de pause personnalisées
-    </div>
+  <div class="section-subtitle"></div>
 
-    <!-- Alert reminder -->
+
+    <!------------- Alert reminder -------------------->
     <div class="alert-reminder">
       <div class="alert-icon"><i class="bi bi-info-circle"></i></div>
       <div class="alert-content">

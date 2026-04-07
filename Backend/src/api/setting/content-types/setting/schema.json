@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "settings",
+  "info": {
+    "singularName": "setting",
+    "pluralName": "settings",
+    "displayName": "setting"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "soldemaladie": {
+      "type": "integer"
+    },
+    "soldepaye": {
+      "type": "integer"
+    },
+    "soldepauserapide": {
+      "type": "integer"
+    },
+    "soldepausedejeuner": {
+      "type": "integer"
+    },
+    "intervallecapture": {
+      "type": "integer"
+    },
+    "seuilcapture": {
+      "type": "float"
+    },
+    "intervallesouris": {
+      "type": "integer"
+    }
+  }
+}

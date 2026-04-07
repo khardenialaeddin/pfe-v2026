@@ -10,6 +10,7 @@ import { EmployeService } from '../../Services/employe';
 import { CongesService } from '../../Services/conges';
 import { Subscription } from 'rxjs';
 import { MessageService } from '../../Services2/message';
+import { Alertes } from '../../Services2/alertes';
 
 
 @Component({
@@ -34,8 +35,16 @@ export class Pauses {
   employesEnPause: { [employeId: number]: any } = {};
  
   private subs: Subscription[] = [];
+
+  sidebarCollapsed: boolean = this.getSidebarState();
+  isReady = false;
+
+  alertesNonLuesCount: number = 0;
+  messagesNonLuesCount: number = 0
+  messages: any[] = [];
+  alertes: any[] = [];
  
-  constructor(
+  constructor(private AlerteService: Alertes,
     private messageService  : MessageService,
     private PauseService    : Pause,
     private CongeService    : CongesService,
@@ -68,12 +77,27 @@ export class Pauses {
       this.router.navigate(['/login']);
     }
   }
- 
+
+  getSidebarState(): boolean {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('sidebar_collapsed') === 'true';
+  }
+  return false;
+}
+
+  toggleSidebar() {
+  this.sidebarCollapsed = !this.sidebarCollapsed;
+  localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
+}
+
+
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
   @ViewChild('notif') notification!: CustomNotification;
  
   ngOnInit() {
+    this.isReady =true;
     this.chargerPauses();
+    this.chargerNotifications();
     this.chargerDemandesCongesEnAttente();
  
     // ── Alertes surveillance ──────────────────────────────────────────────
@@ -84,10 +108,31 @@ export class Pauses {
           const titre = data.type === 'inactivite_souris'
             ? 'Inactivité Détectée' : 'Alerte Similarité';
           this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
+          this.alertesNonLuesCount++;
           this.cdr.detectChanges();
         });
       })
     );
+
+     // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
+   this.subs.push( this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+      this.ngZone.run(() => {
+
+        this.playNotificationSound();
+        this.flashTitle(`Nouveau message de ${data.employeNom}`);
+
+        if (this.notification) {
+          this.notification.show(
+            'Nouveau Message reçu',
+            `De ${data.employeNom} : "${data.sujet}"`
+          );
+        }
+        this.messagesNonLuesCount++;
+
+        this.cdr.detectChanges();
+      });
+    }) 
+  );
  
     // ── Nettoyage pauses à la sortie ─────────────────────────────────────
     this.subs.push(
@@ -243,9 +288,30 @@ ngOnDestroy() {
 }
 
   // ─── Chargement ───────────────────────────────────────────────────────────
-  // On ne charge que les pauses "Autre raison" car ce sont les seules
-  // qui nécessitent une approbation manuelle
+get totalNotifications(): number {
+    return this.alertesNonLuesCount + this.messagesNonLuesCount;
+  }
 
+  chargerNotifications(): void {
+    if (!this.user?.id) return;
+
+
+    this.messageService.getMessagesByDestinataire(this.user.id).subscribe({
+      next: (res: any) => {
+        this.messages = res.data ?? [];
+
+        this.messagesNonLuesCount = this.messages.filter((m: any) => !m.estLu).length;
+        this.cdr.detectChanges();
+      }
+    });
+
+    this.AlerteService.getAlertesNonLues().subscribe({
+      next: (data: any) => {
+        this.alertesNonLuesCount = data?.length ?? 0;
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
 chargerPauses() {
   this.loading = true;

@@ -69,6 +69,8 @@ export class Notifications {
 
   private _destroy$ = new Subject<void>();
  
+  sidebarCollapsed: boolean = this.getSidebarState();
+  isReady = false;
 
   constructor(private AlerteService:Alertes,
     private router: Router,
@@ -111,10 +113,23 @@ export class Notifications {
     }
   }
 
+ getSidebarState(): boolean {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('sidebar_collapsed') === 'true';
+  }
+  return false;
+}
+
+  toggleSidebar() {
+  this.sidebarCollapsed = !this.sidebarCollapsed;
+  localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
+}
+
 
  // ─── Initialisation ───────────────────────────────────────────────────────
     @ViewChild('notif') notification!: CustomNotification
  ngOnInit(): void {
+   this.isReady = true;
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
       this.user = userData ? JSON.parse(userData) : null;
@@ -168,8 +183,6 @@ export class Notifications {
 this.subscriptions.push(subNettoyage);
 
       const subConge = this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
-        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
         this.ngZone.run(() => {
           this.playNotificationSound();
           this.flashTitle('Nouvelle demande de congé !');

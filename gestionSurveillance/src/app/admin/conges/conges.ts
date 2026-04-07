@@ -10,6 +10,7 @@ import { CustomNotification } from '../../custom-notification/custom-notificatio
 import { Pause } from '../../Services2/pause';
 import { Subscription } from 'rxjs';
 import { MessageService } from '../../Services2/message';
+import { Alertes } from '../../Services2/alertes';
 
 @Component({
   selector: 'app-conges',
@@ -34,7 +35,7 @@ export class Conges implements OnInit, OnDestroy {
   type: string = 'paye';
 
   searchQuery: string = '';
-  activeFilter: string = 'Tous';
+  activeFilter: string = 'En attente';
 
   conges: any[] = [];
   demandesPausesEnAttente: number = 0;
@@ -43,11 +44,20 @@ export class Conges implements OnInit, OnDestroy {
   toutesLesPauses: any[] = [];
   pausesEnAttente: any[] = [];
 
+  sidebarCollapsed: boolean = this.getSidebarState();
+  isReady = false;
+
+  alertesNonLuesCount: number = 0;
+  messagesNonLuesCount: number = 0;
+  messages: any[] = [];
+  alertes: any[] = [];
+
   private titleInterval: any;
   private alertSub!: Subscription;
   private subscriptions: Subscription[] = [];
 
-  constructor( private messageService: MessageService,
+  constructor(private messageService: MessageService,
+    private AlerteService: Alertes,
     private PauseService: Pause,
     private employeService: EmployeService,
     private congesService: CongesService,
@@ -81,26 +91,57 @@ export class Conges implements OnInit, OnDestroy {
     }
   }
 
+   getSidebarState(): boolean {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('sidebar_collapsed') === 'true';
+  }
+  return false;
+}
+
   @ViewChild('notif') notification!: CustomNotification;
 
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
   ngOnInit() {
+    this.isReady = true;
     if (!isPlatformBrowser(this.platformId)) return;
 
     const userData = localStorage.getItem('user');
     this.user = userData ? JSON.parse(userData) : null;
     if (!this.user) { this.router.navigate(['/login']); return; }
 
-    // ── Alertes surveillance ─────────────────────────────────────────────────
-    this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+     // ── Alertes surveillance ──────────────────────────────────────────────
+    const subAlerte =
+      this.socketService.onNouvelleAlerte().subscribe((data) => {
+        this.ngZone.run(() => {
+          this.playNotificationSound();
+          const titre = data.type === 'inactivite_souris'
+            ? 'Inactivité Détectée' : 'Alerte Similarité';
+          this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
+          this.alertesNonLuesCount++;
+          this.cdr.detectChanges();
+        });
+      });
+    this.subscriptions.push(subAlerte);
+
+     // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
+    const subMessage = this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
       this.ngZone.run(() => {
+
         this.playNotificationSound();
-        const titre = data.type === 'inactivite_souris'
-          ? 'Inactivité Détectée' : 'Alerte Similarité';
-        this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
+        this.flashTitle(`Nouveau message de ${data.employeNom}`);
+
+        if (this.notification) {
+          this.notification.show(
+            'Nouveau Message reçu',
+            `De ${data.employeNom} : "${data.sujet}"`
+          );
+        }
+        this.messagesNonLuesCount++;
+
         this.cdr.detectChanges();
       });
     });
+    this.subscriptions.push(subMessage);
 
     // ── Nouvelle demande de congé ────────────────────────────────────────────
     const subConge = this.socketService.listenToNotifications('nouvelle_demande_conge')
@@ -183,6 +224,7 @@ this.subscriptions.push(subNettoyage);
     });
 
     this.chargerDemandesPausesEnAttente();
+    this.chargerNotifications();
   }
 
   // ─── ngOnDestroy ──────────────────────────────────────────────────────────
@@ -193,6 +235,13 @@ this.subscriptions.push(subNettoyage);
   }
 
   // ─── Flash titre onglet ───────────────────────────────────────────────────
+
+  toggleSidebar() {
+  this.sidebarCollapsed = !this.sidebarCollapsed;
+  localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
+}
+
+
   private flashTitle(message: string) {
     const original = document.title;
     let toggle = false;
@@ -237,6 +286,31 @@ this.subscriptions.push(subNettoyage);
   }
 
   // ─── Charger les pauses en attente (badge sidebar) ────────────────────────
+
+get totalNotifications(): number {
+    return this.alertesNonLuesCount + this.messagesNonLuesCount;
+  }
+
+  chargerNotifications(): void {
+    if (!this.user?.id) return;
+
+
+    this.messageService.getMessagesByDestinataire(this.user.id).subscribe({
+      next: (res: any) => {
+        this.messages = res.data ?? [];
+
+        this.messagesNonLuesCount = this.messages.filter((m: any) => !m.estLu).length;
+        this.cdr.detectChanges();
+      }
+    });
+
+    this.AlerteService.getAlertesNonLues().subscribe({
+      next: (data: any) => {
+        this.alertesNonLuesCount = data?.length ?? 0;
+        this.cdr.detectChanges();
+      }
+    });
+  }
   chargerDemandesPausesEnAttente() {
     const raisonsPredefinies = [
       'toilettes', 'pause café', 'pause déjeuner', 'pause prière', 'pause cigarette'

@@ -287,16 +287,40 @@
             </div>
           </div>
 
-          <div class="row-dates">
-            <div class="input-group">
-              <label>Date de début *</label>
-              <input type="date" name="datedebut" [(ngModel)]="datedebut" placeholder="jj/mm/aaaa" required>
-            </div>
-            <div class="input-group">
-              <label>Date de fin *</label>
-              <input type="date" name="datefin" [(ngModel)]="datefin" placeholder="jj/mm/aaaa" required>
-            </div>
+        <div class="row-dates">
+          <div class="input-group">
+            <label>Date de début *</label>
+            <input type="date"
+                  name="datedebut"
+                  [ngModel]="datedebut"
+                  (ngModelChange)="onDateDebutChange($event)"
+                  [min]="todayStr"
+                  required>
           </div>
+
+          <div class="input-group">
+            <label>Date de fin *</label>
+            <input type="date"
+                  name="datefin"
+                  [ngModel]="datefin"
+                  (ngModelChange)="onDateFinChange($event)"
+                  [min]="minDateFin || todayStr"
+                  required>
+          </div>
+        </div>
+
+        <!-- Erreur chevauchement — pleine largeur sous les deux champs -->
+        <div class="dates-error-row">
+          <div class="field-error" *ngIf="dateDebutError">
+            <i class="bi bi-exclamation-circle"></i>
+            <span>{{ dateDebutError }}</span>
+          </div>
+          <div class="field-error" *ngIf="dateFinError">
+            <i class="bi bi-exclamation-circle"></i>
+            <span>{{ dateFinError }}</span>
+          </div>
+        </div>
+
 
           <div class="input-group">
             <label>Motif de la demande *</label>

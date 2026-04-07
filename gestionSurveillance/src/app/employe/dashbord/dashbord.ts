@@ -15,7 +15,8 @@ import { Pause } from '../../Services2/pause';
 import { SocketService } from '../../Services2/socket-service';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { NotifDrawer } from '../../notif-drawer/notif-drawer';
-import { HostListener } from '@angular/core';
+import { Settings } from '../../settings';
+
 
 
 registerLocaleData(localeFr, 'fr-FR');
@@ -37,6 +38,7 @@ export class DashbordEmp {
   pauseInterval: any;
   employe: any;
   user: any;
+  settings: any;
 
   heuresSemaine: string = '0h';
   tauxPonctualite: number = -1;
@@ -61,8 +63,9 @@ export class DashbordEmp {
   pauseEnRetard: boolean = false;
 
   displayRapportModal = false;
-  projetsRapport: { projetId: string, description: string, heures: number }[] = [];
+  projetsRapport: { projetId: string; description: string; heures: number; minutesStr: string }[] = [];
   projetsDisponibles: any[] = [];
+  
 
   projetsAfectes: any[] = [];
   rapportsParProjet: { [projetId: string]: any[] } = {};
@@ -99,7 +102,8 @@ export class DashbordEmp {
   retardInterval: any;
 
 
-  constructor(private ngZone:NgZone,
+  constructor(private settingsService: Settings,
+    private ngZone:NgZone,
     private SocketService: SocketService,
     private PauseService: Pause,
     private rapportService: Rapport,
@@ -231,6 +235,21 @@ ngOnInit() {
     error: (err) => console.error('❌ Erreur chargement employé:', err)
   });
 
+
+  // ── charger settings ───────────────────────────────────────────────────────
+
+   this.settingsService.getSettings().subscribe({
+    next: (settings) => {
+      this.settings = settings;
+    },
+    error: (err) => console.error('❌ Erreur chargement settings:', err)
+  });
+
+  
+
+
+
+
   // ── Pause approuvée ───────────────────────────────────────────────────────
   this.SocketService.listenToNotifications('pause_approuvee').subscribe((data) => {
     if (Number(data.employeId) !== Number(this.employe?.id)) return;
@@ -311,46 +330,45 @@ demarrerPollingAgent() {
 verifierAgentEnTempsReel() {
   if (!this.employe?.id || this.agentVerificationEnCours) return;
   this.agentVerificationEnCours = true;
-
+ 
   this.SocketService.pingAgent(this.employe.id).subscribe({
     next: (status: any) => {
       this.ngZone.run(() => {
-        // "installe" ne doit PAS piloter la présence locale : on veut garder
-        // l'info "installé" même si l'agent est fermé.
         if (status?.installe === true) {
           this.agentInstalle = true;
           localStorage.setItem('iowatch_agent_installe', 'true');
         }
-
+ 
         this.agentConnecte = status?.connecte === true;
-
         if (this.agentConnecte) this.agentDernierPing = new Date();
         else this.agentDernierPing = null;
-
-        const actifEmploye = status?.actifEmploye === true;
+ 
+        const actifEmploye    = status?.actifEmploye === true;
+        const agentEnPause    = status?.en_pause === true;   // ✅ NOUVEAU
         const statusJourneeId = status?.journeeId ?? null;
         const currentJourneeId =
           this.currentJournee?.id ?? this.currentJournee?.documentId ?? null;
-
+ 
+        // ✅ agentSessionActif = actif OU en pause (les deux = session valide)
         if (currentJourneeId != null && statusJourneeId != null) {
           this.agentSessionActif =
-            actifEmploye && Number(statusJourneeId) === Number(currentJourneeId);
+            (actifEmploye || agentEnPause) &&
+            Number(statusJourneeId) === Number(currentJourneeId);
         } else {
-          this.agentSessionActif = actifEmploye;
+          this.agentSessionActif = actifEmploye || agentEnPause;
         }
-
-        // Dès que l'agent est détecté, on retire l'état "installation en cours".
+ 
         this.agentTelechargementDemande = false;
-        this.agentVerificationEnCours = false;
+        this.agentVerificationEnCours   = false;
         this.mettreAJourEtatAgent();
         this.cdr.detectChanges();
       });
     },
     error: () => {
       this.agentVerificationEnCours = false;
-      this.agentConnecte = false;
+      this.agentConnecte    = false;
       this.agentSessionActif = false;
-      this.agentDernierPing = null;
+      this.agentDernierPing  = null;
       this.mettreAJourEtatAgent();
     }
   });
@@ -450,32 +468,80 @@ verifierAgentEnTempsReel() {
     });
   }
 
- checkPauseEnCours() {
+ // ══════════════════════════════════════════════════════════════
+// FIX checkPauseEnCours() — gère les pauses en retard au refresh
+// ══════════════════════════════════════════════════════════════
+
+checkPauseEnCours() {
   if (!this.currentJournee) return;
   this.pauseEnCoursLoading = true;
 
   this.PauseService.getPausesByJournee(this.currentJournee.id).subscribe({
     next: (res: any) => {
       const pauses = res?.data ?? [];
-      const pausePending  = pauses.find((p: any) => p.statut === 'En attente') ?? null;
-      const pauseApproved = pauses.find((p: any) =>
-        p.statut === 'Approuvé' && new Date(p.dateFin) > new Date()
+      const now    = new Date();
+
+      //  1. Pause approuvée ET encore valide (dateFin > now)
+      const pauseActive = pauses.find((p: any) =>
+        p.statut === 'Approuvé' && new Date(p.dateFin) > now
       ) ?? null;
 
-      // ✅ Priorité : pause approuvée d'abord, sinon pause en attente
-      this.pauseEnCours = pauseApproved ?? pausePending;
+      //  2. Pause approuvée MAIS déjà dépassée → pause en retard
+      const pauseEnRetardBDD = pauses.find((p: any) =>
+        p.statut === 'Approuvé' && new Date(p.dateFin) <= now
+      ) ?? null;
 
-      if (this.pauseEnCours?.statut === 'Approuvé') {
-        // ✅ Stopper le timer de travail UNIQUEMENT si approuvée
-        this.startPauseTimer(new Date(this.pauseEnCours.dateFin));
+      //  3. Pause en attente d'approbation
+      const pausePending = pauses.find((p: any) =>
+        p.statut === 'En attente'
+      ) ?? null;
+
+      // Priorité : active > en retard > en attente
+      this.pauseEnCours = pauseActive ?? pauseEnRetardBDD ?? pausePending;
+
+      if (pauseActive) {
+        // ── Pause encore valide ──────────────────────────────
+        this.pauseEnRetard = false;
+        if (this.retardInterval) { clearInterval(this.retardInterval); this.retardInterval = null; }
+        this.retardDuree = 0;
+        this.startPauseTimer(new Date(pauseActive.dateFin));
         if (this.workInterval) clearInterval(this.workInterval);
+
+      } else if (pauseEnRetardBDD) {
+        //  Pause dépassée détectée au refresh → restaurer état retard
+        this.pauseEnRetard = true;
+        this.pauseRestant  = '00:00';
+        if (this.pauseInterval) { clearInterval(this.pauseInterval); this.pauseInterval = null; }
+        if (this.workInterval)  clearInterval(this.workInterval);
+
+        // Calculer le retard déjà accumulé depuis dateFin
+        const dejaEcoule = Math.floor(
+          (now.getTime() - new Date(pauseEnRetardBDD.dateFin).getTime()) / 1000
+        );
+        this.retardDuree = dejaEcoule;
+
+        // Reprendre le compteur depuis maintenant
+        if (this.retardInterval) clearInterval(this.retardInterval);
+        this.retardInterval = setInterval(() => {
+          this.retardDuree++;
+          this.cdr.detectChanges();
+        }, 1000);
+
+      } else if (pausePending) {
+        // ── Demande en attente ───────────────────────────────
+        this.pauseEnRetard = false;
+        if (this.pauseInterval) { clearInterval(this.pauseInterval); this.pauseInterval = null; }
+
       } else {
-        // "En attente" ou aucune pause → timer de travail continue
-        if (this.pauseInterval) clearInterval(this.pauseInterval);
-        this.pauseInterval = null;
+        // ── Aucune pause ─────────────────────────────────────
+        this.pauseEnRetard = false;
+        if (this.pauseInterval) { clearInterval(this.pauseInterval); this.pauseInterval = null; }
+        if (this.retardInterval){ clearInterval(this.retardInterval); this.retardInterval = null; }
+        this.retardDuree = 0;
       }
 
       this.pauseEnCoursLoading = false;
+      this.cdr.detectChanges();
     },
     error: (err) => {
       this.pauseEnCoursLoading = false;
@@ -625,6 +691,18 @@ formatRetard(): string {
 
   // ───────────────────────────── Activités du jour ────────────────────────────────────────────────────
 
+ 
+// ✅ Durée totale de la session (arrivée → sortie)
+getSessionDuree(): string {
+  if (!this.currentJournee?.dateDebut || !this.currentJournee?.dateFin) return '';
+  const diff = Math.floor(
+    (new Date(this.currentJournee.dateFin).getTime() - new Date(this.currentJournee.dateDebut).getTime()) / 60000
+  );
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  return m > 0 ? `${h}h ${m}min` : `${h}h`;
+}
+  
   getActivitesDuJour(): any[] {
     const activites: any[] = [];
     if (!this.currentJournee) return activites;
@@ -735,14 +813,15 @@ calculerMetriques() {
 // ───────────────────────────── installer agent () ───────────────────────────────────────────────────────
 
 installerAgent() {
-  const url  = 'http://localhost:1337/uploads/IO_Watch_Agent_Setup_bb0c19f8b7.exe';
+  // ✅ Lancer directement l'application (pas un setup)
+  const url  = 'http://localhost:1337/uploads/IO_Watch_Agent_c8b07bede7.exe';
   const link = document.createElement('a');
   link.href     = url;
-  link.download = 'IOWatch-Agent-Setup.exe';
+  link.download = 'IOWatch-Agent.exe';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-
+ 
   this.agentTelechargementDemande = true;
   localStorage.setItem('iowatch_agent_download_requested', 'true');
   localStorage.setItem('iowatch_agent_installe', 'true');
@@ -750,32 +829,32 @@ installerAgent() {
 }
 
   private traiterStatutAgent(data: any) {
-    const employeId = Number(data?.employeId ?? data?.employeeId ?? data?.employe?.id);
-    if (this.employe?.id && employeId && employeId !== this.employe.id) return;
-
-    const actif = data?.actif === true || data?.actif === 'true';
-    const journeeId = data?.journeeId ?? null;
-
-    // Cet event n'est envoyé que par un agent Python connecté et piloté.
-    this.agentInstalle = true;
-    this.agentConnecte = true;
-    this.agentTelechargementDemande = false;
-
-    // Met à jour l'état de surveillance uniquement pour la session courante.
-    if (this.currentJournee && !this.currentJournee.dateFin) {
-      const currentId = this.currentJournee.documentId ?? this.currentJournee.id ?? null;
-      if (journeeId != null && currentId != null) {
-        this.agentSessionActif = actif && Number(journeeId) === Number(currentId);
-      } else {
-        // fallback si le backend ne renvoie pas journeeId
-        this.agentSessionActif = actif;
-      }
+  const employeId = Number(data?.employeId ?? data?.employeeId ?? data?.employe?.id);
+  if (this.employe?.id && employeId && employeId !== this.employe.id) return;
+ 
+  const actif       = data?.actif   === true || data?.actif   === 'true';
+  const agentEnPause= data?.en_pause === true || data?.en_pause === 'true'; // ✅ NOUVEAU
+  const journeeId   = data?.journeeId ?? null;
+ 
+  this.agentInstalle              = true;
+  this.agentConnecte              = true;
+  this.agentTelechargementDemande = false;
+ 
+  if (this.currentJournee && !this.currentJournee.dateFin) {
+    const currentId = this.currentJournee.documentId ?? this.currentJournee.id ?? null;
+    if (journeeId != null && currentId != null) {
+      // ✅ Session active si actif OU en pause
+      this.agentSessionActif =
+        (actif || agentEnPause) && Number(journeeId) === Number(currentId);
     } else {
-      this.agentSessionActif = false;
+      this.agentSessionActif = actif || agentEnPause;
     }
-
-    this.mettreAJourEtatAgent();
+  } else {
+    this.agentSessionActif = false;
   }
+ 
+  this.mettreAJourEtatAgent();
+}
 
   private mettreAJourEtatAgent() {
     if (this.agentInstalle && this.agentConnecte) {
@@ -815,11 +894,11 @@ installerAgent() {
     if (this.isEnConge()) return 'Vous êtes en congé';
     if (!this.agentInstalle) return 'L\'agent doit être installé avant le pointage';
     if (!this.agentConnecte) return 'L\'agent doit être connecté à l\'application avant le pointage';
-    if(this.projetsAfectes.length === 0) return 'Aucun projet actif - contactez votre administrateur';
+    if(this.getProjetsActifs().length > 0 ) return 'Aucun projet actif - contactez votre administrateur';
     return 'Pointer votre arrivée';
   }
 
-// ───────────────────────────── getTauxClass() ───────────────────────────────────────────────────────
+// ──────────────────── getTauxClass() ──────────────────────
 getTauxClass(): string {
   if (this.tauxPonctualite === -1) return 'taux-neutral';
   if (this.tauxPonctualite >= 80)  return 'taux-green';
@@ -998,7 +1077,7 @@ executerPointageArrivee() {
     switchMap(() => {
       const journeeId = this.currentJournee?.id;
       return journeeId
-        ? this.JourneeService.createSoldePauseInitial(journeeId, { pauseRapide: 2, PauseDejeuner: 1, Autre: '' })
+        ? this.JourneeService.createSoldePauseInitial(journeeId, { pauseRapide: this.settings?.soldepauserapide || 2, PauseDejeuner: this.settings?.soldepausedejeuner || 1, Autre: '' })
         : of(null);
     })
   ).subscribe({
@@ -1058,15 +1137,79 @@ pointerArrivee() {
 
   // ─────────────────────────────────────── Rapport & sortie ─────────────────────────────────────────────────────
 
+  readonly dureesRapport: { label: string; minutes: number }[] = [
+  { label: '15 min',  minutes: 15  },
+  { label: '30 min',  minutes: 30  },
+  { label: '45 min',  minutes: 45  },
+  { label: '1h',      minutes: 60  },
+  { label: '1h 15 ',  minutes: 75  },
+  { label: '1h 30',   minutes: 90  },
+  { label: '1h 45 ',  minutes: 105 },
+  { label: '2h',      minutes: 120 },
+  { label: '2h 15 ',  minutes: 135 }, 
+  { label: '2h 30',   minutes: 150 },
+  { label: '2h 45 ',  minutes: 165 },
+  { label: '3h',      minutes: 180 },
+  { label: '3h 15 ',  minutes: 195 }, 
+  { label: '3h 30',   minutes: 210 },
+  { label: '3h 45 ',  minutes: 225 },
+  { label: '4h',      minutes: 240 },
+  { label: '4h 15',   minutes: 255 },
+  { label: '4h 30',   minutes: 270 },
+  { label: '4h 45',   minutes: 285 },
+  { label: '5h',      minutes: 300 },
+  { label: '5h 15',   minutes: 315 },
+  { label: '5h 30',   minutes: 330 },
+  { label: '5h 45',   minutes: 345 },
+  { label: '6h',      minutes: 360 },
+  { label: '6h 15',   minutes: 375 },
+  { label: '6h 30',   minutes: 390 },
+  { label: '6h 45',   minutes: 405 },
+  { label: '7h',      minutes: 420 },
+  { label: '7h 15',   minutes: 435 },
+  { label: '7h 30',   minutes: 450 },
+  { label: '7h 45',   minutes: 465 },
+  { label: '8h',      minutes: 480 },
+];
 
-@HostListener('window:beforeunload', ['$event'])
-onBeforeUnload(event: BeforeUnloadEvent): void {
-  if (this.currentJournee && !this.currentJournee.dateFin) {
-    event.preventDefault();
-    event.returnValue = ''; 
-  }
+getWorkingTimeMinutes(): number {
+  if (!this.workingTime || this.workingTime === '00:00:00') return 0;
+  const parts = this.workingTime.split(':').map(Number);
+  return parts[0] * 60 + parts[1]; // heures * 60 + minutes
+}
+ 
+// ─── 4. Total en minutes de tous les projets ─────────────────
+getTotalMinutes(): number {
+  return this.projetsRapport.reduce((total, p) => total + (p.heures || 0), 0);
 }
 
+getTotalHeures(): string {
+  const total = this.getTotalMinutes();
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}min`;
+}
+
+isTotalDepasse(): boolean {
+  return this.getTotalMinutes() > this.getWorkingTimeMinutes();
+}
+ 
+getDepassementMessage(): string {
+  const totalMin   = this.getTotalMinutes();
+  const workMin    = this.getWorkingTimeMinutes();
+  const diffMin    = totalMin - workMin;
+  const h = Math.floor(diffMin / 60);
+  const m = diffMin % 60;
+  const diffStr = h > 0 ? `${h}h ${m}min` : `${m} min`;
+  return `Le total (${this.getTotalHeures()}) dépasse votre temps de travail (${this.workingTime}) de ${diffStr}.`;
+}
+
+selectDureeRapport(projet: any, minutes: number) {
+  projet.heures     = minutes;
+  projet.minutesStr = String(minutes);
+}
 
   pointerSortie() {
     if (!this.currentJournee) return;
@@ -1085,23 +1228,24 @@ onBeforeUnload(event: BeforeUnloadEvent): void {
   }
 
   openRapportDialog() {
-    this.projetsRapport = [{ projetId: '', description: '', heures: 0 }];
-    this.displayRapportModal = true;
-
-    this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
-      next: (res: any) => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        this.projetsDisponibles = res.data
-          .map((affectation: any) => affectation.projet)
-          .filter((projet: any) => {
-            if (!projet?.datelimite) return true;
-            return new Date(projet.datelimite) >= today;
-          });
-      },
-      error: (err) => console.error('Erreur projets affectés:', err)
-    });
-  }
+  this.projetsRapport  = [{ projetId: '', description: '', heures: 0, minutesStr: '' }];
+  this.displayRapportModal = true;
+ 
+  this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
+    next: (res: any) => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      this.projetsDisponibles = res.data
+        .map((affectation: any) => affectation.projet)
+        .filter((projet: any) => {
+          if (!projet?.datelimite) return true;
+          return new Date(projet.datelimite) >= today;
+        });
+    },
+    error: (err) => console.error('Erreur projets affectés:', err)
+  });
+}
+ 
 
   closeRapportDialog() {
     this.displayRapportModal = false;
@@ -1113,119 +1257,148 @@ onBeforeUnload(event: BeforeUnloadEvent): void {
   }
 
   addProjet() {
-    this.projetsRapport.push({ projetId: '', description: '', heures: 0 });
-  }
+  this.projetsRapport.push({ projetId: '', description: '', heures: 0, minutesStr: '' });
+}
 
   removeProjet(index: number) {
     this.projetsRapport.splice(index, 1);
   }
 
-  getTotalHeures(): number {
-    return this.projetsRapport.reduce((total, p) => total + (p.heures || 0), 0);
-  }
 
   submitRapportEtSortie() {
-    const invalid = this.projetsRapport.some(p => !p.projetId || !p.description || !p.heures);
-    if (invalid) {
-      alert('Veuillez remplir tous les champs pour chaque projet.');
-      return;
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const projetDepasse = this.projetsRapport.some(p => {
-      const projet = this.projetsDisponibles.find((d: any) => d.id == p.projetId);
-      if (!projet?.dateLimite) return false;
-      return new Date(projet.dateLimite) < today;
-    });
-
-    if (projetDepasse) {
-      alert('❌ Un ou plusieurs projets sélectionnés ont une deadline dépassée.');
-      return;
-    }
-
-    if (!this.currentJournee) return;
-
-    const journeeId = this.currentJournee.documentId || this.currentJournee.id;
-
-    this.rapportService.createRapport({
-      journee: journeeId,
-      DateRapport: new Date().toISOString()
-    }).pipe(
-      switchMap((rapportRes: any) => {
-        const rapportId = rapportRes.data.id;
-        const lignes$ = this.projetsRapport.map(p =>
-          this.rapportService.createLigneRapport({
-            description: p.description,
-            heuresTravaille: p.heures,
-            projet: p.projetId,
-            rapport: rapportId
-          })
-        );
-        return forkJoin(lignes$);
-      }),
-      switchMap(() =>
-        this.JourneeService.updateJournee(journeeId, {
-          dateFin: new Date().toISOString()
+  const invalid = this.projetsRapport.some(p => !p.projetId || !p.description || !p.heures);
+  if (invalid) {
+    alert('Veuillez remplir tous les champs pour chaque projet.');
+    return;
+  }
+ 
+  // ✅ Validation : total ≤ workingTime
+  if (this.isTotalDepasse()) {
+    alert(`⚠️ ${this.getDepassementMessage()}`);
+    return;
+  }
+ 
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+ 
+  const projetDepasse = this.projetsRapport.some(p => {
+    const projet = this.projetsDisponibles.find((d: any) => d.id == p.projetId);
+    if (!projet?.dateLimite) return false;
+    return new Date(projet.dateLimite) < today;
+  });
+ 
+  if (projetDepasse) {
+    alert('❌ Un ou plusieurs projets sélectionnés ont une deadline dépassée.');
+    return;
+  }
+ 
+  if (!this.currentJournee) return;
+ 
+  const journeeId = this.currentJournee.documentId || this.currentJournee.id;
+ 
+  // ✅ Convertir minutes → heures décimales pour Strapi
+  this.rapportService.createRapport({
+    journee    : journeeId,
+    DateRapport: new Date().toISOString()
+  }).pipe(
+    switchMap((rapportRes: any) => {
+      const rapportId = rapportRes.data.id;
+      const lignes$   = this.projetsRapport.map(p =>
+        this.rapportService.createLigneRapport({
+          description    : p.description,
+          heuresTravaille: +(p.heures / 60).toFixed(2), // ✅ minutes → heures décimales
+          projet         : p.projetId,
+          rapport        : rapportId
         })
-      ),
-      switchMap(() =>
-        this.employeService.updateEmploye(this.employe.documentId, {
-          nomComplet: this.employe.nomComplet,
-          phone: this.employe.phone,
-          poste: this.employe.poste,
-          departement: this.employe.departement,
-          localisation: this.employe.localisation,
-          statut: 'Inactif'
-        })
-      )
-    ).subscribe({
-     next: () => {
+      );
+      return forkJoin(lignes$);
+    }),
+    switchMap(() =>
+      this.JourneeService.updateJournee(journeeId, { dateFin: new Date().toISOString() })
+    ),
+    switchMap(() =>
+      this.employeService.updateEmploye(this.employe.documentId, {
+        nomComplet  : this.employe.nomComplet,
+        phone       : this.employe.phone,
+        poste       : this.employe.poste,
+        departement : this.employe.departement,
+        localisation: this.employe.localisation,
+        statut      : 'Inactif'
+      })
+    )
+  ).subscribe({
+    next: () => {
       clearInterval(this.workInterval);
-
-      // ✅ On garde currentJournee avec dateFin pour que le badge "Session terminée" s'affiche
       if (this.currentJournee) {
-        this.currentJournee = {
-          ...this.currentJournee,
-          dateFin: new Date().toISOString()
-        };
+        this.currentJournee = { ...this.currentJournee, dateFin: new Date().toISOString() };
       }
-
-      this.soldePause = null;
-      this.workingTime = '00:00:00';
+      this.soldePause        = null;
+      this.workingTime       = '00:00:00';
       this.agentSessionActif = false;
       this.closeRapportDialog();
       this.calculerMetriques();
       this.sortirToast = true;
       setTimeout(() => this.sortirToast = false, 2000);
-      // ✅ Arrêter l'agent
       this.SocketService.arreterAgent(this.employe.id);
       const journeeIdForCleanup = this.currentJournee?.id ?? this.currentJournee?.documentId;
       if (journeeIdForCleanup) {
         this.SocketService.nettoyerPausesSortie(this.employe.id, Number(journeeIdForCleanup));
       }
-
     },
-      error: (err) => {
-        console.error('❌ Erreur lors de la sortie:', err);
-        if (err.error?.error) {
-          console.error('   → Détail Strapi:', err.error.error.message);
-        }
-      }
-    });
-  }
+    error: (err) => {
+      console.error('❌ Erreur lors de la sortie:', err);
+      if (err.error?.error) console.error('   → Détail Strapi:', err.error.error.message);
+    }
+  });
+}
+ 
+// ─── Helper label durée ────────────────────────────────────────
+getDureeLabel(minutes: number): string {
+  const found = this.dureesRapport.find(d => d.minutes === minutes);
+  if (found) return found.label;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}min`;
+}
+
+getProjetNom(projetId: string): string {
+  const p = this.projetsDisponibles.find((d: any) => String(d.id) === String(projetId));
+  return p?.titre ?? '';
+}
+ 
+// Helper : pourcentage progression sidebar
+getProgressPercent(): number {
+  const work = this.getWorkingTimeMinutes();
+  if (!work) return 0;
+  return Math.min(Math.round((this.getTotalMinutes() / work) * 100), 110);
+}
 
   // ───--------------------------------- Pause ────────────────────────────────────────────────────────────
 
-  raisons = [
-    { label: 'Toilettes', emoji: '🚻', type: 'rapide' },
-    { label: 'Pause café', emoji: '☕', type: 'rapide' },
-    { label: 'Pause déjeuner', emoji: '🍽️', type: 'dejeuner' },
-    { label: 'Pause prière', emoji: '🤲', type: 'rapide' },
-    { label: 'Pause cigarette', emoji: '🚬', type: 'rapide' },
-    { label: 'Autre raison', emoji: '✏️', type: 'autre' }
-  ];
+raisons = [
+  { label: 'Toilettes',      icon: 'fas fa-toilet',    type: 'rapide'   },
+  { label: 'Pause café',     icon: 'fas fa-mug-hot',   type: 'rapide'   },
+  { label: 'Pause déjeuner', icon: 'fas fa-utensils',  type: 'dejeuner' },
+  { label: 'Pause prière',   icon: 'fas fa-pray',      type: 'rapide'   },
+  { label: 'Pause cigarette',icon: 'fas fa-smoking', type: 'rapide'   },
+  { label: 'Autre raison',   icon: 'fas fa-pen',       type: 'autre'    }
+];
+
+  getSoldeOffset(solde: number, max: number): number {
+  if (!max) return 100;
+  const pct = (solde / max) * 100;
+  return 100 - pct;
+}
+ 
+// ✅ Heure de retour prévue (affichée en vert sous les durées)
+getRetourPrevu(): string {
+  if (!this.dureePause) return '--';
+  const retour = new Date(Date.now() + this.dureePause * 60000);
+  return `${retour.getHours().toString().padStart(2,'0')}:${retour.getMinutes().toString().padStart(2,'0')}`;
+}
+
 
   getDureesDisponibles(): { label: string; minutes: number }[] {
     const type = this.getRaisonType();

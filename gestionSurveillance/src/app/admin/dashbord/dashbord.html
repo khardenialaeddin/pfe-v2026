@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,78 +8,89 @@
   <!-- Bootstrap Icons (nécessaire pour les icônes) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
+
 <body>
+
   <!-- SIDEBAR - exactement comme sur la photo avec les badges (3) et le 2 + déconnexion -->
-  <aside class="sidebar">
-    <div class="sidebar-header">
-      <div class="logo-area">
-        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
-        <div class="logo-text">
-          IOWATCH <span>Admin Panel</span>
-        </div>
-      </div>
-      <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
+ <aside *ngIf="isReady" class="sidebar" [class.sidebar-collapsed]="sidebarCollapsed">
+
+  <div class="sidebar-header">
+    <div class="logo-area" *ngIf="!sidebarCollapsed">
+      <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+      <div class="logo-text">IOWATCH <span>Admin Panel</span></div>
     </div>
+    <div class="logo-icon-only" *ngIf="sidebarCollapsed">
+      <i class="bi bi-eye-fill"></i>
+    </div>
+    <button class="toggle-btn" (click)="toggleSidebar()">
+      <i class="bi" [class.bi-layout-sidebar]="!sidebarCollapsed"
+                    [class.bi-layout-sidebar-reverse]="sidebarCollapsed"></i>
+    </button>
+  </div>
 
-    <nav class="sidebar-nav">
-      <ul class="nav-list">
-        <!-- Tableau de bord (actif) -->
-        <li class="nav-item active">
-          <a class="nav-link">
-            <i class="bi bi-columns-gap"></i>
-            <span>Tableau de bord</span>
-          </a>
-        </li>
-        <!-- Projets -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toProjets()">
+  <nav class="sidebar-nav">
+    <ul class="nav-list">
+
+      <li class="nav-item active" [title]="sidebarCollapsed ? 'Tableau de bord' : ''">
+        <a class="nav-link">
+          <i class="bi bi-columns-gap"></i>
+          <span *ngIf="!sidebarCollapsed">Tableau de bord</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Projets' : ''">
+        <a class="nav-link" (click)="toProjets()">
           <i class="bi bi-kanban"></i>
-            <span>Projets</span>
-          </a>
-        </li>
-        <!-- Employés -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToEmployee()">
-           <i class="bi bi-people"></i>
-            <span>Employés</span>
-          </a>
-        </li>
-        <!-- Demandes de pause (3) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toPauses()">
-            <i class="bi bi-cup-hot"></i>
-            <span>Demandes de pause</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
-        <!-- Demandes de congés (3) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToConges()">
-            <i class="bi bi-calendar-event"></i>
-            <span>Demandes de congés</span>
-            <span class="badge">3</span>
-          </a>
-        </li>
-        <!-- Surveillance -->
-        <li class="nav-item">
-          <a class="nav-link" (click)=" toSurveillance()">
-            <i class="bi bi-laptop"></i>
-            <span>Surveillance</span>
-          </a>
-        </li>
-        <!-- Notifications (icône différente pour coller à l'usage) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toNotifications()">
-            <i class="bi bi-bell"></i>
-            <span>Notifications</span>
-            <span class="badge">2</span>
-          </a>
-        </li>
-      </ul>
-    </nav>
+          <span *ngIf="!sidebarCollapsed">Projets</span>
+        </a>
+      </li>
 
-    <!-- Footer avec le "2" (compteur notifications) et le bouton déconnexion -->
-     <div class="sidebar-footer">
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Employés' : ''">
+        <a class="nav-link" (click)="ToEmployee()">
+          <i class="bi bi-people"></i>
+          <span *ngIf="!sidebarCollapsed">Employés</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Demandes de pause' : ''">
+        <a class="nav-link" (click)="toPauses()">
+          <i class="bi bi-cup-hot"></i>
+          <span *ngIf="!sidebarCollapsed">Demandes de pause</span>
+          <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
+            {{ getPauseEnAttenteCount() }}
+          </span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Demandes de congés' : ''">
+        <a class="nav-link" (click)="ToConges()">
+          <i class="bi bi-calendar-event"></i>
+          <span *ngIf="!sidebarCollapsed">Demandes de congés</span>
+          <span class="badge" *ngIf="getCongesEnAttenteCount() > 0">
+            {{ getCongesEnAttenteCount() }}
+          </span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Surveillance' : ''">
+        <a class="nav-link" (click)="toSurveillance()">
+          <i class="bi bi-laptop"></i>
+          <span *ngIf="!sidebarCollapsed">Surveillance</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Notifications' : ''">
+        <a class="nav-link" (click)="toNotifications()">
+          <i class="bi bi-bell"></i>
+          <span *ngIf="!sidebarCollapsed">Notifications</span>
+          <span *ngIf="totalNotifications > 0" class="badge">{{totalNotifications}}</span>
+        </a>
+      </li>
+
+    </ul>
+  </nav>
+
+  <div class="sidebar-footer" *ngIf="!sidebarCollapsed">
     <div class="sidebar-user">
       <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
       <div class="sidebar-user-info">
@@ -91,62 +103,185 @@
       <span>Déconnexion</span>
     </button>
   </div>
-  </aside>
 
-  <!-- MAIN CONTENT (pour donner du contexte, comme un vrai dashboard) -->
+  <div class="sidebar-footer-collapsed" *ngIf="sidebarCollapsed">
+    <div class="sidebar-avatar" [title]="user.username">
+      {{ getinitials(this.user.username) }}
+    </div>
+    <button class="logout-btn-icon" (click)="logout()" title="Déconnexion">
+      <i class="bi bi-box-arrow-right"></i>
+    </button>
+  </div>
+
+</aside>
+
   <main class="main-content">
-    <div class="page-header">
-      <h1>Tableau de bord</h1>
-      <div class="date-badge">
-        <i class="bi bi-calendar3" style="margin-right: 8px;"></i> mars 2025
+    <app-custom-notification #notif></app-custom-notification>
+    <!-- ── En-tête ──────────────────────────────────────────────── -->
+    <div class="dash-header">
+      <div>
+        <h1>Tableau de bord</h1>
+        <p class="dash-date">{{ getDateActuelle() }}</p>
+      </div>
+      <div class="dash-header-actions">
+        <span class="live-chip"><span class="live-dot"></span>Temps réel</span>
+        <button class="btn-surveillance" (click)="toSurveillance()">
+          <i class="bi bi-display"></i> Centre de surveillance
+        </button>
       </div>
     </div>
 
-    <!-- Quelques cartes pour remplir l'espace (optionnel mais rend l'ensemble réaliste) -->
-    <div class="cards-grid">
-      <div class="card">
-        <div class="card-title">Projets actifs</div>
-        <div class="card-value">18</div>
-        <div class="card-desc"><i class="bi bi-arrow-up" style="color: #2cc56e;"></i> +3 cette semaine</div>
-      </div>
-      <div class="card">
-        <div class="card-title">Employés</div>
-        <div class="card-value">42</div>
-        <div class="card-desc"><i class="bi bi-person-check" style="color: #3a4bf0;"></i> 5 en congés</div>
-      </div>
-      <div class="card">
-        <div class="card-title">Demandes en attente</div>
-        <div class="card-value">6</div>
-        <div class="card-desc"><i class="bi bi-clock"></i> 3 pauses · 3 congés</div>
-      </div>
-      <div class="card">
-        <div class="card-title">Surveillance</div>
-        <div class="card-value">2</div>
-        <div class="card-desc"><i class="bi bi-exclamation-triangle" style="color: #ef4b6b;"></i> alertes actives</div>
-      </div>
-    </div>
+    <!-- ══════════════════════════════════════════════════════════
+       BLOC PRINCIPAL : charts + map sur la même largeur
+  ══════════════════════════════════════════════════════════ -->
+    <div class="main-block">
 
-    <!-- Activité récente pour rappeler l'ambiance admin -->
-    <div class="recent-activity">
-      <h3>Activité récente</h3>
-      <div class="activity-item">
-        <div class="activity-icon"><i class="bi bi-person-up"></i></div>
-        <div class="activity-text">Nouvelle demande de pause · Alice R.</div>
-        <div class="activity-time">il y a 12 min</div>
-      </div>
-      <div class="activity-item">
-        <div class="activity-icon"><i class="bi bi-calendar-check"></i></div>
-        <div class="activity-text">Congés approuvés · Marc D.</div>
-        <div class="activity-time">il y a 1 h</div>
-      </div>
-      <div class="activity-item">
-        <div class="activity-icon"><i class="bi bi-shield-exclamation"></i></div>
-        <div class="activity-text">Alerte surveillance · poste 23</div>
-        <div class="activity-time">il y a 3 h</div>
-      </div>
-    </div>
+      <!-- ── Charts Row ──────────────────────────────────────── -->
+      <div class="charts-row">
 
-    <!-- Note : la photo montrait aussi le chiffre "2" dans le footer, ce qui est déjà présent -->
+        <!-- Line chart -->
+        <div class="chart-card chart-line-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Activité du jour</div>
+              <div class="chart-sub">Statut des employés par heure</div>
+            </div>
+            <div class="chart-legend">
+              <span class="leg"><span class="leg-dot" style="background:#22c55e"></span>Actif</span>
+              <span class="leg"><span class="leg-dot" style="background:#f59e0b"></span>En pause</span>
+              <span class="leg"><span class="leg-dot" style="background:#94a3b8"></span>Inactif</span>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas #lineChart></canvas></div>
+        </div>
+
+        <!-- Donut chart -->
+        <div class="chart-card chart-donut-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Par département</div>
+              <div class="chart-sub">Répartition des actifs</div>
+            </div>
+          </div>
+          <div class="donut-wrap"><canvas #donutChart></canvas></div>
+          <div class="donut-legend" *ngIf="donutLabels.length > 0">
+            <div class="donut-row" *ngFor="let lbl of donutLabels; let i = index">
+              <span class="donut-dot" [style.background]="donutColors[i]"></span>
+              <span class="donut-lbl">{{ lbl }}</span>
+              <span class="donut-val">{{ donutData[i] }}</span>
+            </div>
+          </div>
+          <div class="donut-empty" *ngIf="donutLabels.length === 0">
+            <i class="bi bi-people"></i> Aucun actif
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════════════
+     SECTION MAP 
+    ══════════════════════════════════════════════════════════════ -->
+
+      <!-- ── Map Google Maps ── -->
+      <div class="map-card">
+        <div class="map-card-header">
+          <div>
+            <div class="map-card-title">
+              <i class="bi bi-geo-alt-fill"></i> Localisation des employés
+            </div>
+            <div class="map-card-sub">Répartition géographique en temps réel</div>
+          </div>
+          <div class="map-header-right">
+            <div class="map-legend">
+              <span class="map-leg"><span class="map-leg-dot" style="background:#22c55e"></span>Actif</span>
+              <span class="map-leg"><span class="map-leg-dot" style="background:#f59e0b"></span>En pause</span>
+              <span class="map-leg"><span class="map-leg-dot" style="background:#94a3b8"></span>Inactif</span>
+            </div>
+            <button class="btn-map-refresh" (click)="rafraichirCarte()" [disabled]="mapLoading">
+              <i class="bi bi-arrow-clockwise" [class.spin]="mapLoading"></i>
+              {{ mapLoading ? 'Chargement...' : 'Actualiser' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Loader géocodage -->
+        <div class="map-loading-bar" *ngIf="mapLoading">
+          <div class="map-loading-bar-inner"></div>
+        </div>
+
+        <!-- ✅ Google Map Component -->
+        <div class="map-container-wrap">
+          <google-map [center]="mapCenter" [zoom]="mapZoom" [options]="mapOptions" width="100%" height="380px">
+
+            <!-- ✅ Markers dynamiques -->
+            <map-marker *ngFor="let marker of mapMarkers" [position]="marker.position" [title]="marker.title"
+              [icon]="getMarkerIcon(marker)" (mapClick)="ouvrirInfoWindow(marker)">
+            </map-marker>
+
+            <!-- ✅ Info Window au clic -->
+            <map-info-window *ngIf="infoWindowOuverte && markerSelectionne && infoWindowPos" [position]="infoWindowPos"
+              (closeclick)="fermerInfoWindow()">
+              <div class="gmap-popup">
+                <div class="gmap-popup-title">
+                  <i class="bi bi-geo-alt-fill" style="color:#ef4444"></i>
+                  {{ markerSelectionne.title }}
+                </div>
+                <div class="gmap-popup-stats">
+                  <span class="gmp-stat actif">● {{ markerSelectionne.actifs }} actif{{ markerSelectionne.actifs > 1 ?
+                    's' : '' }}</span>
+                  <span class="gmp-stat pause">● {{ markerSelectionne.pauses }} en pause</span>
+                  <span class="gmp-stat inactif">● {{ markerSelectionne.inactifs }} inactif{{ markerSelectionne.inactifs
+                    > 1 ? 's' : '' }}</span>
+                </div>
+                <div class="gmap-popup-list">
+                  <div class="gmp-emp" *ngFor="let emp of markerSelectionne.emps">
+                    <span class="gmp-dot" [style.background]="
+                emp.statut === 'Actif' ? '#22c55e' :
+                emp.statut === 'En pause' ? '#f59e0b' : '#94a3b8'"></span>
+                    <span class="gmp-name">{{ emp.nomComplet }}</span>
+                    <span class="gmp-poste">{{ emp.poste }}</span>
+                  </div>
+                </div>
+              </div>
+            </map-info-window>
+
+          </google-map>
+        </div>
+
+        <!-- Stats résumé -->
+        <div class="map-footer-stats">
+          <div class="mfs-item">
+            <span class="mfs-dot" style="background:#22c55e"></span>
+            <span class="mfs-val">{{ employesActifs }}</span>
+            <span class="mfs-lbl">Actifs</span>
+          </div>
+          <div class="mfs-sep"></div>
+          <div class="mfs-item">
+            <span class="mfs-dot" style="background:#f59e0b"></span>
+            <span class="mfs-val">{{ employesEnPause }}</span>
+            <span class="mfs-lbl">En pause</span>
+          </div>
+          <div class="mfs-sep"></div>
+          <div class="mfs-item">
+            <span class="mfs-dot" style="background:#94a3b8"></span>
+            <span class="mfs-val">{{ employesInactifs }}</span>
+            <span class="mfs-lbl">Inactifs</span>
+          </div>
+          <div class="mfs-sep"></div>
+          <div class="mfs-item">
+            <span class="mfs-dot" style="background:#111827"></span>
+            <span class="mfs-val">{{ totalEmployes }}</span>
+            <span class="mfs-lbl">Total</span>
+          </div>
+        </div>
+      </div>
+
+
+
+    </div><!-- /main-block -->
+
+
+
   </main>
 </body>
+
 </html>

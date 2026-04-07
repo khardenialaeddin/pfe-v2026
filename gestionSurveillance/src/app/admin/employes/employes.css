@@ -55,9 +55,7 @@
 
 /* Effet au survol si activé */
 .toggle-btn:hover:not(:disabled) {
-  background: #eff2ff;
   color: #6346fe;
-  border-color: #dbeafe;
 }
 
 .toggle-btn i {
@@ -276,6 +274,43 @@
   outline: none;
   box-shadow: 0 0 0 3px rgba(239,68,68,.35);
 }
+
+.sidebar { transition: width 0.25s ease; overflow: hidden; }
+.sidebar-collapsed { width: 64px !important; }
+
+
+.toggle-btn {
+  background: transparent; border: none; color: #94a3b8;
+  font-size: 1.1rem; cursor: pointer; padding: 6px;
+  border-radius: 6px; transition: background .15s, color .15s; flex-shrink: 0;
+}
+.toggle-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+
+.logo-icon-only {
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; background: #3a4bf0;
+  border-radius: 9px; color: white; font-size: 1.1rem; flex-shrink: 0;
+}
+.sidebar-collapsed .sidebar-header {
+  justify-content: center; flex-direction: column; gap: 10px; padding: 16px 0;
+}
+.sidebar-collapsed .nav-link { justify-content: center; padding: 12px 0; }
+.sidebar-collapsed .nav-item { position: relative; }
+.sidebar-collapsed .badge {
+  position: absolute; top: 4px; right: 4px;
+  min-width: 16px; height: 16px; font-size: 9px; padding: 0 3px;
+}
+.sidebar-footer-collapsed {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 12px; padding: 16px 0;
+  border-top: 1px solid rgba(255,255,255,0.07); margin-top: auto;
+}
+.logout-btn-icon {
+  background: transparent; border: none; color: #ef4444;
+  font-size: 1rem; cursor: pointer; padding: 6px; border-radius: 6px;
+}
+.logout-btn-icon:hover { background: rgba(239,68,68,0.1); }
 
     /* ========== MAIN CONTENT ========== */
     .main-content {

@@ -13,6 +13,96 @@
    overflow: hidden;
  }
 
+
+ /* ── Toggle sidebar ───────────────────────────────────── */
+.sidebar {
+  transition: width 0.25s ease;
+  overflow: hidden;
+}
+
+.sidebar-collapsed {
+  width: 64px !important;
+}
+
+/* Bouton toggle — toujours visible et cliquable */
+.toggle-btn {
+  background   : transparent;
+  border       : none;
+  color        : #94a3b8;
+  font-size    : 1.1rem;
+  cursor       : pointer;
+  padding      : 6px;
+  border-radius: 6px;
+  transition   : background .15s, color .15s;
+  flex-shrink  : 0;
+}
+.toggle-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+/* Logo réduit */
+.logo-icon-only {
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  width          : 36px;
+  height         : 36px;
+  background     : #3a4bf0;
+  border-radius  : 9px;
+  color          : white;
+  font-size      : 1.1rem;
+  flex-shrink    : 0;
+}
+
+/* Header en mode collapsed : centrer icône + toggle */
+.sidebar-collapsed .sidebar-header {
+  justify-content: center;
+  flex-direction : column;
+  gap            : 10px;
+  padding        : 16px 0;
+}
+
+/* Nav-link en mode collapsed : centrer l'icône */
+.sidebar-collapsed .nav-link {
+  justify-content: center;
+  padding        : 12px 0;
+}
+
+/* Badge en mode collapsed — positionné sur l'icône */
+.sidebar-collapsed .badge {
+  position  : absolute;
+  top       : 4px;
+  right     : 4px;
+  min-width : 16px;
+  height    : 16px;
+  font-size : 9px;
+  padding   : 0 3px;
+}
+
+.sidebar-collapsed .nav-item { position: relative; }
+
+/* Footer collapsed */
+.sidebar-footer-collapsed {
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  gap            : 12px;
+  padding        : 16px 0;
+  border-top     : 1px solid rgba(255,255,255,0.07);
+  margin-top     : auto;
+}
+
+.logout-btn-icon {
+  background   : transparent;
+  border       : none;
+  color        : #ef4444;
+  font-size    : 1rem;
+  cursor       : pointer;
+  padding      : 6px;
+  border-radius: 6px;
+  transition   : background .15s;
+}
+.logout-btn-icon:hover { background: rgba(239,68,68,0.1); }
+
+
  /* Sidebar */
  .sidebar {
    width: 280px;
@@ -56,9 +146,7 @@
 
 /* Effet au survol si activé */
 .toggle-btn:hover:not(:disabled) {
-  background: #eff2ff;
   color: #6346fe;
-  border-color: #dbeafe;
 }
 
 .toggle-btn i {
@@ -1301,44 +1389,44 @@
   text-overflow: ellipsis;
 }
 
-/* ─── Info alert ──────────────────────────────────────── */
-.info-alert {
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
-  padding: 12px 16px;
-  border-radius: 10px;
-  margin-bottom: 14px;
-}
 
-.info-alert p {
-  margin: 0;
-  color: #1e40af;
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
 
-/* ─── Error alert ─────────────────────────────────────── */
-.error-alert {
-  background: #fef2f2;
-  border: 1px solid #fee2e2;
-  padding: 12px 16px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #dc2626;
-  font-size: 0.82rem;
-  margin-bottom: 14px;
-}
 
 /* ─── Footer FIXE ─────────────────────────────────────── */
 .modal-footer {
   padding: 16px 28px;
   display: flex;
-  gap: 12px;
+  flex-direction: column;   /* ← empile banner + actions */
+  gap: 10px;
   border-top: 1px solid #f1f5f9;
   flex-shrink: 0;
   background: white;
+}
+
+/* ─── Error banner ────────────────────────────────────── */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #dc2626;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.error-banner i {
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+/* ─── Actions row ─────────────────────────────────────── */
+.footer-actions {
+  display: flex;
+  gap: 12px;
 }
 
 /* ─── Buttons ─────────────────────────────────────────── */
@@ -1372,6 +1460,10 @@
   cursor: pointer;
   transition: opacity 0.15s, transform 0.1s;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
 }
 
 .btn-submit:hover:not(:disabled),
@@ -1387,6 +1479,20 @@
   cursor: not-allowed;
   box-shadow: none;
 }
+
+/* ─── Spinner ─────────────────────────────────────────── */
+.spinner-sm {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
 
 /******************************** pop up suppression de projet**************************************************** */
 

@@ -770,7 +770,8 @@
 
 
  /* -------------------------------------------- OVERLAY & CONTAINER ------------------------------------------- */
-/* ─── Overlay ─────────────────────────────────────────── */
+
+ /* ─── Overlay ─────────────────────────────────────────── */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -782,7 +783,7 @@
   justify-content: center;
   align-items: center;
   z-index: 1000;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(1px);
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   padding: 20px;
 }
@@ -932,11 +933,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  margin-bottom: 18px;
 }
 
 /* ─── Input group ─────────────────────────────────────── */
 .input-group {
+  margin-top: 2px;
   margin-bottom: 16px;
 }
 
@@ -1057,6 +1058,37 @@
 .msg-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
 .msg-error   { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 .msg-info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 8px;
+  color: #ef4444;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.field-error i {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  margin-top: 1px;
+}
+
+.dates-error-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  width: 100%;
+}
+
 
 /* ─── Footer FIXE ─────────────────────────────────────── */
 .modal-footer {

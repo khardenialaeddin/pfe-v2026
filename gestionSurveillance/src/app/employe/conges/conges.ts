@@ -26,6 +26,11 @@ export class CongesEmp implements OnInit {
   employe  : any = {};
   message  : string = '';
 
+  todayStr: string = '';
+  minDateFin: string = '';
+  dateDebutError: string = '';
+  dateFinError: string = '';
+
   searchQuery  : string = '';
   activeFilter : string = 'Tous';
   filteredConges: any[] = [];
@@ -50,6 +55,10 @@ export class CongesEmp implements OnInit {
   showLogoutToast : boolean = false;
   logoutMessage   : string  = '';
   logoutBlocked   : boolean = false;
+
+  
+
+  
 
   constructor(
     private PauseService   : Pause,
@@ -120,9 +129,14 @@ export class CongesEmp implements OnInit {
     const raw = localStorage.getItem('user');
     this.user = raw ? JSON.parse(raw) : null;
     if (!this.user) { this.router.navigate(['/login']); return; }
-
+     const now = new Date();
+  this.todayStr = this.formatDateStr(now);
     this.loadUserInfos();
   }
+
+formatDateStr(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
 
   loadUserInfos() {
     this.employeService.getEmployeByEmail(this.user.email).subscribe({
@@ -158,21 +172,113 @@ export class CongesEmp implements OnInit {
   }
 
   // ─── Modal congé ──────────────────────────────────────────────────────────
+  
   showDialog()   { this.displayModal = true; }
   closeDialog()  { this.displayModal = false; this.resetForm(); }
-  resetForm()    { this.type = ''; this.datedebut = ''; this.motif = ''; this.datefin = ''; this.selectedFile = null; this.message = ''; }
-
+  
+  resetForm() {
+  this.type = '';
+  this.datedebut = '';
+  this.motif = '';
+  this.datefin = '';
+  this.selectedFile = null;
+  this.message = '';
+  this.minDateFin = this.todayStr;
+  this.dateDebutError = '';
+  this.dateFinError = '';
+}
   closeDialogOnOverlay(event: MouseEvent) {
     if ((event.target as HTMLElement).classList.contains('modal-overlay')) this.closeDialog();
   }
 
+  // ─── Validation chevauchement ─────────────────────────────────────────────
+
+hasOverlapWithExisting(debut: string, fin: string): boolean {
+  const newDebut = new Date(debut + 'T00:00:00');
+  const newFin   = new Date(fin   + 'T00:00:00');
+
+  return this.conges
+    .filter(c => c.statut === 'Approuvé' || c.statut === 'En attente')
+    .some(c => {
+      const existDebut = new Date(c.dateDebut + 'T00:00:00');
+      const existFin   = new Date(c.dateFin   + 'T00:00:00');
+      // Chevauchement si : newDebut <= existFin AND newFin >= existDebut
+      return newDebut <= existFin && newFin >= existDebut;
+    });
+}
+
+getOverlappingConge(debut: string, fin: string): any | null {
+  const newDebut = new Date(debut + 'T00:00:00');
+  const newFin   = new Date(fin   + 'T00:00:00');
+
+  return this.conges
+    .filter(c => c.statut === 'Approuvé' || c.statut === 'En attente')
+    .find(c => {
+      const existDebut = new Date(c.dateDebut + 'T00:00:00');
+      const existFin   = new Date(c.dateFin   + 'T00:00:00');
+      return newDebut <= existFin && newFin >= existDebut;
+    }) ?? null;
+}
+
+onDateDebutChange(value: string) {
+  this.datedebut = value;
+  this.dateDebutError = '';
+  this.dateFinError = '';
+
+  this.minDateFin = value || this.todayStr;
+
+  if (this.datefin && this.datefin < value) {
+    this.datefin = '';
+  }
+
+  // Vérifier chevauchement si les deux dates sont remplies
+  if (this.datedebut && this.datefin) {
+    this.validateDateRange();
+  }
+}
+
+onDateFinChange(value: string) {
+  this.datefin = value;
+  this.dateFinError = '';
+
+  if (this.datedebut && this.datefin) {
+    this.validateDateRange();
+  }
+}
+
+validateDateRange(): boolean {
+  this.dateDebutError = '';
+  this.dateFinError = '';
+
+  const overlapping = this.getOverlappingConge(this.datedebut, this.datefin);
+  if (overlapping) {
+    const msg = `Période en conflit avec un congé ${overlapping.statut.toLowerCase()} `
+      + `(${this.formatDisplay(overlapping.dateDebut)} → ${this.formatDisplay(overlapping.dateFin)})`;
+    this.dateDebutError = msg;
+    return false;
+  }
+  return true;
+}
+
+formatDisplay(dateStr: string): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+
+
   onFileSelected(event: any) { this.selectedFile = event.target.files[0]; }
 
   saveConge() {
-    if (!this.employe?.type_conge) { this.message = '❌ Profil de congé introuvable.'; return; }
-    if (!this.type)                 { this.message = '⚠️ Sélectionnez un type.'; return; }
-    if (!this.datedebut || !this.datefin) { this.message = '⚠️ Sélectionnez les dates.'; return; }
+     if (!this.employe?.type_conge) { this.message = ' Profil de congé introuvable.'; return; }
+  if (!this.type)                 { this.message = ' Sélectionnez un type.'; return; }
+  if (!this.datedebut || !this.datefin) { this.message = 'Sélectionnez les dates.'; return; }
 
+
+  if (!this.validateDateRange()) {
+    this.message = ' Cette période chevauche un congé existant.';
+    return;
+  }
     const debut = new Date(this.datedebut + 'T00:00:00');
     const fin   = new Date(this.datefin   + 'T00:00:00');
     if (fin < debut) { this.message = '⚠️ La date de fin ne peut pas être antérieure au début.'; return; }
@@ -250,6 +356,7 @@ export class CongesEmp implements OnInit {
   getStatusClass(s: string) { if (s === 'Approuvé') return 'badge-success'; if (s === 'Réfusé') return 'badge-danger'; return 'badge-primary'; }
   getStatusIcon(s: string)  { if (s === 'Approuvé') return 'bi bi-check-circle'; if (s === 'Réfusé') return 'bi bi-x-circle'; return 'bi bi-clock-history'; }
   getStatusBorderClass(s: string) { if (s === 'Approuvé') return 'border-success'; if (s === 'Réfusé') return 'border-danger'; return 'border-pending'; }
+  
   getMessageClass() {
     if (this.message.includes('✅') || this.message.includes('succès')) return 'msg-success';
     if (this.message.includes('⚠️') || this.message.includes('🚫') || this.message.includes('Erreur')) return 'msg-error';

@@ -897,6 +897,40 @@ export interface ApiRapportRapport extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiSettingSetting extends Struct.CollectionTypeSchema {
+  collectionName: 'settings';
+  info: {
+    displayName: 'setting';
+    pluralName: 'settings';
+    singularName: 'setting';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    intervallecapture: Schema.Attribute.Integer;
+    intervallesouris: Schema.Attribute.Integer;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::setting.setting'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    seuilcapture: Schema.Attribute.Float;
+    soldemaladie: Schema.Attribute.Integer;
+    soldepausedejeuner: Schema.Attribute.Integer;
+    soldepauserapide: Schema.Attribute.Integer;
+    soldepaye: Schema.Attribute.Integer;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiSoldesPauseSoldesPause extends Struct.CollectionTypeSchema {
   collectionName: 'soldes_pauses';
   info: {
@@ -1522,6 +1556,7 @@ declare module '@strapi/strapi' {
       'api::pause.pause': ApiPausePause;
       'api::projet.projet': ApiProjetProjet;
       'api::rapport.rapport': ApiRapportRapport;
+      'api::setting.setting': ApiSettingSetting;
       'api::soldes-pause.soldes-pause': ApiSoldesPauseSoldesPause;
       'api::souris-activity.souris-activity': ApiSourisActivitySourisActivity;
       'api::type-conge.type-conge': ApiTypeCongeTypeConge;

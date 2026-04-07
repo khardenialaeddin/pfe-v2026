@@ -8,80 +8,85 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body>
-  <!-- SIDEBAR (identique au dashboard, avec Employés actif) -->
-  <aside class="sidebar">
-    <div class="sidebar-header">
-      <div class="logo-area">
-        <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
-        <div class="logo-text">
-          IOWATCH <span>Admin Panel</span>
-        </div>
-      </div>
-     <button class="toggle-btn" disabled><i class="bi bi-layout-sidebar"></i></button>
+ <aside *ngIf="isReady" class="sidebar" [class.sidebar-collapsed]="sidebarCollapsed">
+
+  <div class="sidebar-header">
+    <div class="logo-area" *ngIf="!sidebarCollapsed">
+      <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
+      <div class="logo-text">IOWATCH <span>Admin Panel</span></div>
     </div>
-    
-     <nav class="sidebar-nav">
-      <ul class="nav-list">
-        <!-- Tableau de bord (actif) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="ToDashbord()">
-           <i class="bi bi-columns-gap"></i>
-            <span>Tableau de bord</span>
-          </a>
-        </li>
-        <!-- Projets -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toProjets()">
-            <i class="bi bi-kanban"></i>
-            <span>Projets</span>
-          </a>
-        </li>
-        <!-- Employés -->
-        <li class="nav-item active">
-          <a class="nav-link">
-            <i class="bi bi-people"></i>
-            <span>Employés</span>
-          </a>
-        </li>
-        <!-- Demandes de pause  -->
-       <li class="nav-item">
+    <div class="logo-icon-only" *ngIf="sidebarCollapsed">
+      <i class="bi bi-eye-fill"></i>
+    </div>
+    <button class="toggle-btn" (click)="toggleSidebar()">
+      <i class="bi" [class.bi-layout-sidebar]="!sidebarCollapsed"
+                    [class.bi-layout-sidebar-reverse]="sidebarCollapsed"></i>
+    </button>
+  </div>
+
+  <nav class="sidebar-nav">
+    <ul class="nav-list">
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Tableau de bord' : ''">
+        <a class="nav-link" (click)="ToDashbord()">
+          <i class="bi bi-columns-gap"></i>
+          <span *ngIf="!sidebarCollapsed">Tableau de bord</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Projets' : ''">
+        <a class="nav-link" (click)="toProjets()">
+          <i class="bi bi-kanban"></i>
+          <span *ngIf="!sidebarCollapsed">Projets</span>
+        </a>
+      </li>
+
+      <li class="nav-item active" [title]="sidebarCollapsed ? 'Employés' : ''">
+        <a class="nav-link">
+          <i class="bi bi-people"></i>
+          <span *ngIf="!sidebarCollapsed">Employés</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Demandes de pause' : ''">
         <a class="nav-link" (click)="toPauses()">
           <i class="bi bi-cup-hot"></i>
-          <span>Demandes de pause</span>
+          <span *ngIf="!sidebarCollapsed">Demandes de pause</span>
           <span class="badge" *ngIf="getPauseEnAttenteCount() > 0">
             {{ getPauseEnAttenteCount() }}
           </span>
         </a>
       </li>
-        <!-- Demandes de congés (3) -->
-        <li class="nav-item">
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Demandes de congés' : ''">
         <a class="nav-link" (click)="ToConges()">
           <i class="bi bi-calendar-event"></i>
-          <span>Demandes de congés</span>
+          <span *ngIf="!sidebarCollapsed">Demandes de congés</span>
           <span class="badge" *ngIf="demandesCongesEnAttente > 0">
             {{ demandesCongesEnAttente }}
           </span>
         </a>
       </li>
-        <!-- Surveillance -->
-        <li class="nav-item">
-          <a class="nav-link" (click)=" toSurveillance()">
-            <i class="bi bi-laptop"></i>
-            <span>Surveillance</span>
-          </a>
-        </li>
-        <!-- Notifications (icône différente pour coller à l'usage) -->
-        <li class="nav-item">
-          <a class="nav-link" (click)="toNotifications()">
-            <i class="bi bi-bell"></i>
-            <span>Notifications</span>
-            <span class="badge">2</span>
-          </a>
-        </li>
-      </ul>
-    </nav>
 
-     <div class="sidebar-footer">
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Surveillance' : ''">
+        <a class="nav-link" (click)="toSurveillance()">
+          <i class="bi bi-laptop"></i>
+          <span *ngIf="!sidebarCollapsed">Surveillance</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Notifications' : ''">
+        <a class="nav-link" (click)="toNotifications()">
+          <i class="bi bi-bell"></i>
+          <span *ngIf="!sidebarCollapsed">Notifications</span>
+          <span *ngIf="totalNotifications > 0" class="badge">{{totalNotifications }}</span>
+        </a>
+      </li>
+
+    </ul>
+  </nav>
+
+  <div class="sidebar-footer" *ngIf="!sidebarCollapsed">
     <div class="sidebar-user">
       <div class="sidebar-avatar">{{ getinitials(this.user.username) }}</div>
       <div class="sidebar-user-info">
@@ -94,7 +99,17 @@
       <span>Déconnexion</span>
     </button>
   </div>
-  </aside>
+
+  <div class="sidebar-footer-collapsed" *ngIf="sidebarCollapsed">
+    <div class="sidebar-avatar" [title]="user.username">
+      {{ getinitials(this.user.username) }}
+    </div>
+    <button class="logout-btn-icon" (click)="logout()" title="Déconnexion">
+      <i class="bi bi-box-arrow-right"></i>
+    </button>
+  </div>
+
+</aside>
 
   <!-- MAIN CONTENT : PAGE EMPLOYÉS -->
   <main class="main-content">

@@ -56,9 +56,7 @@
 
 /* Effet au survol si activé */
 .toggle-btn:hover:not(:disabled) {
-  background: #eff2ff;
   color: #6346fe;
-  border-color: #dbeafe;
 }
 
 .toggle-btn i {
@@ -279,6 +277,41 @@
   box-shadow: 0 0 0 3px rgba(239,68,68,.35);
 }
 
+.sidebar { transition: width 0.25s ease; overflow: hidden; }
+.sidebar-collapsed { width: 64px !important; }
+
+.toggle-btn {
+  background: transparent; border: none; color: #94a3b8;
+  font-size: 1.1rem; cursor: pointer; padding: 6px;
+  border-radius: 6px; transition: background .15s, color .15s; flex-shrink: 0;
+}
+.toggle-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+.logo-icon-only {
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; background: #3a4bf0;
+  border-radius: 9px; color: white; font-size: 1.1rem; flex-shrink: 0;
+}
+.sidebar-collapsed .sidebar-header {
+  justify-content: center; flex-direction: column; gap: 10px; padding: 16px 0;
+}
+.sidebar-collapsed .nav-link { justify-content: center; padding: 12px 0; }
+.sidebar-collapsed .nav-item { position: relative; }
+.sidebar-collapsed .badge {
+  position: absolute; top: 4px; right: 4px;
+  min-width: 16px; height: 16px; font-size: 9px; padding: 0 3px;
+}
+.sidebar-footer-collapsed {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 12px; padding: 16px 0;
+  border-top: 1px solid rgba(255,255,255,0.07); margin-top: auto;
+}
+.logout-btn-icon {
+  background: transparent; border: none; color: #ef4444;
+  font-size: 1rem; cursor: pointer; padding: 6px; border-radius: 6px;
+}
+.logout-btn-icon:hover { background: rgba(239,68,68,0.1); }
+
 
  /* ========== MAIN CONTENT ======================================================= */
  .main-content {
@@ -288,13 +321,14 @@
    background: #f8fafd;
  }
 
+/* ── Page header ────────────────────────────── */
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
+  margin-bottom: 14px;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .page-header-left {
@@ -304,22 +338,22 @@
 }
 
 .page-header-icon {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
-  background: #e8f5ee;
-  border: 1px solid #a7f3d0;
+  background: #eef0fe;
+  border: 1px solid #d6dafc;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #059669;
-  font-size: 1.3rem;
+  color: #3a4bf0;
+  font-size: 1.4rem;
   flex-shrink: 0;
 }
 
-.page-header h1 {
-  font-size: 1.9rem;
-  font-weight: 600;
+.page-header-text h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
   color: #1c1e2b;
   margin: 0;
   line-height: 1.2;
@@ -330,6 +364,14 @@
   color: #9099b5;
   margin-top: 3px;
   display: block;
+}
+
+.section-subtitle {
+  color: #5f6b8a;
+  margin-bottom: 28px;
+  font-size: 1rem;
+  border-bottom: 1px solid #e2e9f2;
+  padding-bottom: 12px;
 }
 
 .header-pills {
