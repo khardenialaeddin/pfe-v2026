@@ -908,23 +908,25 @@ export interface ApiSettingSetting extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    company_email: Schema.Attribute.String;
+    company_name: Schema.Attribute.String;
+    company_phone: Schema.Attribute.BigInteger;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    intervallecapture: Schema.Attribute.Integer;
-    intervallesouris: Schema.Attribute.Integer;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::setting.setting'
     > &
       Schema.Attribute.Private;
+    NotifAlerte: Schema.Attribute.Boolean;
+    notifConge: Schema.Attribute.Boolean;
+    notifMessages: Schema.Attribute.Boolean;
+    notifPause: Schema.Attribute.Boolean;
     publishedAt: Schema.Attribute.DateTime;
-    seuilcapture: Schema.Attribute.Float;
-    soldemaladie: Schema.Attribute.Integer;
     soldepausedejeuner: Schema.Attribute.Integer;
     soldepauserapide: Schema.Attribute.Integer;
-    soldepaye: Schema.Attribute.Integer;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

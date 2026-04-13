@@ -11,6 +11,7 @@ import { Alertes } from '../../Services2/alertes';
 import { Subscription } from 'rxjs';
 import { Pause } from '../../Services2/pause';
 import { MessageService } from '../../Services2/message';
+import { Settings } from '../../settings';
 
 @Component({
   selector: 'app-surveillance',
@@ -54,12 +55,14 @@ export class Surveillance {
 
   private titleInterval: any;
   private subscriptions: Subscription[] = [];
-  private subs = this.subscriptions;
 
   sidebarCollapsed: boolean = this.getSidebarState();
   isReady = false;
 
-  constructor(private messageService: MessageService,
+  settings: any;
+
+  constructor(private settingsService: Settings,
+    private messageService: MessageService,
     private pauseService: Pause,
     private AlerteService: Alertes,
     private employeService: EmployeService,
@@ -83,6 +86,8 @@ export class Surveillance {
   ToConges() { this.router.navigate(['/admin/conges']); }
   toPauses() { this.router.navigate(['/admin/pauses']); }
   toNotifications() { this.router.navigate(['/admin/notifications']); }
+  toSettings()     {  this.router.navigate(['/admin/settings']);     }
+
 
 
   logout() {
@@ -105,240 +110,229 @@ export class Surveillance {
 
   @ViewChild('notif') notification!: CustomNotification;
 
-  ngOnInit() {
-    this.isReady = true;
-    this.chargerEmployesActifs();
-    this.chargerDemandesPausesEnAttente();
-    this.chargerDemandesEnAttente();
-    this.chargerNotifications();
+ ngOnInit() {
+  this.isReady = true;
 
+  // ── Chargement des données ────────────────────────────
+  this.chargerEmployesActifs();
+  this.chargerDemandesPausesEnAttente();
+  this.chargerDemandesEnAttente();
+  this.chargerNotifications();
 
-    // agent_liste → map complète des agents connectés
-    this.subs.push(
-      this.socketService.listenToNotifications('agent_liste').subscribe((data: any) => {
-        this.ngZone.run(() => {
-          this.agentsConnectes = data ?? {};
-          this.cdr.detectChanges();
-        });
-      })
-    );
+  // ── Sockets surveillance (pas conditionnés par settings) ──
+  this._enregistrerSocketsSurveillance();
 
-    // ✅ capture_prise — normaliser les champs socket
-    this.subs.push(
-      this.socketService.listenToNotifications('capture_prise').subscribe((data: any) => {
-        this.ngZone.run(() => {
-          if (data?.employeId) {
-            const empId = Number(data.employeId);
-            const cap = {
-              ...data,
-              dateCapture: data.dateCapture ?? data.timestamp ?? new Date().toISOString(),
-              tauxSimilarite: data.tauxSimilarite ?? data.taux ?? 0,
-              alerteSimilarite: data.alerteSimilarite ?? data.alerte ?? false,
-              raison: data.raison ?? 'temps_reel'
-            };
-            this.captures[empId] = cap;
+  // ✅ Settings EN PREMIER → puis sockets notifications
+  this.settingsService.getSettings().subscribe({
+    next: (res: any) => {
+      const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+      this.settings = data || this.settings;
+      this.cdr.detectChanges();
+      this._enregistrerSocketsNotifications();
+    },
+    error: () => this._enregistrerSocketsNotifications()
+  });
+}
 
-            // ✅ Si modal ouvert pour cet employé → incrémenter nbCapturesJour
-            if (this.modalOuvert && this.employeSelectionne?.id === empId) {
-              this.nbCapturesJour++;
-              if (cap.alerteSimilarite) this.nbAlertesEmploye++;
-            }
-          }
-          this.cdr.detectChanges();
-        });
-      })
-    );
+private _enregistrerSocketsSurveillance() {
 
-    // ✅ activite_souris — normaliser les champs socket
-    this.subs.push(
-      this.socketService.listenToNotifications('activite_souris').subscribe((data: any) => {
-        this.ngZone.run(() => {
-          if (data?.employeId) {
-            const empId = Number(data.employeId);
-            this.activitesSouris[empId] = {
-              ...data,
-              positionX: data.positionX ?? data.position_x ?? data.x ?? null,
-              positionY: data.positionY ?? data.position_y ?? data.y ?? null,
-              inactive: data.inactive ?? data.inactif ?? false,
-              dureeInactivite: data.dureeInactivite ?? data.duree_inactivite ?? 0,
-              mouvements: data.mouvements ?? 0,
-              timestamp: data.timestamp ?? new Date().toISOString()
-            };
-          }
-          this.cdr.detectChanges();
-        });
-      })
-    );
+  // agent_liste
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('agent_liste').subscribe((data: any) => {
+      this.ngZone.run(() => {
+        this.agentsConnectes = data ?? {};
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-    // agent_statut
-    this.subs.push(
-      this.socketService.listenToNotifications('agent_statut').subscribe((data: any) => {
-        this.ngZone.run(() => {
-          const empId = Number(data?.employeId);
-          if (!empId) return;
-          const key = String(empId);
-          if (!this.agentsConnectes[key]) {
-            this.agentsConnectes[key] = { actif: false, journeeId: null };
-          }
-          this.agentsConnectes[key] = {
-            ...this.agentsConnectes[key],
-            actif: data?.actif === true,
-            journeeId: data?.journeeId ?? this.agentsConnectes[key].journeeId
+  // capture_prise
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('capture_prise').subscribe((data: any) => {
+      this.ngZone.run(() => {
+        if (data?.employeId) {
+          const empId = Number(data.employeId);
+          const cap = {
+            ...data,
+            dateCapture     : data.dateCapture ?? data.timestamp ?? new Date().toISOString(),
+            tauxSimilarite  : data.tauxSimilarite ?? data.taux ?? 0,
+            alerteSimilarite: data.alerteSimilarite ?? data.alerte ?? false,
+            raison          : data.raison ?? 'temps_reel'
           };
-          this.cdr.detectChanges();
-        });
-      })
-    );
+          this.captures[empId] = cap;
+          if (this.modalOuvert && this.employeSelectionne?.id === empId) {
+            this.nbCapturesJour++;
+            if (cap.alerteSimilarite) this.nbAlertesEmploye++;
+          }
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-    // pause → vider données + changer statut
-    ['pause_rapide_debut', 'pause_approuvee'].forEach(event => {
-      this.subs.push(
-        this.socketService.listenToNotifications(event).subscribe((data: any) => {
-          this.ngZone.run(() => {
-            const emp = this.employesActifs.find(e => Number(e.id) === Number(data.employeId));
-            if (emp) {
-              emp.statut = 'En pause';
-              delete this.captures[emp.id];
-              delete this.activitesSouris[emp.id];
-            }
-            this.cdr.detectChanges();
-          });
-        })
-      );
-    });
+  // activite_souris
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('activite_souris').subscribe((data: any) => {
+      this.ngZone.run(() => {
+        if (data?.employeId) {
+          const empId = Number(data.employeId);
+          this.activitesSouris[empId] = {
+            ...data,
+            positionX      : data.positionX ?? data.position_x ?? data.x ?? null,
+            positionY      : data.positionY ?? data.position_y ?? data.y ?? null,
+            inactive       : data.inactive ?? data.inactif ?? false,
+            dureeInactivite: data.dureeInactivite ?? data.duree_inactivite ?? 0,
+            mouvements     : data.mouvements ?? 0,
+            timestamp      : data.timestamp ?? new Date().toISOString()
+          };
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-    // pause_fin → recharger données depuis Strapi
-    this.subs.push(
-      this.socketService.listenToNotifications('pause_fin').subscribe((data: any) => {
+  // agent_statut
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('agent_statut').subscribe((data: any) => {
+      this.ngZone.run(() => {
+        const empId = Number(data?.employeId);
+        if (!empId) return;
+        const key = String(empId);
+        this.agentsConnectes[key] = {
+          ...(this.agentsConnectes[key] ?? {}),
+          actif    : data?.actif === true,
+          journeeId: data?.journeeId ?? this.agentsConnectes[key]?.journeeId ?? null
+        };
+        this.cdr.detectChanges();
+      });
+    })
+  );
+
+  // pause début → vider données
+  ['pause_rapide_debut', 'pause_approuvee'].forEach(event => {
+    this.subscriptions.push(
+      this.socketService.listenToNotifications(event).subscribe((data: any) => {
         this.ngZone.run(() => {
           const emp = this.employesActifs.find(e => Number(e.id) === Number(data.employeId));
           if (emp) {
-            emp.statut = 'Actif';
-            setTimeout(() => this._chargerDonneesEmploye(emp.id), 2000);
+            emp.statut = 'En pause';
+            delete this.captures[emp.id];
+            delete this.activitesSouris[emp.id];
           }
           this.cdr.detectChanges();
         });
       })
     );
+  });
 
-
-    ///////////// les alertes ( page notification )
-
-    const alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+  // pause_fin → recharger données
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_fin').subscribe((data: any) => {
       this.ngZone.run(() => {
-        this.playNotificationSound();
-        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
-
-        if (this.notification) {
-          this.notification.show(
-            titre,
-            `L'employé ${data.employeNom} : ${data.message}`
-          );
+        const emp = this.employesActifs.find(e => Number(e.id) === Number(data.employeId));
+        if (emp) {
+          emp.statut = 'Actif';
+          setTimeout(() => this._chargerDonneesEmploye(emp.id), 2000);
         }
-        this.alertesNonLuesCount++;
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(alertSub);
+    })
+  );
+}
 
-    /////////////////////////////////////////////////////////////////////////////////
+private _enregistrerSocketsNotifications() {
 
-    const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
+  // ── Alertes surveillance ──────────────────────────────
+  this.subscriptions.push(
+    this.socketService.onNouvelleAlerte().subscribe((data) => {
       this.ngZone.run(() => {
-        const idSortie = data.employeId;
-        const journeeId = data.journeeId;
-        console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
+        this.alertesNonLuesCount++;
+        if (this.settings?.NotifAlerte !== false) {
+          this.playNotificationSound();
+          const titre = data.type === 'inactivite_souris'
+            ? 'Inactivité Détectée' : 'Alerte Similarité';
+          this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
+  // ── Nettoyage pauses à la sortie ──────────────────────
+  this.subscriptions.push(
+    this.socketService.onNettoyagePauses().subscribe((data) => {
+      this.ngZone.run(() => {
+        const idSortie  = data.employeId;
+        const journeeId = data.journeeId;
         const appartientEmploye = (pause: any) =>
           (journeeId ? pause.journee?.id === journeeId : false) ||
           Number(pause.journee?.employe?.id) === Number(idSortie) ||
           pause.journee?.employe?.documentId === idSortie;
-
         this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
         this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
-
-        // ✅ Recalculer le badge
         this.demandesPausesEnAttente = this.pausesEnAttente.length;
-
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subNettoyage);
+    })
+  );
 
-    ///////////////////////////// page conge ////////////////////////
-
-    const subConge = this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+  // ── Nouvelle demande de congé ─────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
       this.ngZone.run(() => {
-        this.playNotificationSound();
-        this.flashTitle('Nouvelle demande de congé !');
-        const nouveauConge = {
-          ...data,
-          employe: {
-            nomComplet: data.employeNom,
-            id: data.employeId,
-            matricule: data.matricule,
-          },
-          statut: 'En attente',
-          dateDemande: new Date().toISOString(),
-          type: data.type,
-          dateDebut: data.dateDebut,
-          dateFin: data.dateFin,
-          raison: data.raison,
-          documentId: data.documentId,
-        };
-        if (this.notification) {
-          this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
-        }
         this.demandesCongesEnAttente++;
-
-        // Force la détection de changements
+        if (this.settings?.notifConge !== false) {
+          this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de congé !');
+          this.notification?.show(
+            'Nouvelle demande Congé !',
+            `L'employé ${data.employeNom} a envoyé une demande.`
+          );
+        }
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subConge);
+    })
+  );
 
-    // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
-    const subMessage = this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+  // ── Nouveaux messages ─────────────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
       this.ngZone.run(() => {
-
-        this.playNotificationSound();
-        this.flashTitle(`Nouveau message de ${data.employeNom}`);
-
-        if (this.notification) {
-          this.notification.show(
+        this.messagesNonLuesCount++;
+        if (this.settings?.notifMessages !== false) {
+          this.playNotificationSound();
+          this.flashTitle(`Nouveau message de ${data.employeNom}`);
+          this.notification?.show(
             'Nouveau Message reçu',
             `De ${data.employeNom} : "${data.sujet}"`
           );
         }
-        this.messagesNonLuesCount++;
-
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subMessage);
+    })
+  );
 
-    ////////////////////////////////////// nouvelle pause /////////////////////
-    const subPause = this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+  // ── Nouvelle demande de pause ─────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
       this.ngZone.run(() => {
-        this.playNotificationSound();
-        this.flashTitle('Nouvelle demande de pause !');
-        if (this.notification) {
-          this.notification.show(
+        this.demandesPausesEnAttente++;
+        if (this.settings?.notifPause !== false) {
+          this.playNotificationSound();
+          this.flashTitle('Nouvelle demande de pause !');
+          this.notification?.show(
             'Nouvelle demande de pause !',
             `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
           );
         }
-        // ✅ Incrémenter le badge
-        this.demandesPausesEnAttente++;
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subPause);
-
-  }
+    })
+  );
+}
 
   ngOnDestroy() {
-    this.subs.forEach(s => s.unsubscribe());
+    this.subscriptions.forEach(s => s.unsubscribe());
     if (this.titleInterval) clearInterval(this.titleInterval);
   }
 
@@ -364,6 +358,7 @@ export class Surveillance {
 
   // ✅ Ping pour récupérer l'état agent après refresh (l'agent ne ré-émet pas)
   private _pingAgent(empId: number) {
+
     this.socketService.pingAgent(empId).subscribe({
       next: (status: any) => {
         this.ngZone.run(() => {
@@ -387,8 +382,8 @@ export class Surveillance {
     });
   }
 
-  // ✅ Charger dernière capture + souris depuis Strapi — normalisés
   private _chargerDonneesEmploye(empId: number) {
+    
     this.AlerteService.getDerniereCapture(empId).subscribe({
       next: (cap) => {
         if (cap) { this.captures[empId] = cap; this.cdr.detectChanges(); }
@@ -416,14 +411,14 @@ export class Surveillance {
   }
 
   chargerDemandesEnAttente() {
-    this.CongeService.getConges().subscribe({
-      next: (res: any) => {
-        this.demandesCongesEnAttente = (res.data ?? []).filter(
-          (c: any) => c.statut?.trim() === 'En attente'
-        ).length;
-      }
-    });
-  }
+  this.CongeService.getConges().subscribe({
+    next: (res: any) => {
+      this.demandesCongesEnAttente = (res.data ?? []).filter(
+        (c: any) => c.statut?.toLowerCase().trim() === 'en attente'
+      ).length;
+    }
+  });
+}
 
   // ─── Sockets ──────────────────────────────────────────────────────────────
 

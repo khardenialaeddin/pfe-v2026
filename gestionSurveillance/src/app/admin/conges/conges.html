@@ -4,20 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IOWatch · Demandes de congés</title>
-  <!-- Bootstrap Icons -->
+  <title>{{ (settings?.company_name?.toUpperCase()) || 'NOM SOCIETE' }} · CONGES</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body>
-  <!-- SIDEBAR (identique, avec Demandes de congés actif et badge 3) -->
+  
   <aside *ngIf="isReady" class="sidebar" [class.sidebar-collapsed]="sidebarCollapsed">
 
   <div class="sidebar-header">
     <div class="logo-area" *ngIf="!sidebarCollapsed">
       <div class="logo-icon"><i class="bi bi-eye-fill"></i></div>
-      <div class="logo-text">IOWATCH <span>Admin Panel</span></div>
-    </div>
+        <div class="logo-text">{{ (settings?.company_name?.toUpperCase()) || 'NOM SOCIETE' }} <span>Admin Panel</span></div>
+      </div>
     <div class="logo-icon-only" *ngIf="sidebarCollapsed">
       <i class="bi bi-eye-fill"></i>
     </div>
@@ -83,6 +82,13 @@
           <i class="bi bi-bell"></i>
           <span *ngIf="!sidebarCollapsed">Notifications</span>
           <span *ngIf="totalNotifications > 0" class="badge">{{ totalNotifications }}</span>
+        </a>
+      </li>
+
+      <li class="nav-item" [title]="sidebarCollapsed ? 'Surveillance' : ''">
+        <a class="nav-link" (click)="toSettings()">
+          <i class="bi bi-gear"></i>
+          <span *ngIf="!sidebarCollapsed">Paramètres</span>
         </a>
       </li>
 

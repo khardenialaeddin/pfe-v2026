@@ -17,6 +17,7 @@ import {
 } from 'chart.js';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { MessageService } from '../../Services2/message';
+import { Settings } from '../../settings';
 
 Chart.register(
   LineController, LineElement, PointElement, LinearScale,
@@ -119,17 +120,18 @@ export class Dashbord implements OnInit, OnDestroy {
     private titleInterval: any;
   private subscriptions: Subscription[] = [];
 
+  settings: any;
 
 
   // ─── Privé ────────────────────────────────────────────────────────────────
-  private _allEmployes    : any[]          = [];
-  private subs            : Subscription[] = [];
+  private _allEmployes: any[] = [];
   private _refreshInterval: any;
 
   private resizeObserver: ResizeObserver | null = null;
   private resizePending = false;
 
-  constructor(private messageService : MessageService,
+  constructor(private settingsService: Settings,
+    private messageService : MessageService,
     private router        : Router,
     private employeService: EmployeService,
     private congesService : CongesService,
@@ -154,6 +156,7 @@ export class Dashbord implements OnInit, OnDestroy {
   toProjets()       { this.router.navigate(['/admin/projets']);       }
   toNotifications() { this.router.navigate(['/admin/notifications']); }
   toSurveillance()  { this.router.navigate(['/admin/surveillance']);  }
+  toSettings()     {  this.router.navigate(['/admin/settings']);     }
 
 
   
@@ -198,19 +201,23 @@ export class Dashbord implements OnInit, OnDestroy {
 
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
   @ViewChild('notif') notification!: CustomNotification
-  ngOnInit() {
-    setTimeout(() => {
-      this.isReady = true;
-      this.cdr.detectChanges();
-    }, 10);
 
-    if (!isPlatformBrowser(this.platformId)) return;
-    this._chargerTout();
-    this._ecouterSockets();
-    this._refreshInterval = setInterval(() => {
-      this._chargerTout();
-    }, 30000);
-  }
+  ngOnInit() {
+  setTimeout(() => { this.isReady = true; this.cdr.detectChanges(); }, 10);
+  if (!isPlatformBrowser(this.platformId)) return;
+
+  this.settingsService.getSettings().subscribe({
+    next: (res: any) => {
+      const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+      this.settings = data || this.settings;
+      this._ecouterSockets(); 
+    },
+    error: () => this._ecouterSockets() 
+  });
+
+  this._chargerTout();
+  this._refreshInterval = setInterval(() => this._chargerTout(), 30000);
+}
 
   ngAfterViewInit() {
     const mainContent = document.querySelector('.main-content');
@@ -231,20 +238,20 @@ export class Dashbord implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.subscriptions.forEach(s => s.unsubscribe());
-    this.titleInterval && clearInterval(this.titleInterval);
-    if (this._refreshInterval) clearInterval(this._refreshInterval);
-    this.lineChartInstance?.destroy();
-    this.donutChartInstance?.destroy();
-    if (this.resizeObserver) this.resizeObserver.disconnect();
-  }
+  if (this.titleInterval)    clearInterval(this.titleInterval);
+  if (this._refreshInterval) clearInterval(this._refreshInterval);
+  this.lineChartInstance?.destroy();
+  this.donutChartInstance?.destroy();
+  if (this.resizeObserver)   this.resizeObserver.disconnect();
+}
 
   // ─── Chargement ───────────────────────────────────────────────────────────
   private _chargerTout() {
-    this._chargerEmployes();
-    this.chargerDemandesEnAttente();
-    this.chargerDemandesPausesEnAttente();
-    this.chargerNotifications();
-  }
+  this._chargerEmployes();
+  this.chargerDemandesEnAttente();
+  this.chargerDemandesPausesEnAttente();
+  this.chargerNotifications();
+}
 
   private _chargerEmployes() {
     this.employeService.GetAll().subscribe({
@@ -349,130 +356,124 @@ get totalNotifications(): number {
 
 
   // ─── Sockets ──────────────────────────────────────────────────────────────
-  private _ecouterSockets() {
-    
-      // ── Alertes surveillance ──────────────────────────────────────────────
-    const subAlerte =
-      this.socketService.onNouvelleAlerte().subscribe((data) => {
-        this.ngZone.run(() => {
+ private _ecouterSockets() {
+
+  // ── Alertes surveillance ──────
+  this.subscriptions.push(
+    this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.alertesNonLuesCount++;
+        if (this.settings?.NotifAlerte !== false) {
           this.playNotificationSound();
           const titre = data.type === 'inactivite_souris'
             ? 'Inactivité Détectée' : 'Alerte Similarité';
           this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
-          this.alertesNonLuesCount++;
-          this.cdr.detectChanges();
-        });
+        }
+        this.cdr.detectChanges();
       });
-    this.subscriptions.push(subAlerte);
+    })
+  );
 
-     // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
-    const subMessage = this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+  // ── Nouveaux messages ───────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
       this.ngZone.run(() => {
-
-        this.playNotificationSound();
-        this.flashTitle(`Nouveau message de ${data.employeNom}`);
-
-        if (this.notification) {
-          this.notification.show(
+        this.messagesNonLuesCount++;
+        if (this.settings?.notifMessages !== false) {
+          this.playNotificationSound();
+          this.flashTitle(`Nouveau message de ${data.employeNom}`);
+          this.notification?.show(
             'Nouveau Message reçu',
             `De ${data.employeNom} : "${data.sujet}"`
           );
         }
-        this.messagesNonLuesCount++;
-
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subMessage);
+    })
+  );
 
+  // ── Nouvelle demande de congé ─────
+  this.subscriptions.push(
     this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
-        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
-        this.ngZone.run(() => {
+      this.ngZone.run(() => {
+        this.demandesCongesEnAttente++;
+        if (this.settings?.notifConge !== false) {
           this.playNotificationSound();
           this.flashTitle('Nouvelle demande de congé !');
-          const nouveauConge = {
-            ...data,
-            employe: {
-              nomComplet: data.employeNom,
-              id: data.employeId,
-              matricule: data.matricule,
-            },
-            statut: 'En attente',
-            dateDemande: new Date().toISOString(),
-            type: data.type,
-            dateDebut: data.dateDebut,
-            dateFin: data.dateFin,
-            raison: data.raison,
-            documentId: data.documentId,
-          };
-          if (this.notification) {
-            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
-          }
-           this.demandesCongesEnAttente++;
-
-          // Force la détection de changements
-          this.cdr.detectChanges();
-        });
+          this.notification?.show(
+            'Nouvelle demande Congé !',
+            `L'employé ${data.employeNom} a envoyé une demande.`
+          );
+        }
+        this.cdr.detectChanges();
       });
-      /////////////////////////////////////////////////////////////////////////////////
+    })
+  );
 
+  // ── Nouvelle demande de pause ─────
+  this.subscriptions.push(
     this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
-          this.ngZone.run(() => {
-            this.playNotificationSound();
+      this.ngZone.run(() => {
+        this.demandesPausesEnAttente++;
+        if (this.settings?.notifPause !== false) {
+          this.playNotificationSound();
           this.flashTitle('Nouvelle demande de pause !');
-            if (this.notification) {
-              this.notification.show(
-                'Nouvelle demande de pause !',
-                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
-              );
-            }
-            // ✅ Incrémenter le badge
-            this.demandesPausesEnAttente++;
-            this.cdr.detectChanges();
-          });
-        });
+          this.notification?.show(
+            'Nouvelle demande de pause !',
+            `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-
-    /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
-      const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
-      this.ngZone.run(() => {                         
+  // ── Nettoyage pauses à la sortie ─────
+  this.subscriptions.push(
+    this.socketService.onNettoyagePauses().subscribe((data) => {
+      this.ngZone.run(() => {
         const idSortie  = data.employeId;
         const journeeId = data.journeeId;
-        console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
-
         const appartientEmploye = (pause: any) =>
           (journeeId ? pause.journee?.id === journeeId : false) ||
           Number(pause.journee?.employe?.id) === Number(idSortie) ||
           pause.journee?.employe?.documentId === idSortie;
-
         this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
         this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
-
-        // ✅ Recalculer le badge
         this.demandesPausesEnAttente = this.pausesEnAttente.length;
-
-        this.cdr.detectChanges(); 
+        this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subNettoyage);
+    })
+  );
 
-    const updateStatut = (empId: number, statut: string) => {
-      const emp = this._allEmployes.find(e => Number(e.id) === Number(empId));
-      if (!emp) return;
-      emp.statut = statut;
-      this.employesActifs  = this._allEmployes.filter(e => e.statut === 'Actif').length;
-      this.employesEnPause = this._allEmployes.filter(e => e.statut === 'En pause').length;
-      this.employesInactifs= this._allEmployes.filter(e => e.statut === 'Inactif').length;
-      this._mettreAJourCharts();
-      this._chargerMarkersMap(); // ✅ rafraîchir la carte
-      this.cdr.detectChanges();
-    };
+  // ── Statuts employés temps réel ───────
+  const updateStatut = (empId: number, statut: string) => {
+    const emp = this._allEmployes.find(e => Number(e.id) === Number(empId));
+    if (!emp) return;
+    emp.statut           = statut;
+    this.employesActifs  = this._allEmployes.filter(e => e.statut === 'Actif').length;
+    this.employesEnPause = this._allEmployes.filter(e => e.statut === 'En pause').length;
+    this.employesInactifs= this._allEmployes.filter(e => e.statut === 'Inactif').length;
+    this._mettreAJourCharts();
+    this._chargerMarkersMap();
+    this.cdr.detectChanges();
+  };
 
-    this.subs.push(this.socketService.listenToNotifications('pause_rapide_debut').subscribe((d: any) => this.ngZone.run(() => updateStatut(d.employeId, 'En pause'))));
-    this.subs.push(this.socketService.listenToNotifications('pause_approuvee').subscribe((d: any)    => this.ngZone.run(() => updateStatut(d.employeId, 'En pause'))));
-    this.subs.push(this.socketService.listenToNotifications('pause_fin').subscribe((d: any)          => this.ngZone.run(() => updateStatut(d.employeId, 'Actif'))));
-  }
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_rapide_debut')
+      .subscribe((d: any) => this.ngZone.run(() => updateStatut(d.employeId, 'En pause')))
+  );
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_approuvee')
+      .subscribe((d: any) => this.ngZone.run(() => updateStatut(d.employeId, 'En pause')))
+  );
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_fin')
+      .subscribe((d: any) => this.ngZone.run(() => updateStatut(d.employeId, 'Actif')))
+  );
+}
+
+
 
   // ─── Google Maps — Markers ────────────────────────────────────────────────
 

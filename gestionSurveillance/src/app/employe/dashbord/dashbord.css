@@ -28,7 +28,7 @@
  .navbar {
   width: 100%;
   background: #ffffff;
-  margin-bottom: 40px;
+  margin-bottom: 15px;
   border-bottom: 1px solid #f1f5f9;
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.04);
   padding: 0 2.5rem;
@@ -1066,73 +1066,147 @@
   50%      { opacity: 0.3; transform: scale(0.85); }
 }
 
-/* ── Boutons action ──────────────────────────────────────────── */
-.abn-action { flex-shrink: 0; }
+/* ════════════════════════════════════════════════
+   BANNER BUTTONS — IOWatch Agent
+   Style: minimal enterprise, cohérent avec le
+   dashboard sombre (navy #1e1b4b / blanc)
+════════════════════════════════════════════════ */
 
+/* ── Base bouton ────────────────────────────── */
 .abn-btn {
-  display      : inline-flex;
-  align-items  : center;
-  gap          : 6px;
-  padding      : 8px 16px;
-  border-radius: 9px;
-  font-size    : 12px;
-  font-weight  : 600;
-  cursor       : pointer;
-  font-family  : 'DM Sans', sans-serif;
-  transition   : all .15s;
-  white-space  : nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+  line-height: 1;
+  position: relative;
+  overflow: hidden;
 }
 
-.abn-btn-dark {
-  background  : #0f172a;
-  color       : white;
-  border      : none;
-}
-.abn-btn-dark:hover { background: #1e293b; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15,23,42,.2); }
-
-.abn-btn-outline {
-  background  : white;
-  color       : #374151;
-  border      : 1px solid #d1d5db;
-}
-.abn-btn-outline:hover:not(:disabled) { background: #f9fafb; border-color: #9ca3af; }
-.abn-btn-outline:disabled { opacity: .5; cursor: not-allowed; }
-
-.abn-btn-retard {
-  background  : #e11d48;
-  color       : white;
-  border      : none;
-  animation   : abnShake 3s ease-in-out infinite;
-}
-.abn-btn-retard:hover { background: #be123c; transform: translateY(-1px); }
-
-@keyframes abnShake {
-  0%, 90%, 100% { transform: translateX(0);  }
-  92%            { transform: translateX(-3px); }
-  94%            { transform: translateX(3px);  }
-  96%            { transform: translateX(-2px); }
-  98%            { transform: translateX(2px);  }
+.abn-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
 }
 
-/* ── Barre de retard ─────────────────────────────────────────── */
-.abn-retard-bar {
-  position  : absolute;
-  bottom    : 0;
-  left      : 0;
-  right     : 0;
-  height    : 3px;
-  background: #fecdd3;
-}
-.abn-retard-fill {
-  height    : 100%;
-  background: #e11d48;
-  border-radius: 0 99px 99px 0;
-  animation : abnGrow 10s linear infinite;
+.abn-btn-icon {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 
-@keyframes abnGrow {
-  0%   { width: 0%; }
-  100% { width: 100%; }
+.abn-btn-label {
+  letter-spacing: 0.01em;
+}
+
+/* ── Spin animation ─────────────────────────── */
+.spin-icon {
+  animation: abn-spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes abn-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── ① Installer ────────────────────────────── */
+/* Style: sombre solide — invite à l'action principale */
+.abn-btn-install {
+  background: #1e1b4b;
+  color: #e0e7ff;
+  border-color: #1e1b4b;
+  box-shadow: 0 2px 8px rgba(30, 27, 75, 0.25);
+}
+.abn-btn-install:hover:not(:disabled) {
+  background: #2d2a6e;
+  border-color: #2d2a6e;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(30, 27, 75, 0.35);
+}
+.abn-btn-install:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ── ② Lancer l'agent ───────────────────────── */
+/* Style: accent bleu-marine + icône play = action primaire */
+.abn-btn-launch {
+  background: #1e1b4b;
+  color: #ffffff;
+  border-color: #1e1b4b;
+  box-shadow: 0 2px 8px rgba(30, 27, 75, 0.3);
+}
+.abn-btn-launch:hover:not(:disabled) {
+  background: #312e81;
+  border-color: #312e81;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(49, 46, 129, 0.4);
+}
+.abn-btn-launch:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Pulse subtil quand pas en cours */
+.abn-btn-launch:not(:disabled):not([disabled]) .bi-play-fill {
+  animation: abn-pulse-play 2s ease-in-out infinite;
+}
+@keyframes abn-pulse-play {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.65; }
+}
+
+/* ── ③ Vérifier ─────────────────────────────── */
+/* Style: contour léger — action secondaire */
+.abn-btn-verify {
+  background: transparent;
+  color: #64748b;
+  border-color: #cbd5e1;
+}
+.abn-btn-verify:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #374151;
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+.abn-btn-verify:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ── ④ Fermer l'agent ───────────────────────── */
+
+.abn-btn-close-agent {
+  background: transparent;
+  color: #dc2626;
+  border-color: #fca5a5;
+}
+.abn-btn-close-agent:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #f87171;
+  color: #b91c1c;
+  transform: translateY(-1px);
+}
+.abn-btn-close-agent:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (max-width: 600px) {
+  .abn-action {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .abn-btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ── Responsive ──────────────────────────────────────────────── */

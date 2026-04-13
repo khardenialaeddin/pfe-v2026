@@ -246,70 +246,130 @@
   agentStatus="En ligne">
 </app-chatbot>
 
-  <!-- POPUP DE DEMANDE DE CONGÉ -->
-  <div class="modal-overlay" *ngIf="displayModal" (click)="closeDialogOnOverlay($event)">
-    <div class="modal-container" (click)="$event.stopPropagation()">
 
-      <div class="modal-header">
-        <div class="header-left">
-          <div class="calendar-icon-bg">
-            <i class="bi bi-calendar3"></i>
-          </div>
-          <div class="header-text">
-            <h2>Demande de congé</h2>
-            <p>Remplissez le formulaire pour soumettre votre demande</p>
-          </div>
+
+  <!-------------- POPUP DE DEMANDE DE CONGÉ --------------------->
+
+
+<div class="modal-overlay" *ngIf="displayModal" (click)="closeDialogOnOverlay($event)">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+
+    <!-- ── Header ─────────────────────────────────────────── -->
+    <div class="modal-header">
+      <div class="header-left">
+        <div class="calendar-icon-bg">
+          <i class="bi bi-calendar-heart-fill"></i>
         </div>
-        <button class="close-x-btn" (click)="closeDialog()">&times;</button>
+        <div class="header-text">
+          <h2>Demande de congé</h2>
+          <p>Remplissez le formulaire pour soumettre votre demande</p>
+        </div>
       </div>
+      <button class="close-x-btn" (click)="closeDialog()">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
 
-      <div class="modal-body">
-        <form (ngSubmit)="saveConge()" #congeForm="ngForm">
+    <!-- ── Body ───────────────────────────────────────────── -->
+    <div class="modal-body">
+      <form (ngSubmit)="saveConge()" #congeForm="ngForm">
 
-          <div class="section-label">Type de congé *</div>
-          <div class="radio-grid">
-            <div class="radio-card" [class.active]="type === 'paye'" (click)="type = 'paye'">
-              <span class="card-emoji">🏖️</span>
-              <span class="card-title">Congé payé ({{employe.type_conge?.paye}} jours)</span>
-              <span class="card-desc">Congé annuel rémunéré</span>
+        <!-- Type de congé -->
+        <div class="section-label">
+          <span class="step-badge">01</span>
+          Type de congé
+        </div>
+
+        <div class="radio-grid">
+
+          <!-- Congé payé -->
+          <div class="radio-card" [class.active]="type === 'paye'"
+               (click)="type = 'paye'">
+            <div class="card-check" *ngIf="type === 'paye'">
+              <i class="bi bi-check2"></i>
             </div>
-
-            <div class="radio-card" [class.active]="type === 'maladie'" (click)="type = 'maladie'">
-              <span class="card-emoji">🤒</span>
-              <span class="card-title">Congé maladie ({{employe.type_conge?.maladie}} jours)</span>
-              <span class="card-desc">Justificatif médical obligatoire</span>
+            <div class="card-icon card-icon-blue">
+              <i class="bi bi-sun-fill"></i>
             </div>
-
-            <div class="radio-card" [class.active]="type === 'sans-solde'" (click)="type = 'sans-solde'">
-              <span class="card-emoji">💼</span>
-              <span class="card-title">Congé sans solde ({{employe.type_conge?.sans_solde}})</span>
-              <span class="card-desc">Congé non rémunéré</span>
-            </div>
+            <span class="card-title">Congé payé</span>
+            <span class="card-desc">Congé annuel rémunéré</span>
+            <span class="card-solde card-solde-blue">
+              <i class="bi bi-calendar3"></i>
+              {{ employe.type_conge?.paye }} jours
+            </span>
           </div>
+
+          <!-- Congé maladie -->
+          <div class="radio-card" [class.active]="type === 'maladie'"
+               (click)="type = 'maladie'">
+            <div class="card-check" *ngIf="type === 'maladie'">
+              <i class="bi bi-check2"></i>
+            </div>
+            <div class="card-icon card-icon-red">
+              <i class="bi bi-heart-pulse-fill"></i>
+            </div>
+            <span class="card-title">Congé maladie</span>
+            <span class="card-desc">Justificatif médical requis</span>
+            <span class="card-solde card-solde-red">
+              <i class="bi bi-calendar3"></i>
+              {{ employe.type_conge?.maladie }} jours
+            </span>
+          </div>
+
+          <!-- Congé sans solde -->
+          <div class="radio-card" [class.active]="type === 'sans-solde'"
+               (click)="type = 'sans-solde'">
+            <div class="card-check" *ngIf="type === 'sans-solde'">
+              <i class="bi bi-check2"></i>
+            </div>
+            <div class="card-icon card-icon-amber">
+              <i class="bi bi-briefcase-fill"></i>
+            </div>
+            <span class="card-title">Sans solde</span>
+            <span class="card-desc">Congé non rémunéré</span>
+            <span class="card-solde card-solde-amber">
+              <i class="bi bi-infinity"></i>
+              Illimité
+            </span>
+          </div>
+
+        </div>
+
+        <!-- Dates -->
+        <div class="section-label">
+          <span class="step-badge">02</span>
+          Période de congé
+        </div>
 
         <div class="row-dates">
           <div class="input-group">
-            <label>Date de début *</label>
+            <label><i class="bi bi-calendar-event"></i> Date de début</label>
             <input type="date"
-                  name="datedebut"
-                  [ngModel]="datedebut"
-                  (ngModelChange)="onDateDebutChange($event)"
-                  [min]="todayStr"
-                  required>
+                   name="datedebut"
+                   [ngModel]="datedebut"
+                   (ngModelChange)="onDateDebutChange($event)"
+                   [min]="todayStr"
+                   required>
           </div>
-
           <div class="input-group">
-            <label>Date de fin *</label>
+            <label><i class="bi bi-calendar-check"></i> Date de fin</label>
             <input type="date"
-                  name="datefin"
-                  [ngModel]="datefin"
-                  (ngModelChange)="onDateFinChange($event)"
-                  [min]="minDateFin || todayStr"
-                  required>
+                   name="datefin"
+                   [ngModel]="datefin"
+                   (ngModelChange)="onDateFinChange($event)"
+                   [min]="minDateFin || todayStr"
+                   required>
           </div>
         </div>
 
-        <!-- Erreur chevauchement — pleine largeur sous les deux champs -->
+        <!-- Durée calculée -->
+        <div class="duree-chip" *ngIf="datedebut && datefin && !dateDebutError && !dateFinError">
+          <i class="bi bi-clock-history"></i>
+          Durée estimée :
+          <strong>{{ calculerDuree(datedebut, datefin) }} jour(s) ouvrable(s)</strong>
+        </div>
+
+        <!-- Erreurs dates -->
         <div class="dates-error-row">
           <div class="field-error" *ngIf="dateDebutError">
             <i class="bi bi-exclamation-circle"></i>
@@ -321,31 +381,42 @@
           </div>
         </div>
 
+        <!-- Motif -->
+        <div class="section-label">
+          <span class="step-badge">03</span>
+          Motif de la demande
+        </div>
 
-          <div class="input-group">
-            <label>Motif de la demande *</label>
-            <textarea name="motif" [(ngModel)]="motif" rows="4"
-              placeholder="Exemple :&#10;- Vacances en famille&#10;- Rendez-vous médical&#10;- Événement familial"></textarea>
+        <div class="input-group">
+          <textarea name="motif" [(ngModel)]="motif" rows="3"
+            placeholder="Exemple :&#10;- Vacances en famille&#10;- Rendez-vous médical&#10;- Événement familial">
+          </textarea>
+        </div>
+
+        <!-- Justificatif médical -->
+        <div class="upload-section" *ngIf="type === 'maladie'">
+
+          <div class="section-label">
+            <span class="step-badge step-badge-red">04</span>
+            Justificatif médical
           </div>
 
-          <div class="upload-section" *ngIf="type === 'maladie'">
-            <label class="section-label">Justificatif médical * (Photo ou PDF)</label>
-
-            <div class="upload-box">
-              <input type="file" id="fileInput" (change)="onFileSelected($event)" hidden #fileInput>
-              <div class="upload-content" (click)="fileInput.click()">
-                <div class="upload-icon">
-                  <i class="bi bi-cloud-arrow-up"></i>
-                </div>
-                <p>Cliquez pour télécharger</p>
-                <span>PNG, JPG ou PDF (max 10MB)</span>
+          <div class="upload-box">
+            <input type="file" id="fileInput"
+                   (change)="onFileSelected($event)" hidden #fileInput>
+            <div class="upload-content" (click)="fileInput.click()">
+              <div class="upload-icon">
+                <i class="bi bi-cloud-arrow-up-fill"></i>
               </div>
+              <p>Cliquez pour télécharger</p>
+              <span>PNG, JPG ou PDF — max 10 MB</span>
             </div>
+          </div>
 
-            <div class="info-alert danger">
+          <div class="info-alert danger">
               <i class="bi bi-exclamation-circle"></i>
               <div class="alert-content">
-                <strong>⚠️ Attention importante :</strong>
+                <strong> Attention importante :</strong>
                 <p>Sans justificatif médical valide, votre congé maladie sera comptabilisé comme un <strong>congé
                     payé</strong> et votre solde de congés payés sera réduit.</p>
               </div>
@@ -371,25 +442,29 @@
             </div>
           </div>
 
-          <div *ngIf="message" class="status-message" [ngClass]="getMessageClass()">
-            <div class="msg-content">
-              <i [class]="getMessageIcon()"></i>
-              <span>{{ message }}</span>
-            </div>
+        <!-- Message statut -->
+        <div *ngIf="message" class="status-message" [ngClass]="getMessageClass()">
+          <div class="msg-content">
+            <i [class]="getMessageIcon()"></i>
+            <span>{{ message }}</span>
           </div>
+        </div>
 
+        <!-- Footer -->
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeDialog()">
+            Annuler
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="congeForm.invalid">
+            <i class="bi bi-send-fill"></i>
+            Envoyer la demande
+          </button>
+        </div>
 
-          <div class="modal-footer">
-
-            <button type="button" class="btn-cancel" (click)="closeDialog()">Annuler</button>
-            <button type="submit" class="btn-submit" [disabled]="congeForm.invalid">
-              <i class="bi bi-send"></i> Envoyer la demande
-            </button>
-          </div>
-        </form>
-      </div>
+      </form>
     </div>
   </div>
+</div>
 
 
 

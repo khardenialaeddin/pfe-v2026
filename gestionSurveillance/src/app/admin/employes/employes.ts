@@ -17,6 +17,7 @@ import { CongesService } from '../../Services/conges';
 import { Pause } from '../../Services2/pause';
 import { Alertes } from '../../Services2/alertes';
 import { MessageService } from '../../Services2/message';
+import { Settings } from '../../settings';
 
 
 @Component({
@@ -85,8 +86,11 @@ export class Employes {
   messages: any[] = [];
   alertes: any[] = [];
 
+  settings: any;
 
-  constructor(private messageService: MessageService,
+
+  constructor(private settingsService: Settings,
+    private messageService: MessageService,
     private AlerteService:Alertes,
     private PauseService:Pause,
     private CongeService:CongesService,
@@ -115,6 +119,7 @@ export class Employes {
   toProjets() { this.router.navigate(['/admin/projets']); }
   toNotifications() { this.router.navigate(['/admin/notifications']); }
   toSurveillance(){ this.router.navigate(['/admin/surveillance']);}
+  toSettings()     {  this.router.navigate(['/admin/settings']);     }
 
   /////////////////log out //////////////////////////////////////////////////////////////
 
@@ -140,186 +145,165 @@ export class Employes {
 
   ////////////////////ngOnInit/////////////////////////////////////////////////////////////////////
     @ViewChild('notif') notification!: CustomNotification
-  ngOnInit() {
-    this.isReady = true;
-    if (isPlatformBrowser(this.platformId)) {
-      const userData = localStorage.getItem('user');
-      this.user = userData ? JSON.parse(userData) : null;
-      if (!this.user) {
-        this.router.navigate(['/login']);
-      }
-      this.loadEmployes();
+ ngOnInit() {
+  this.isReady = true;
+  if (!isPlatformBrowser(this.platformId)) return;
 
-    // ── Alertes surveillance ──────────────────────────────────────────────
-    const subAlerte =
-      this.socketService.onNouvelleAlerte().subscribe((data) => {
-        this.ngZone.run(() => {
+  const userData = localStorage.getItem('user');
+  this.user = userData ? JSON.parse(userData) : null;
+  if (!this.user) { this.router.navigate(['/login']); return; }
+
+  this.loadEmployes();
+  this.chargerDemandesEnAttente();
+  this.chargerDemandesPausesEnAttente();
+  this.chargerNotifications();
+
+  // ✅ Settings EN PREMIER → puis enregistrer les listeners
+  this.settingsService.getSettings().subscribe({
+    next: (res: any) => {
+      const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+      this.settings = data || this.settings;
+      this._enregistrerSocketListeners();
+    },
+    error: () => this._enregistrerSocketListeners()
+  });
+}
+
+
+private _enregistrerSocketListeners() {
+
+  // ── Alertes surveillance ──────────────────────────────
+  this.subscriptions.push(
+    this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.alertesNonLuesCount++;
+        if (this.settings?.NotifAlerte !== false) {
           this.playNotificationSound();
           const titre = data.type === 'inactivite_souris'
             ? 'Inactivité Détectée' : 'Alerte Similarité';
           this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
-          this.alertesNonLuesCount++;
-          this.cdr.detectChanges();
-        });
+        }
+        this.cdr.detectChanges();
       });
-    this.subscriptions.push(subAlerte);
+    })
+  );
 
-     // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
-    const subMessage = this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+  // ── Nouveaux messages ─────────────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
       this.ngZone.run(() => {
-
-        this.playNotificationSound();
-        this.flashTitle(`Nouveau message de ${data.employeNom}`);
-
-        if (this.notification) {
-          this.notification.show(
+        this.messagesNonLuesCount++;
+        if (this.settings?.notifMessages !== false) {
+          this.playNotificationSound();
+          this.flashTitle(`Nouveau message de ${data.employeNom}`);
+          this.notification?.show(
             'Nouveau Message reçu',
             `De ${data.employeNom} : "${data.sujet}"`
           );
         }
-        this.messagesNonLuesCount++;
-
         this.cdr.detectChanges();
       });
-    });
-    this.subscriptions.push(subMessage);
+    })
+  );
 
-    /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
-   const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
-  this.ngZone.run(() => {                         
-    const idSortie  = data.employeId;
-    const journeeId = data.journeeId;
-    console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
+  // ── Nettoyage pauses à la sortie ──────────────────────
+  this.subscriptions.push(
+    this.socketService.onNettoyagePauses().subscribe((data) => {
+      this.ngZone.run(() => {
+        const idSortie  = data.employeId;
+        const journeeId = data.journeeId;
+        const appartientEmploye = (pause: any) =>
+          (journeeId ? pause.journee?.id === journeeId : false) ||
+          Number(pause.journee?.employe?.id) === Number(idSortie) ||
+          pause.journee?.employe?.documentId === idSortie;
+        this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
+        this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
+        this.demandesPausesEnAttente = this.pausesEnAttente.length;
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-    const appartientEmploye = (pause: any) =>
-      (journeeId ? pause.journee?.id === journeeId : false) ||
-      Number(pause.journee?.employe?.id) === Number(idSortie) ||
-      pause.journee?.employe?.documentId === idSortie;
-
-    this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
-    this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
-
-    // ✅ Recalculer le badge
-    this.demandesPausesEnAttente = this.pausesEnAttente.length;
-
-    this.cdr.detectChanges(); 
-  });
-});
-this.subscriptions.push(subNettoyage);
-
-       this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        // NgZone.run() force Angular à exécuter la mise à jour dans sa zone
-        // (les callbacks Socket.IO s'exécutent hors zone par défaut)
-        this.ngZone.run(() => {
+  // ── Nouvelle demande de congé ─────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+      this.ngZone.run(() => {
+        this.demandesCongesEnAttente++;
+        if (this.settings?.notifConge !== false) {
           this.playNotificationSound();
           this.flashTitle('Nouvelle demande de congé !');
-          const nouveauConge = {
-            ...data,
-            employe: {
-              nomComplet: data.employeNom,
-              id: data.employeId,
-              matricule: data.matricule,
-            },
-            statut: 'En attente',
-            dateDemande: new Date().toISOString(),
-            type: data.type,
-            dateDebut: data.dateDebut,
-            dateFin: data.dateFin,
-            raison: data.raison,
-            documentId: data.documentId,
-          };
-          if (this.notification) {
-            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
-          }
-           this.demandesCongesEnAttente++;
-
-          // Force la détection de changements
-          this.cdr.detectChanges();
-        });
+          this.notification?.show(
+            'Nouvelle demande Congé !',
+            `L'employé ${data.employeNom} a envoyé une demande.`
+          );
+        }
+        this.cdr.detectChanges();
       });
+    })
+  );
 
-      this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
-          this.ngZone.run(() => {
-            this.playNotificationSound();
+  // ── Nouvelle demande de pause ─────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+      this.ngZone.run(() => {
+        this.demandesPausesEnAttente++;
+        if (this.settings?.notifPause !== false) {
+          this.playNotificationSound();
           this.flashTitle('Nouvelle demande de pause !');
-            if (this.notification) {
-              this.notification.show(
-                'Nouvelle demande de pause !',
-                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
-              );
-            }
-            // ✅ Incrémenter le badge
-            this.demandesPausesEnAttente++;
-            this.cdr.detectChanges();
-          });
-        });
+          this.notification?.show(
+            'Nouvelle demande de pause !',
+            `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-        // ✅ Pause rapide démarrée → statut "En pause" en temps réel
-        this.subscriptions.push(
-          this.socketService.listenToNotifications('pause_rapide_debut').subscribe((data) => {
-            this.ngZone.run(() => {
-              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
-              if (emp) {
-                emp.statut = 'En pause';
-                this.filterEmployes();
-                this.cdr.detectChanges();
-              }
-            });
-          })
-        );
+  // ── Statuts employés temps réel ───────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_rapide_debut').subscribe((data) => {
+      this.ngZone.run(() => {
+        const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+        if (emp) { emp.statut = 'En pause'; this.filterEmployes(); this.cdr.detectChanges(); }
+      });
+    })
+  );
 
-        // ✅ Pause approuvée (Autre raison) → statut "En pause" en temps réel
-        this.subscriptions.push(
-          this.socketService.listenToNotifications('pause_approuvee').subscribe((data) => {
-            this.ngZone.run(() => {
-              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
-              if (emp) {
-                emp.statut = 'En pause';
-                this.filterEmployes();
-                this.cdr.detectChanges();
-              }
-            });
-          })
-        );
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_approuvee').subscribe((data) => {
+      this.ngZone.run(() => {
+        const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+        if (emp) { emp.statut = 'En pause'; this.filterEmployes(); this.cdr.detectChanges(); }
+      });
+    })
+  );
 
-        // ✅ Pause terminée → statut "Actif" en temps réel
-        this.subscriptions.push(
-          this.socketService.listenToNotifications('pause_fin').subscribe((data) => {
-            this.ngZone.run(() => {
-              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
-              if (emp) {
-                emp.statut = 'Actif';
-                this.filterEmployes();
-                this.cdr.detectChanges();
-              }
-            });
-          })
-        );
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_fin').subscribe((data) => {
+      this.ngZone.run(() => {
+        const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+        if (emp) { emp.statut = 'Actif'; this.filterEmployes(); this.cdr.detectChanges(); }
+      });
+    })
+  );
 
-        // ✅ Pause refusée → statut reste "Actif" (annuler le En attente visuel si affiché)
-        this.subscriptions.push(
-          this.socketService.listenToNotifications('pause_refusee').subscribe((data) => {
-            this.ngZone.run(() => {
-              const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
-              if (emp && emp.statut === 'En pause') {
-                emp.statut = 'Actif';
-                this.filterEmployes();
-                this.cdr.detectChanges();
-              }
-            });
-          })
-        );
-
-        this.chargerDemandesEnAttente();
-        this.chargerDemandesPausesEnAttente();
-        this.chargerNotifications();
-    }
-  }
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('pause_refusee').subscribe((data) => {
+      this.ngZone.run(() => {
+        const emp = this.allEmployes.find(e => Number(e.id) === Number(data.employeId));
+        if (emp && emp.statut === 'En pause') {
+          emp.statut = 'Actif'; this.filterEmployes(); this.cdr.detectChanges();
+        }
+      });
+    })
+  );
+}
 
 
   ngOnDestroy() {
-    // ⚠️ Très important pour éviter les fuites de mémoire
-    if (this.alertSub) this.alertSub.unsubscribe();
+  this.subscriptions.forEach(s => s.unsubscribe());
+  if (this.titleInterval) clearInterval(this.titleInterval);
   }
 
   // ─── Méthode ──────────────────────────────────────────────────────────────
@@ -398,8 +382,6 @@ get totalNotifications(): number {
       this.affectations = res.data;
       console.log('Nouveau total des affectations:', this.affectations.length);
     });
-      this.chargerDemandesEnAttente();
-      this.chargerDemandesPausesEnAttente();
   }
 
 

@@ -11,6 +11,7 @@ import { CongesService } from '../../Services/conges';
 import { Subscription } from 'rxjs';
 import { MessageService } from '../../Services2/message';
 import { Alertes } from '../../Services2/alertes';
+import { Settings } from '../../settings';
 
 
 @Component({
@@ -39,12 +40,14 @@ export class Pauses {
   sidebarCollapsed: boolean = this.getSidebarState();
   isReady = false;
 
+  settings: any;
   alertesNonLuesCount: number = 0;
   messagesNonLuesCount: number = 0
   messages: any[] = [];
   alertes: any[] = [];
  
-  constructor(private AlerteService: Alertes,
+  constructor(private settingsService: Settings,
+    private AlerteService: Alertes,
     private messageService  : MessageService,
     private PauseService    : Pause,
     private CongeService    : CongesService,
@@ -69,7 +72,8 @@ export class Pauses {
   ToConges()        { this.router.navigate(['/admin/conges']);       }
   toSurveillance()  { this.router.navigate(['/admin/surveillance']); }
   toNotifications() { this.router.navigate(['/admin/notifications']); }
- 
+   toSettings()     {  this.router.navigate(['/admin/settings']);     }
+
   logout() {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem('user');
@@ -96,129 +100,146 @@ export class Pauses {
  
   ngOnInit() {
     this.isReady =true;
-    this.chargerPauses();
-    this.chargerNotifications();
-    this.chargerDemandesCongesEnAttente();
+
+    this.settingsService.getSettings().subscribe({
+    next: (res: any) => {
+      const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+      this.settings = data || this.settings;
+      this.cdr.detectChanges();
+      // ✅ Enregistrer les listeners APRÈS les settings
+      this._enregistrerListeners();
+    },
+    error: () => {
+      // Valeurs par défaut si settings inaccessible
+      this._enregistrerListeners();
+    }
+  });
+
+  // ── Chargement des données ────────────────────────────
+  this.chargerPauses();
+  this.chargerNotifications();
+  this.chargerDemandesCongesEnAttente();
+}
  
-    // ── Alertes surveillance ──────────────────────────────────────────────
-    this.subs.push(
-      this.socketService.onNouvelleAlerte().subscribe((data) => {
-        this.ngZone.run(() => {
+   
+private _enregistrerListeners() {
+
+  // Alertes surveillance
+  this.subs.push(
+    this.socketService.onNouvelleAlerte().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.alertesNonLuesCount++;
+        if (this.settings?.NotifAlerte !== false) {
           this.playNotificationSound();
           const titre = data.type === 'inactivite_souris'
             ? 'Inactivité Détectée' : 'Alerte Similarité';
           this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
-          this.alertesNonLuesCount++;
-          this.cdr.detectChanges();
-        });
-      })
-    );
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-     // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
-   this.subs.push( this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+  // Nouveaux messages
+  this.subs.push(
+    this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
       this.ngZone.run(() => {
-
-        this.playNotificationSound();
-        this.flashTitle(`Nouveau message de ${data.employeNom}`);
-
-        if (this.notification) {
-          this.notification.show(
+        this.messagesNonLuesCount++;
+        if (this.settings?.notifMessages !== false) {
+          this.playNotificationSound();
+          this.flashTitle(`Nouveau message de ${data.employeNom}`);
+          this.notification?.show(
             'Nouveau Message reçu',
             `De ${data.employeNom} : "${data.sujet}"`
           );
         }
-        this.messagesNonLuesCount++;
-
         this.cdr.detectChanges();
       });
-    }) 
+    })
   );
- 
-    // ── Nettoyage pauses à la sortie ─────────────────────────────────────
-    this.subs.push(
-      this.socketService.onNettoyagePauses().subscribe((data) => {
-        this.ngZone.run(() => {
-          const idSortie  = data.employeId;
-          const journeeId = data.journeeId;
- 
-          const filtrer = (liste: any[]) => liste.filter(p =>
-            (journeeId ? p.journee?.id !== journeeId : true) &&
-            p.journee?.employe?.id !== idSortie &&
-            p.journee?.employe?.documentId !== idSortie
-          );
- 
-          this.pausesEnAttente = filtrer(this.pausesEnAttente);
-          this.toutesLesPauses = filtrer(this.toutesLesPauses);
- 
-          // ✅ Nettoyer aussi la map employesEnPause
-          delete this.employesEnPause[idSortie];
- 
-          this.construireRecap();
-          this.cdr.detectChanges();
-        });
-      })
-    );
- 
-    // ── Nouvelle demande de pause "Autre raison" ──────────────────────────
-    this.subs.push(
-      this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
-        this.ngZone.run(() => {
+
+  // Nettoyage pauses à la sortie
+  this.subs.push(
+    this.socketService.onNettoyagePauses().subscribe((data) => {
+      this.ngZone.run(() => {
+        const idSortie  = data.employeId;
+        const journeeId = data.journeeId;
+        const filtrer = (liste: any[]) => liste.filter(p =>
+          (journeeId ? p.journee?.id !== journeeId : true) &&
+          p.journee?.employe?.id !== idSortie &&
+          p.journee?.employe?.documentId !== idSortie
+        );
+        this.pausesEnAttente = filtrer(this.pausesEnAttente);
+        this.toutesLesPauses = filtrer(this.toutesLesPauses);
+        delete this.employesEnPause[idSortie];
+        this.construireRecap();
+        this.cdr.detectChanges();
+      });
+    })
+  );
+
+  // Nouvelle demande de pause
+  this.subs.push(
+    this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+      this.ngZone.run(() => {
+        if (this.settings?.notifPause !== false) {
           this.playNotificationSound();
           this.flashTitle('Nouvelle demande de pause !');
           this.notification?.show(
             'Nouvelle demande de pause !',
             `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
           );
-          this.chargerPauses();
-          this.cdr.detectChanges();
-        });
-      })
-    );
- 
-    // ✅ Pause rapide démarrée (sans approbation) → mise à jour temps réel
-    this.subs.push(
-      this.socketService.listenToNotifications('pause_rapide_debut').subscribe((data) => {
-        this.ngZone.run(() => {
-          this.employesEnPause[data.employeId] = {
-            raison : data.raison,
-            dateFin: data.dateFin,
-            statut : 'Approuvé'
-          };
-          // Recharger pour avoir les données complètes
-          this.chargerPauses();
-          this.cdr.detectChanges();
-        });
-      })
-    );
- 
-    // ✅ Fin de pause → retirer de la map
-    this.subs.push(
-      this.socketService.listenToNotifications('pause_fin').subscribe((data) => {
-        this.ngZone.run(() => {
-          delete this.employesEnPause[data.employeId];
-          this.chargerPauses();
-          this.cdr.detectChanges();
-        });
-      })
-    );
- 
-    // ✅ Nouvelle demande de congé → badge sidebar
-    this.subs.push(
-      this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        this.ngZone.run(() => {
+        }
+        this.chargerPauses();
+        this.cdr.detectChanges();
+      });
+    })
+  );
+
+  // Pause rapide démarrée
+  this.subs.push(
+    this.socketService.listenToNotifications('pause_rapide_debut').subscribe((data) => {
+      this.ngZone.run(() => {
+        this.employesEnPause[data.employeId] = {
+          raison : data.raison,
+          dateFin: data.dateFin,
+          statut : 'Approuvé'
+        };
+        this.chargerPauses();
+        this.cdr.detectChanges();
+      });
+    })
+  );
+
+  // Fin de pause
+  this.subs.push(
+    this.socketService.listenToNotifications('pause_fin').subscribe((data) => {
+      this.ngZone.run(() => {
+        delete this.employesEnPause[data.employeId];
+        this.chargerPauses();
+        this.cdr.detectChanges();
+      });
+    })
+  );
+
+  // Nouvelle demande de congé
+  this.subs.push(
+    this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+      this.ngZone.run(() => {
+        if (this.settings?.notifConge !== false) {
           this.playNotificationSound();
           this.flashTitle('Nouvelle demande de Congé !');
           this.notification?.show(
             'Nouvelle demande Congé !',
             `L'employé ${data.employeNom} a envoyé une demande.`
           );
-          this.demandesCongesEnAttente++;
-          this.cdr.detectChanges();
-        });
-      })
-    );
-  }
-
+        }
+        this.demandesCongesEnAttente++;
+        this.cdr.detectChanges();
+      });
+    })
+  );
+}
  
 
   countByStatut(statut: string): number {
@@ -324,18 +345,18 @@ chargerPauses() {
         'pause prière', 'pause cigarette'
       ];
 
-      // ✅ Détecter TOUS les employés actuellement en pause (toutes raisons)
+      // ── Employés actuellement en pause ───────────────────
       this.employesEnPause = {};
       toutes.forEach((p: any) => {
-        const empId = p.journee?.employe?.id;
-        const estActive = p.statut === 'Approuvé' && new Date(p.dateFin) > new Date();
+        const empId      = p.journee?.employe?.id;
+        const estActive  = p.statut === 'Approuvé' && new Date(p.dateFin) > new Date();
         const journeeOuverte = !p.journee?.dateFin;
         if (empId && estActive && journeeOuverte) {
           this.employesEnPause[empId] = p;
         }
       });
 
-      // Filtrer pour la liste principale (Autre raison, journée ouverte)
+      // ── Liste principale : Autre raison + journée en cours ──
       this.toutesLesPauses = toutes.filter((p: any) => {
         const estJourneeEnCours = !p.journee?.dateFin;
         const raison = p.raison?.toLowerCase() ?? '';
@@ -347,7 +368,9 @@ chargerPauses() {
         (p: any) => p.statut === 'En attente'
       );
 
-      this.construireRecap();
+      // ✅ Récapitulatif sur TOUTES les pauses (pas seulement aujourd'hui)
+      this.construireRecap(toutes);
+
       this.loading = false;
     },
     error: (err) => {
@@ -383,38 +406,42 @@ getTempsRestant(dateFin: string): string {
 
   // ─── Récapitulatif par employé ────────────────────────────────────────────
   
-  construireRecap() {
+  construireRecap(toutesLesPauses?: any[]) {
+  // ✅ Utiliser le paramètre si fourni, sinon this.toutesLesPauses
+  const source = toutesLesPauses ?? this.toutesLesPauses;
   const map: { [nom: string]: any } = {};
 
-  this.toutesLesPauses.forEach((p: any) => {
+  source.forEach((p: any) => {
     const nomComplet = p.journee?.employe?.nomComplet ?? 'Inconnu';
 
     if (!map[nomComplet]) {
       map[nomComplet] = {
         nomComplet,
-        initiales  : this.getInitiales(nomComplet),
-        employeId  : p.journee?.employe?.id,
-        total      : 0,
-        enAttente  : 0,
-        approuvees : 0,
-        refusees   : 0,
-        // ✅ Pause active en cours
+        initiales       : this.getInitiales(nomComplet),
+        employeId       : p.journee?.employe?.id,
+        total           : 0,
+        enAttente       : 0,
+        approuvees      : 0,
+        refusees        : 0,
         enPauseActuelle : null as any
       };
     }
 
     map[nomComplet].total++;
-    if (p.statut === 'En attente')                                     map[nomComplet].enAttente++;
-    if (p.statut === 'Approuvé' || p.statut === 'Terminé')             map[nomComplet].approuvees++;
-    if (p.statut === 'Refusé')                                         map[nomComplet].refusees++;
 
-    // ✅ Détecter si une pause est actuellement approuvée et non expirée
+    const statut = p.statut?.toLowerCase().trim();
+    if (statut === 'en attente')                    map[nomComplet].enAttente++;
+    if (statut === 'approuvé' || statut === 'terminé') map[nomComplet].approuvees++;
+    if (statut === 'refusé')                        map[nomComplet].refusees++;
+
+    // Pause active en cours
     if (p.statut === 'Approuvé' && new Date(p.dateFin) > new Date()) {
       map[nomComplet].enPauseActuelle = p;
     }
   });
 
-  this.recapParEmploye = Object.values(map);
+  this.recapParEmploye = Object.values(map)
+    .sort((a, b) => b.total - a.total); // ✅ trier par total décroissant
 }
 
   // ─── Approuver ────────────────────────────────────────────────────────────

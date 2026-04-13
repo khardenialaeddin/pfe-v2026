@@ -11,26 +11,32 @@
   },
   "pluginOptions": {},
   "attributes": {
-    "soldemaladie": {
-      "type": "integer"
-    },
-    "soldepaye": {
-      "type": "integer"
-    },
     "soldepauserapide": {
       "type": "integer"
     },
     "soldepausedejeuner": {
       "type": "integer"
     },
-    "intervallecapture": {
-      "type": "integer"
+    "company_name": {
+      "type": "string"
     },
-    "seuilcapture": {
-      "type": "float"
+    "company_email": {
+      "type": "string"
     },
-    "intervallesouris": {
-      "type": "integer"
+    "company_phone": {
+      "type": "biginteger"
+    },
+    "notifPause": {
+      "type": "boolean"
+    },
+    "notifConge": {
+      "type": "boolean"
+    },
+    "NotifAlerte": {
+      "type": "boolean"
+    },
+    "notifMessages": {
+      "type": "boolean"
     }
   }
 }

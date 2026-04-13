@@ -45,20 +45,16 @@ export class CongesEmp implements OnInit {
   motif   : string = '';
   datefin : string = '';
 
-  // ✅ Drawer notifications
+  
   drawerOpen  : boolean = false;
-  unreadCount : number  = 0;       // ✅ 0 par défaut, mis à jour par le drawer
+  unreadCount : number  = 0;       
 
-  // ✅ Logout guards
   currentJournee  : any     = null;
   pauseEnCours    : boolean = false;
   showLogoutToast : boolean = false;
   logoutMessage   : string  = '';
   logoutBlocked   : boolean = false;
 
-  
-
-  
 
   constructor(
     private PauseService   : Pause,
@@ -123,6 +119,7 @@ export class CongesEmp implements OnInit {
   }
 
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
+
   ngOnInit() {
     if (!isPlatformBrowser(this.platformId)) return;
 
@@ -133,10 +130,6 @@ export class CongesEmp implements OnInit {
   this.todayStr = this.formatDateStr(now);
     this.loadUserInfos();
   }
-
-formatDateStr(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
 
   loadUserInfos() {
     this.employeService.getEmployeByEmail(this.user.email).subscribe({
@@ -151,15 +144,6 @@ formatDateStr(date: Date): string {
     });
   }
 
-  checkTodayStatus(employeId: number) {
-    const now   = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    this.JourneeService.getTodayPointage(employeId, today).subscribe({
-      next: (res) => { this.currentJournee = res; },
-      error: (err) => console.error('❌ Pointage:', err)
-    });
-  }
-
   fetchConges(id: number) {
     this.congesService.getCongesByEmploye(id).subscribe({
       next: (res: any) => {
@@ -168,6 +152,19 @@ formatDateStr(date: Date): string {
         this.applyFilters();
       },
       error: (err) => console.error('❌ Congés:', err)
+    });
+  }
+
+   formatDateStr(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+  checkTodayStatus(employeId: number) {
+    const now   = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    this.JourneeService.getTodayPointage(employeId, today).subscribe({
+      next: (res) => { this.currentJournee = res; },
+      error: (err) => console.error('❌ Pointage:', err)
     });
   }
 
@@ -246,6 +243,7 @@ onDateFinChange(value: string) {
   }
 }
 
+
 validateDateRange(): boolean {
   this.dateDebutError = '';
   this.dateFinError = '';
@@ -265,14 +263,29 @@ formatDisplay(dateStr: string): string {
   return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
 }
 
-
+calculerDuree(debut: string, fin: string): number {
+  const d1 = new Date(debut);
+  const d2 = new Date(fin);
+  let jours = 0;
+  const current = new Date(d1);
+  while (current <= d2) {
+    const jour = current.getDay();
+    if (jour !== 0 && jour !== 6) jours++;
+    current.setDate(current.getDate() + 1);
+  }
+  return jours;
+}
 
   onFileSelected(event: any) { this.selectedFile = event.target.files[0]; }
 
   saveConge() {
-     if (!this.employe?.type_conge) { this.message = ' Profil de congé introuvable.'; return; }
-  if (!this.type)                 { this.message = ' Sélectionnez un type.'; return; }
-  if (!this.datedebut || !this.datefin) { this.message = 'Sélectionnez les dates.'; return; }
+
+     if (!this.employe?.type_conge) 
+      { this.message = ' Profil de congé introuvable.'; return; }
+  if (!this.type) 
+    { this.message = ' Sélectionnez un type.'; return; }
+  if (!this.datedebut || !this.datefin) 
+    { this.message = 'Sélectionnez les dates.'; return; }
 
 
   if (!this.validateDateRange()) {
@@ -281,7 +294,7 @@ formatDisplay(dateStr: string): string {
   }
     const debut = new Date(this.datedebut + 'T00:00:00');
     const fin   = new Date(this.datefin   + 'T00:00:00');
-    if (fin < debut) { this.message = '⚠️ La date de fin ne peut pas être antérieure au début.'; return; }
+    if (fin < debut) { this.message = ' La date de fin ne peut pas être antérieure au début.'; return; }
 
     const duree = Math.round((fin.getTime() - debut.getTime()) / 86400000) + 1;
     let finalType = this.type;
@@ -289,10 +302,10 @@ formatDisplay(dateStr: string): string {
 
     const nPaye = Number(this.employe.type_conge.paye);
     if (finalType === 'paye' && duree > nPaye) {
-      this.message = `🚫 Solde payé insuffisant (${duree}j demandés, ${nPaye}j dispos).`; return;
+      this.message = ` Solde payé insuffisant (${duree}j demandés, ${nPaye}j dispos).`; return;
     }
 
-    this.message = '⏳ Envoi de votre demande...';
+    this.message = ' Envoi de votre demande...';
 
     const dataPayload = {
       type      : finalType,
@@ -327,19 +340,20 @@ formatDisplay(dateStr: string): string {
       next: (notifData) => {
         this.socketService.emitNotification('nouvelle_demande_conge', notifData);
         this.message = (finalType === 'paye' && this.type === 'maladie')
-          ? '✅ Enregistré en Congé Payé (justificatif manquant).'
-          : '✅ Demande envoyée avec succès !';
+          ? ' Enregistré en Congé Payé (justificatif manquant).'
+          : ' Demande envoyée avec succès !';
         this.loadUserInfos();
         this.selectedFile = null;
         setTimeout(() => this.closeDialog(), 1000);
       },
       error: (err) => {
-        this.message = '❌ Erreur : ' + (err.error?.error?.message || "L'envoi a échoué.");
+        this.message = ' Erreur : ' + (err.error?.error?.message || "L'envoi a échoué.");
       }
     });
   }
 
   // ─── Statistiques ─────────────────────────────────────────────────────────
+  
   getEnAttenteCount()   : number { return this.conges?.filter(c => c.statut === 'En attente').length ?? 0; }
   getApprouvesCount()   : number { return this.conges?.filter(c => c.statut === 'Approuvé').length   ?? 0; }
   getJoursApprouvesCount(): number {
@@ -356,6 +370,7 @@ formatDisplay(dateStr: string): string {
   getStatusClass(s: string) { if (s === 'Approuvé') return 'badge-success'; if (s === 'Réfusé') return 'badge-danger'; return 'badge-primary'; }
   getStatusIcon(s: string)  { if (s === 'Approuvé') return 'bi bi-check-circle'; if (s === 'Réfusé') return 'bi bi-x-circle'; return 'bi bi-clock-history'; }
   getStatusBorderClass(s: string) { if (s === 'Approuvé') return 'border-success'; if (s === 'Réfusé') return 'border-danger'; return 'border-pending'; }
+  
   
   getMessageClass() {
     if (this.message.includes('✅') || this.message.includes('succès')) return 'msg-success';
@@ -397,4 +412,7 @@ formatDisplay(dateStr: string): string {
 
   setFilter(filter: string) { this.activeFilter = filter; this.applyFilters(); }
   onSearch(event: Event)    { this.searchQuery = (event.target as HTMLInputElement).value; this.applyFilters(); }
+
+
+
 }

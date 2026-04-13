@@ -11,6 +11,7 @@ import { CongesEmp } from './employe/conges/conges';
 import { Pointages } from './employe/pointages/pointages';
 import { Rapports } from './employe/rapports/rapports';
 import { Surveillance } from './admin/surveillance/surveillance';
+import { SettingsComponent } from './admin/settings/settings';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -27,6 +28,7 @@ export const routes: Routes = [
       {path:'surveillance' , component:Surveillance},
       { path: 'pauses', component: Pauses },
       { path: 'notifications', component: Notifications },
+      {path: 'settings', component: SettingsComponent}
 
     ]
   },

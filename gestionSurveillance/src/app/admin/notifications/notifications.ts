@@ -12,6 +12,7 @@ import { Pause } from '../../Services2/pause';
 import { CongesService } from '../../Services/conges';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { Alertes } from '../../Services2/alertes';
+import { Settings } from '../../settings';
  
 
 @Component({
@@ -23,24 +24,34 @@ import { Alertes } from '../../Services2/alertes';
 export class Notifications {
 
   user: any = {};
-
-   // ─── Données ──────────────────────────────────────────────────────────────
+ 
+  // ─── Données ──────────────────────────────────────────────────────────────
   messages       : any[] = [];
   employes       : any[] = [];
   alertes        : any[] = [];
   alertesNonLues : any[] = [];
   adminUser      : any   = null;
  
+  // ─── Settings ─────────────────────────────────────────────────────────────
+  settings: any = {
+    notifPause   : true,
+    notifConge   : true,
+    NotifAlerte  : true,
+    notifMessages: true
+  };
+ 
   // ─── Filtres ──────────────────────────────────────────────────────────────
-  filtreActif    : 'tous' | 'messages' | 'alertes' = 'tous';
-  recherche      : string = '';
+  filtreActif   : 'tous' | 'messages' | 'alertes' = 'tous';
+  recherche     : string = '';
+  selectedPeriode: 'tous' | 'aujourd_hui' | 'semaine' | 'mois' = 'aujourd_hui';
+  loading       : boolean = false;
  
   // ─── Stats ────────────────────────────────────────────────────────────────
-  totalEnvoyes   : number = 0;
-  alertesActives : number = 0;
-  tauxLecture    : number = 0;
+  totalEnvoyes  : number = 0;
+  alertesActives: number = 0;
+  tauxLecture   : number = 0;
  
-  // ─── Modal nouvelle notification ─────────────────────────────────────────
+  // ─── Modal nouvelle notification ──────────────────────────────────────────
   displayModal   : boolean = false;
   selectedEmploye: string  = '';
   sujetMsg       : string  = '';
@@ -50,29 +61,29 @@ export class Notifications {
   envoiEnCours   : boolean = false;
  
   // ─── Toast ────────────────────────────────────────────────────────────────
-  toastVisible   : boolean = false;
-  toastMessage   : string  = '';
-  toastType      : 'success' | 'error' = 'success';
+  toastVisible: boolean = false;
+  toastMessage: string  = '';
+  toastType   : 'success' | 'error' = 'success';
  
-
-    demandesCongesEnAttente: number = 0;
-    demandesPausesEnAttente: number = 0;
-  
-    // ✅ Listes pour le nettoyage socket au pointage sortie
-    toutesLesPauses: any[] = [];
-    pausesEnAttente: any[] = [];
-  
-    private titleInterval: any;
-    private alertSub!: Subscription;
-    private subscriptions: Subscription[] = [];
-  
-
-  private _destroy$ = new Subject<void>();
+  // ─── Badges sidebar ───────────────────────────────────────────────────────
+  demandesCongesEnAttente : number = 0;
+  demandesPausesEnAttente : number = 0;
+  alertesNonLuesCount     : number = 0;
+  messagesNonLuesCount    : number = 0;
  
+  toutesLesPauses: any[] = [];
+  pausesEnAttente: any[] = [];
+ 
+  // ─── Sidebar ──────────────────────────────────────────────────────────────
   sidebarCollapsed: boolean = this.getSidebarState();
   isReady = false;
+ 
+  private titleInterval: any;
+  private subscriptions: Subscription[] = [];
+ 
 
-  constructor(private AlerteService:Alertes,
+  constructor( private settingsService: Settings,
+    private AlerteService:Alertes,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private messageService : MessageService,
@@ -103,6 +114,8 @@ export class Notifications {
   toProjets(){this.router.navigate(['/admin/projets']);}
 
  ToDashbord(){this.router.navigate(['/admin/dashboard']);}
+   toSettings()     {  this.router.navigate(['/admin/settings']);     }
+
 
    //log out 
   logout() {
@@ -128,142 +141,131 @@ export class Notifications {
 
  // ─── Initialisation ───────────────────────────────────────────────────────
     @ViewChild('notif') notification!: CustomNotification
- ngOnInit(): void {
-   this.isReady = true;
-    if (isPlatformBrowser(this.platformId)) {
-      const userData = localStorage.getItem('user');
-      this.user = userData ? JSON.parse(userData) : null;
-      if (!this.user) {
-        this.router.navigate(['/login']);
-      }
-     console.log('admin connecté :', this.user);
-     
-    this.chargerEmployes();
-   
+ // ─── ngOnInit ─────────────────────────────────────────────────────────────
+  ngOnInit(): void {
+    this.isReady = true;
+    if (!isPlatformBrowser(this.platformId)) return;
  
-    this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
-      this.ngZone.run(() => {
-        this.playNotificationSound();
-        
-        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
-
-        if (this.notification) {
-          this.notification.show(
-            titre,
-            `L'employé ${data.employeNom} : ${data.message}`
-          );
-        }
-         this.chargerAlertes(); 
+    const userData = localStorage.getItem('user');
+    this.user = userData ? JSON.parse(userData) : null;
+    if (!this.user) { this.router.navigate(['/login']); return; }
+ 
+    // ✅ Settings EN PREMIER → puis listeners
+    this.settingsService.getSettings().subscribe({
+      next: (res: any) => {
+        const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+        this.settings = data || this.settings;
         this.cdr.detectChanges();
-      });
+        this._enregistrerSocketListeners();
+      },
+      error: () => this._enregistrerSocketListeners()
     });
-    this.subscriptions.push(this.alertSub);
-
-    /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
-   const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
-  this.ngZone.run(() => {                         
-    const idSortie  = data.employeId;
-    const journeeId = data.journeeId;
-    console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
-
-    const appartientEmploye = (pause: any) =>
-      (journeeId ? pause.journee?.id === journeeId : false) ||
-      Number(pause.journee?.employe?.id) === Number(idSortie) ||
-      pause.journee?.employe?.documentId === idSortie;
-
-    this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
-    this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
-
-    // ✅ Recalculer le badge
-    this.demandesPausesEnAttente = this.pausesEnAttente.length;
-
-    this.cdr.detectChanges(); 
-  });
-});
-this.subscriptions.push(subNettoyage);
-
-      const subConge = this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        this.ngZone.run(() => {
-          this.playNotificationSound();
-          this.flashTitle('Nouvelle demande de congé !');
-          const nouveauConge = {
-            ...data,
-            employe: {
-              nomComplet: data.employeNom,
-              id: data.employeId,
-              matricule: data.matricule,
-            },
-            statut: 'En attente',
-            dateDemande: new Date().toISOString(),
-            type: data.type,
-            dateDebut: data.dateDebut,
-            dateFin: data.dateFin,
-            raison: data.raison,
-            documentId: data.documentId,
-          };
-          if (this.notification) {
-            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
-          }
-           this.demandesCongesEnAttente++;
-
-          // Force la détection de changements
-          this.cdr.detectChanges();
-        });
-      });
-      this.subscriptions.push(subConge);
-
-      // ─── Réception des nouveaux messages (Chat/Contact) ─────────────────────────
-const subMessage = this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
-  this.ngZone.run(() => {
-    
-    this.playNotificationSound();
-    this.flashTitle(`Nouveau message de ${data.employeNom}`);
-
-    if (this.notification) {
-      this.notification.show(
-        'Nouveau Message reçu',
-        `De ${data.employeNom} : "${data.sujet}"`
-      );
-    }
-
-    this.chargerMessages(); 
-
-    this.cdr.detectChanges();
-  });
-});
-this.subscriptions.push(subMessage);
-
-      const subPause = this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
-          this.ngZone.run(() => {
-            this.playNotificationSound();
-          this.flashTitle('Nouvelle demande de pause !');
-            if (this.notification) {
-              this.notification.show(
-                'Nouvelle demande de pause !',
-                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
-              );
-            }
-            // ✅ Incrémenter le badge
-            this.demandesPausesEnAttente++;
-            this.cdr.detectChanges();
-          });
-        });
-      this.subscriptions.push(subPause);
-
-
-        this.chargerMessages();
-        this.chargerAlertes();
-        this.chargerDemandesEnAttente();
-        this.chargerDemandesPausesEnAttente();
-    }
+ 
+    // Chargement des données
+    this.chargerEmployes();
+    this.chargerMessages();
+    this.chargerAlertes();
+    this.chargerDemandesEnAttente();
+    this.chargerDemandesPausesEnAttente();
   }
  
   ngOnDestroy(): void {
-    this._destroy$.next();
-    this._destroy$.complete();
+    this.subscriptions.forEach(s => s.unsubscribe());
     if (this.titleInterval) clearInterval(this.titleInterval);
-    this.subscriptions.forEach((s) => s.unsubscribe());
-    this.subscriptions = [];
+  }
+
+   // ─── Socket listeners ─────────────────────────────────────────────────────
+  private _enregistrerSocketListeners() {
+ 
+    // ── Alertes surveillance ────────────────────────────
+    this.subscriptions.push(
+      this.socketService.onNouvelleAlerte().subscribe((data) => {
+        this.ngZone.run(() => {
+          this.alertesNonLuesCount++;
+          if (this.settings?.NotifAlerte !== false) {
+            this.playNotificationSound();
+            const titre = data.type === 'inactivite_souris'
+              ? 'Inactivité Détectée' : 'Alerte Similarité';
+            this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
+          }
+          this.chargerAlertes();
+          this.cdr.detectChanges();
+        });
+      })
+    );
+ 
+    // ── Nettoyage pauses à la sortie ────────────────────
+    this.subscriptions.push(
+      this.socketService.onNettoyagePauses().subscribe((data) => {
+        this.ngZone.run(() => {
+          const idSortie  = data.employeId;
+          const journeeId = data.journeeId;
+          const appartientEmploye = (pause: any) =>
+            (journeeId ? pause.journee?.id === journeeId : false) ||
+            Number(pause.journee?.employe?.id) === Number(idSortie) ||
+            pause.journee?.employe?.documentId === idSortie;
+          this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
+          this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
+          this.demandesPausesEnAttente = this.pausesEnAttente.length;
+          this.cdr.detectChanges();
+        });
+      })
+    );
+ 
+    // ── Nouvelle demande de congé ───────────────────────
+    this.subscriptions.push(
+      this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+        this.ngZone.run(() => {
+          this.demandesCongesEnAttente++;
+          if (this.settings?.notifConge !== false) {
+            this.playNotificationSound();
+            this.flashTitle('Nouvelle demande de congé !');
+            this.notification?.show(
+              'Nouvelle demande Congé !',
+              `L'employé ${data.employeNom} a envoyé une demande.`
+            );
+          }
+          this.cdr.detectChanges();
+        });
+      })
+    );
+ 
+    // ── Nouveaux messages ───────────────────────────────
+    this.subscriptions.push(
+      this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+        this.ngZone.run(() => {
+          this.messagesNonLuesCount++;
+          if (this.settings?.notifMessages !== false) {
+            this.playNotificationSound();
+            this.flashTitle(`Nouveau message de ${data.employeNom}`);
+            this.notification?.show(
+              'Nouveau Message reçu',
+              `De ${data.employeNom} : "${data.sujet}"`
+            );
+          }
+          this.chargerMessages();
+          this.cdr.detectChanges();
+        });
+      })
+    );
+ 
+    // ── Nouvelle demande de pause ───────────────────────
+    this.subscriptions.push(
+      this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+        this.ngZone.run(() => {
+          this.demandesPausesEnAttente++;
+          if (this.settings?.notifPause !== false) {
+            this.playNotificationSound();
+            this.flashTitle('Nouvelle demande de pause !');
+            this.notification?.show(
+              'Nouvelle demande de pause !',
+              `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+            );
+          }
+          this.cdr.detectChanges();
+        });
+      })
+    );
   }
  
   // ─── Charger la liste des employés ────────────────────────────────────────
@@ -606,9 +608,6 @@ envoyerNotification(): void {
  
   // ─── Filtres & recherche ──────────────────────────────────────────────────
  
-selectedPeriode: 'tous' | 'aujourd_hui' | 'semaine' | 'mois' = 'aujourd_hui';
-loading: boolean = false;
-
 setPeriode(p: 'tous' | 'aujourd_hui' | 'semaine' | 'mois'): void {
   this.selectedPeriode = p;
 }

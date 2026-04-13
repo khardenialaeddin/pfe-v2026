@@ -49,13 +49,13 @@ employe_var = None
 def fermer_application():
     global agent_actif, en_pause
     if agent_actif or en_pause:
-        ajouter_log("🚫 Fermeture interdite — surveillance en cours", "error")
+        ajouter_log(" Fermeture interdite — surveillance en cours", "error")
         ajouter_log("   → Pointez votre sortie avant de fermer l'agent", "warning")
         if root:
             root.after(0, lambda: root.lift())
         return
-
-    ajouter_log("🔴 Fermeture de l'agent...", "warning")
+ 
+    ajouter_log(" Fermeture de l'agent...", "warning")
     try:
         sio.emit("agent_statut", {
             "employeId" : config.get("employeId"),
@@ -65,22 +65,27 @@ def fermer_application():
             "en_pause"  : False,
             "heure"     : datetime.now().strftime("%H:%M:%S")
         })
-        time.sleep(0.3)
+        # ✅ Signal dédié fermeture propre
+        sio.emit("agent_ferme", {
+            "employeId": config.get("employeId"),
+            "heure"    : datetime.now().strftime("%H:%M:%S")
+        })
+        time.sleep(0.4)
         sio.disconnect()
     except Exception:
         pass
-
     try:
         root.destroy()
     except Exception:
         pass
     os._exit(0)
+ 
 
 def creer_interface():
     global root, log_widget, status_var, employe_var
 
     root = tk.Tk()
-    root.title("🛡️ IOWatch Agent v3.1")
+    root.title("🛡️ IOWatch Agent")
     root.geometry("700x520")
     root.configure(bg="#0f172a")
     root.resizable(True, True)
@@ -93,10 +98,10 @@ def creer_interface():
     frame_header = tk.Frame(root, bg="#0f172a", pady=12)
     frame_header.pack(fill="x", padx=20)
 
-    tk.Label(frame_header, text="🛡️  IOWatch Agent v3.1",
+    tk.Label(frame_header, text="🛡️  IOWatch Agent",
              font=("Segoe UI", 16, "bold"), fg="white", bg="#0f172a").pack(side="left")
 
-    status_var = tk.StringVar(value="⏳ Connexion...")
+    status_var = tk.StringVar(value=" Connexion...")
     tk.Label(frame_header, textvariable=status_var,
              font=("Segoe UI", 9), fg="#f59e0b", bg="#0f172a").pack(side="right", padx=10)
 
@@ -113,7 +118,7 @@ def creer_interface():
     frame_logs = tk.Frame(root, bg="#0f172a")
     frame_logs.pack(fill="both", expand=True, padx=20, pady=(0, 8))
 
-    tk.Label(frame_logs, text="📋 Logs en temps réel",
+    tk.Label(frame_logs, text=" Logs en temps réel",
              font=("Segoe UI", 9, "bold"), fg="#64748b", bg="#0f172a").pack(anchor="w", pady=(0, 4))
 
     log_widget = scrolledtext.ScrolledText(
@@ -133,14 +138,14 @@ def creer_interface():
              text=f"Strapi: {STRAPI_URL}  |  Screenshot: {SCREENSHOT_INTERVAL}s  |  Inactivité: {INACTIVITE_SEUIL}min",
              font=("Segoe UI", 8), fg="#475569", bg="#0f172a").pack(side="left")
 
-    tk.Button(frame_footer, text="🗑️ Vider", font=("Segoe UI", 8),
+    tk.Button(frame_footer, text=" Vider", font=("Segoe UI", 8),
               fg="#94a3b8", bg="#1e293b", relief="flat", cursor="hand2",
               command=vider_logs).pack(side="right")
 
     root.protocol("WM_DELETE_WINDOW", fermer_application)
 
     ajouter_log("="*50, "info")
-    ajouter_log("🛡️  IOWatch Agent v3.1 démarré", "success")
+    ajouter_log(" IOWatch Agent démarré", "success")
     ajouter_log(f"   Strapi: {STRAPI_URL}", "info")
     ajouter_log("="*50, "info")
 
@@ -195,7 +200,7 @@ def verifier_journee_active():
     global current_pause_id
 
     try:
-        ajouter_log("🔍 Vérification journée active...", "info")
+        ajouter_log(" Vérification journée active...", "info")
 
         today = datetime.now().strftime("%Y-%m-%d")
         debut = f"{today}T00:00:00.000Z"
@@ -217,14 +222,14 @@ def verifier_journee_active():
         )
 
         if res.status_code != 200:
-            ajouter_log(f"⚠️ Impossible de vérifier : {res.status_code}", "warning")
-            update_status("⏳ En attente du pointage...", "#f59e0b")
+            ajouter_log(f" Impossible de vérifier : {res.status_code}", "warning")
+            update_status(" En attente du pointage...", "#f59e0b")
             return
 
         data = res.json().get("data", [])
         if not data:
-            ajouter_log("ℹ️ Aucune journée active — en attente du pointage", "info")
-            update_status("⏳ En attente du pointage...", "#f59e0b")
+            ajouter_log(" Aucune journée active — en attente du pointage", "info")
+            update_status(" En attente du pointage...", "#f59e0b")
             return
 
         journee     = data[0]
@@ -261,20 +266,20 @@ def verifier_journee_active():
                     pause_active = p
                     break
 
-        ajouter_log(f"✅ Journée active — {emp_nom} (ID: {emp_id})", "success")
+        ajouter_log(f"Journée active — {emp_nom} (ID: {emp_id})", "success")
 
         if pause_active:
             current_pause_id = pause_active.get("id")
             date_fin_str     = pause_active.get("dateFin")
-            ajouter_log(f"☕ Pause détectée — fin prévue : {date_fin_str}", "pause")
-            ajouter_log("☕ Reprise en mode PAUSE...", "pause")
+            ajouter_log(f" Pause détectée — fin prévue : {date_fin_str}", "pause")
+            ajouter_log(" Reprise en mode PAUSE...", "pause")
             threading.Thread(
                 target=charger_employe_et_demarrer,
                 args=(emp_id, journee_id, True),  # True = en_pause
                 daemon=True
             ).start()
         else:
-            ajouter_log("▶️ Reprise en mode ACTIF...", "success")
+            ajouter_log(" Reprise en mode ACTIF...", "success")
             threading.Thread(
                 target=charger_employe_et_demarrer,
                 args=(emp_id, journee_id, False),
@@ -365,6 +370,8 @@ def on_demarrer(data):
     ajouter_log(f"▶️ Signal DÉMARRAGE — emp: {emp_id} journée: {j_id}", "success")
     threading.Thread(target=charger_employe_et_demarrer, args=(emp_id, j_id, False), daemon=True).start()
 
+
+
 @sio.on("arreter_agent")
 def on_arreter(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
@@ -375,11 +382,50 @@ def on_arreter(data):
         root.after(0, lambda: root.iconify())
     threading.Thread(target=arreter_surveillance, daemon=True).start()
 
-@sio.on("show_console")
-def on_show_console(_data):
-    if root:
-        root.after(0, lambda: (root.deiconify(), root.lift()))
 
+#gestion d'affichage de l'agent 
+@sio.on("show_console")
+def on_show_console(data):
+    emp_id = data.get("employeId") if isinstance(data, dict) else None
+    if emp_id and config.get("employeId") and not ids_egaux(emp_id, config.get("employeId")):
+        return
+    ajouter_log("🖥️ Fenêtre demandée depuis le web", "info")
+    if root:
+        def _afficher():
+            root.deiconify()
+            root.lift()
+            root.focus_force()
+        root.after(0, _afficher)
+
+@sio.on("fermer_agent")
+def on_fermer_agent(data):
+    emp_id = data.get("employeId") if isinstance(data, dict) else None
+    if emp_id and config.get("employeId") and not ids_egaux(emp_id, config.get("employeId")):
+        return
+ 
+    if agent_actif or en_pause:
+        ajouter_log("🚫 Fermeture web bloquée — pointez votre sortie", "error")
+        try:
+            sio.emit("fermeture_bloquee", {
+                "employeId": config.get("employeId"),
+                "raison"   : "Surveillance en cours — pointez votre sortie avant de fermer l'agent"
+            })
+        except Exception:
+            pass
+        if root:
+            def _lift():
+                root.deiconify()
+                root.lift()
+                root.focus_force()
+            root.after(0, _lift)
+        return
+ 
+    ajouter_log("🔴 Fermeture demandée depuis le web", "warning")
+    if root:
+        root.after(0, fermer_application)
+ 
+
+# gestion des pauses
 @sio.on("pause_debut")
 def on_pause_debut(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
@@ -397,13 +443,14 @@ def on_pause_fin(data):
     emp_id = data.get("employeId") if isinstance(data, dict) else None
     if emp_id and not ids_egaux(emp_id, config.get("employeId")):
         return
-    if not en_pause:
-        ajouter_log("⚠️ pause_fin ignoré — pas en pause", "warning")
-        return
-    current_pause_id = None
-    ajouter_log("▶️ Reprise surveillance — Retour pause", "success")
-    threading.Thread(target=reprendre_surveillance, daemon=True).start()
 
+    if agent_actif:
+        ajouter_log("▶️ pause_fin reçu — surveillance déjà active", "info")
+        return
+
+    current_pause_id = None
+    ajouter_log("▶️ Reprise surveillance — Fin de pause", "success")
+    threading.Thread(target=reprendre_surveillance, daemon=True).start()
 # ─────────────────────────────────────────────────────────────
 #   CHARGER EMPLOYÉ
 # ─────────────────────────────────────────────────────────────

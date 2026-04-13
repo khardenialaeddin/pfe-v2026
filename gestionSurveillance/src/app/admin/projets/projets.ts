@@ -15,6 +15,7 @@ import { CongesService } from '../../Services/conges';
 import { Pause } from '../../Services2/pause';
 import { MessageService } from '../../Services2/message';
 import { Alertes } from '../../Services2/alertes';
+import { Settings } from '../../settings';
 
 
 @Component({
@@ -108,7 +109,10 @@ export class Projets {
   private alertSub!: Subscription;
   private subscriptions: Subscription[] = [];
 
-  constructor(private messageService: MessageService,
+  settings: any;
+
+  constructor(private settingsService: Settings,
+    private messageService: MessageService,
     private AlerteService: Alertes,
     private PauseService:Pause,
     private CongeService:CongesService,
@@ -143,6 +147,8 @@ export class Projets {
   toDashbord() { this.router.navigate(['/admin/dashboard']); }
 
   toNotifications() { this.router.navigate(['/admin/notifications']); }
+    toSettings()     {  this.router.navigate(['/admin/settings']);     }
+
 
  //////////////////log out/////////////////////////////////////////////////////////////// 
   logout() {
@@ -163,161 +169,157 @@ export class Projets {
    //////////////////ng On Init ///////////////////////////////////////////////////////////
     @ViewChild('notif') notification!: CustomNotification
   ngOnInit() {
+  this.isReady = true;
 
-    this.isReady = true;
+  const today = new Date();
+  const twoYearsLater = new Date(today);
+  twoYearsLater.setFullYear(twoYearsLater.getFullYear() + 2);
+  this.maxDate = twoYearsLater.toISOString().split('T')[0];
 
-     const today = new Date();
+  this._chargerDonnees();
 
-    const twoYearsLater = new Date(today);
-    twoYearsLater.setFullYear(twoYearsLater.getFullYear() + 2);
-    this.maxDate = twoYearsLater.toISOString().split('T')[0];
-    
-     this.ProjectsService.GetAll().subscribe((res) => {
-      this.projects = res.data;
+  this.settingsService.getSettings().subscribe({
+    next: (res: any) => {
+      const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+      this.settings = data || this.settings;
+      this.cdr.detectChanges();
+      this._enregistrerSocketListeners();
+    },
+    error: () => this._enregistrerSocketListeners()
+  });
 
-      
+  this.chargerDemandesEnAttente();
+  this.chargerDemandesPausesEnAttente();
+  this.chargerNotifications();
+}
 
-        // ✅ Total affectations
-        this.totalAffectations = this.projects.reduce((total, project) => {
-          return total + (project.affectations?.length || 0);
-        }, 0);
 
-        // ✅ Projets actifs vs clôturés
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
 
-        this.projetsActifs = this.projects.filter(p => {
-          if (!p.datelimite) return true;
-          return new Date(p.datelimite) >= today;
-        }).length;
+private _chargerDonnees() {
+  this.ProjectsService.GetAll().subscribe((res) => {
+    this.projects = res.data;
+    this.totalAffectations = this.projects.reduce(
+      (total, project) => total + (project.affectations?.length || 0), 0
+    );
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    this.projetsActifs   = this.projects.filter(p => !p.datelimite || new Date(p.datelimite) >= today).length;
+    this.projetsDepasses = this.projects.filter(p => p.datelimite  && new Date(p.datelimite) < today).length;
+  });
 
-        this.projetsDepasses = this.projects.filter(p => {
-          if (!p.datelimite) return false;
-          return new Date(p.datelimite) < today;
-        }).length;
+  this.EmployeService.GetAll().subscribe({
+    next: (res) => { this.employes = res.data; },
+    error: () => { this.employes = []; }
+  });
+
+  this.RapportService.getAllLignesRapports().subscribe({
+    next: (res: any) => {
+      this.rapportsTotal    = res.meta?.pagination?.total ?? res.data?.length ?? 0;
+      this.rapportsParProjet = {};
+      this.heuresParProjet   = {};
+      (res.data ?? []).forEach((ligne: any) => {
+        const projetId = ligne.projet?.id;
+        if (!projetId) return;
+        this.rapportsParProjet[projetId] = (this.rapportsParProjet[projetId] ?? 0) + 1;
+        this.heuresParProjet[projetId]   = (this.heuresParProjet[projetId]   ?? 0) + (ligne.heuresTravaille ?? 0);
       });
-
-      this.EmployeService.GetAll().subscribe({
-  next: (res) => {
-    this.employes = res.data;
-    // ✅ Log temporaire — vérifie la structure
-    console.log('Employes:', this.employes);
-  },
-  error: (err) => {
-    console.error('Error loading employes:', err);
-    this.employes = [];
-  }
-});
-
-// ✅ Rapports et heures par projet
-this.RapportService.getAllLignesRapports().subscribe({
-  next: (res: any) => {
-    this.rapportsTotal = res.meta?.pagination?.total ?? res.data?.length ?? 0;
-
-    // ✅ Grouper par projet
-    this.rapportsParProjet = {};
-    this.heuresParProjet   = {};
-
-    (res.data ?? []).forEach((ligne: any) => {
-      const projetId = ligne.projet?.id;
-      if (!projetId) return;
-
-      this.rapportsParProjet[projetId] = (this.rapportsParProjet[projetId] ?? 0) + 1;
-      this.heuresParProjet[projetId]   = (this.heuresParProjet[projetId]   ?? 0) + (ligne.heuresTravaille ?? 0);
-    });
-  },
-  error: (err) => console.error('❌ Erreur rapports total:', err)
-});
+    },
+    error: (err) => console.error('❌ Erreur rapports total:', err)
+  });
+}
 
 
-this.alertSub = this.socketService.onNouvelleAlerte().subscribe((data) => {
+private _enregistrerSocketListeners() {
+
+  // ── Alertes surveillance ──────────────────────────────
+  this.subscriptions.push(
+    this.socketService.onNouvelleAlerte().subscribe((data) => {
       this.ngZone.run(() => {
-        this.playNotificationSound();
-        
-        const titre = data.type === 'inactivite_souris' ? 'Inactivité Détectée' : 'Alerte Similarité';
+        this.alertesNonLuesCount++;
+        if (this.settings?.NotifAlerte !== false) {
+          this.playNotificationSound();
+          const titre = data.type === 'inactivite_souris'
+            ? 'Inactivité Détectée' : 'Alerte Similarité';
+          this.notification?.show(titre, `L'employé ${data.employeNom} : ${data.message}`);
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-        if (this.notification) {
-          this.notification.show(
-            titre,
-            `L'employé ${data.employeNom} : ${data.message}`
+   // Nouveaux messages
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_message').subscribe((data) => {
+      this.ngZone.run(() => {
+        this.messagesNonLuesCount++;
+        if (this.settings?.notifMessages !== false) {
+          this.playNotificationSound();
+          this.flashTitle(`Nouveau message de ${data.employeNom}`);
+          this.notification?.show(
+            'Nouveau Message reçu',
+            `De ${data.employeNom} : "${data.sujet}"`
           );
         }
         this.cdr.detectChanges();
       });
-    });
+    })
+  );
 
-     this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
-        this.ngZone.run(() => {
-          const nouveauConge = {
-            ...data,
-            employe: {
-              nomComplet: data.employeNom,
-              id: data.employeId,
-              matricule: data.matricule,
-            },
-            statut: 'En attente',
-            dateDemande: new Date().toISOString(),
-            type: data.type,
-            dateDebut: data.dateDebut,
-            dateFin: data.dateFin,
-            raison: data.raison,
-            documentId: data.documentId,
-          };
-           this.playNotificationSound();
+  // ── Nouvelle demande de congé ─────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_demande_conge').subscribe((data) => {
+      this.ngZone.run(() => {
+        this.demandesCongesEnAttente++;
+        if (this.settings?.notifConge !== false) {
+          this.playNotificationSound();
           this.flashTitle('Nouvelle demande de congé !');
-
-          if (this.notification) {
-            this.notification.show('Nouvelle demande Congé !', `L'employé ${data.employeNom} a envoyé une demande.`);
-          }
-           this.demandesCongesEnAttente++;
-          this.cdr.detectChanges();
-        });
+          this.notification?.show(
+            'Nouvelle demande Congé !',
+            `L'employé ${data.employeNom} a envoyé une demande.`
+          );
+        }
+        this.cdr.detectChanges();
       });
+    })
+  );
 
-        this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
-          this.ngZone.run(() => {
-             this.playNotificationSound();
+  // ── Nouvelle demande de pause ─────────────────────────
+  this.subscriptions.push(
+    this.socketService.listenToNotifications('nouvelle_demande_pause').subscribe((data) => {
+      this.ngZone.run(() => {
+        this.demandesPausesEnAttente++;
+        if (this.settings?.notifPause !== false) {
+          this.playNotificationSound();
           this.flashTitle('Nouvelle demande de pause !');
-            if (this.notification) {
-              this.notification.show(
-                'Nouvelle demande de pause !',
-                `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
-              );
-            }
-            // ✅ Incrémenter le badge
-            this.demandesPausesEnAttente++;
-            this.cdr.detectChanges();
-          });
-        });
+          this.notification?.show(
+            'Nouvelle demande de pause !',
+            `${data.employeNom} demande une pause de ${data.duree} min — "${data.typePause}"`
+          );
+        }
+        this.cdr.detectChanges();
+      });
+    })
+  );
 
-         /////////////// Nettoyage des pauses au pointage sortie — avec ngZone + recalcul badge ////////////////
-      const subNettoyage = this.socketService.onNettoyagePauses().subscribe((data) => {
-      this.ngZone.run(() => {                         
+  // ── Nettoyage pauses à la sortie ──────────────────────
+  this.subscriptions.push(
+    this.socketService.onNettoyagePauses().subscribe((data) => {
+      this.ngZone.run(() => {
         const idSortie  = data.employeId;
         const journeeId = data.journeeId;
-        console.log(`🧹 Nettoyage des pauses pour l'employé : ${idSortie}`);
-
         const appartientEmploye = (pause: any) =>
           (journeeId ? pause.journee?.id === journeeId : false) ||
           Number(pause.journee?.employe?.id) === Number(idSortie) ||
           pause.journee?.employe?.documentId === idSortie;
-
         this.pausesEnAttente = this.pausesEnAttente.filter(p => !appartientEmploye(p));
         this.toutesLesPauses = this.toutesLesPauses.filter(p => !appartientEmploye(p));
-
-        // ✅ Recalculer le badge
         this.demandesPausesEnAttente = this.pausesEnAttente.length;
-
-        this.cdr.detectChanges(); 
+        this.cdr.detectChanges();
       });
-    });
-  this.subscriptions.push(subNettoyage);
+    })
+  );
+}
 
-
-        this.chargerDemandesEnAttente();
-        this.chargerDemandesPausesEnAttente();
-        this.chargerNotifications();
-  }
 
 
 
@@ -402,8 +404,9 @@ formatDeadline(dateStr: string): string {
 }
 
 ngOnDestroy() {
-    if (this.alertSub) this.alertSub.unsubscribe();
-  }
+  this.subscriptions.forEach(s => s.unsubscribe());
+  if (this.titleInterval) clearInterval(this.titleInterval);
+}
 
 // ─── Méthode ──────────────────────────────────────────────────────────────
   chargerDemandesPausesEnAttente() {
@@ -439,14 +442,9 @@ ngOnDestroy() {
 chargerDemandesEnAttente() {
   this.CongeService.getConges().subscribe({
     next: (res: any) => {
-      console.log('📊 Tous les congés:', res.data);
-      console.log('📊 Statuts:', res.data?.map((c: any) => c.statut));
-
       this.demandesCongesEnAttente = (res.data ?? []).filter(
-        (c: any) => c.statut === 'En attente'
+        (c: any) => c.statut?.toLowerCase().trim() === 'en attente'
       ).length;
-
-      console.log('📊 En attente:', this.demandesCongesEnAttente);
     },
     error: (err) => console.error('❌ Erreur compteur congés:', err)
   });
@@ -594,11 +592,11 @@ get filtresActifs(): boolean {
       );
 
       forkJoin(affectations$).subscribe({
-        next: () => {
-          this.isLoading = false;
-          this.ngOnInit();
-          this.onClose();
-        },
+      next: () => {
+        this.isLoading = false;
+        this._chargerDonnees(); // ✅ au lieu de ngOnInit()
+        this.onClose();
+         },
         error: (err) => {
           this.isLoading = false;
           this.messageError = `Projet créé, mais l'affectation a échoué : ${err?.error?.message ?? 'erreur inconnue'}.`;
@@ -725,7 +723,7 @@ confirmDelete() {
   ).subscribe({
     next: () => {
       console.log('✅ Projet supprimé avec succès');
-      this.ngOnInit();
+      this._chargerDonnees();
       this.cancelDelete();
     },
     error: (err) => {
@@ -955,7 +953,7 @@ updateProject(): void {
             })
           ).subscribe({
             next: () => {
-              this.ngOnInit();
+              this._chargerDonnees(); 
               this.closeEditDialog();
               console.log('Projet et affectations mis à jour avec succès');
             },

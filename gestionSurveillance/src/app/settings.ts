@@ -10,17 +10,21 @@ export class Settings {
 
   constructor(private http: HttpClient) {}
 
+
   private httpOptions = {
     headers: new HttpHeaders({ 'Content-Type': 'application/json' })
   };
 
-
   getSettings() {
-    return this.http.get(this.baseUrl);
+    return this.http.get(`${this.baseUrl}?populate=*`);
   }
-  
-  updateSettings(settings: any) {
-    return this.http.put(this.baseUrl, settings, this.httpOptions);
+
+  updateSettings(documentId: string, payload: any) {
+    return this.http.put(
+      `${this.baseUrl}/${documentId}`,
+      { data: payload },
+      this.httpOptions
+    );
   }
   
 }

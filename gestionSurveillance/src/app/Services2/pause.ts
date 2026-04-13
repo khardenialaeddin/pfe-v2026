@@ -25,6 +25,7 @@ getPauses(): Observable<any> {
     + `&populate[journee][populate][employe][populate][compte][fields][0]=id`
     + `&populate[journee][fields][0]=dateFin`
     + `&populate[journee][fields][1]=id`
+    + `&populate[journee][fields][2]=dateDebut`
     + `&pagination[pageSize]=1000`
     + `&sort=createdAt:desc`
   );

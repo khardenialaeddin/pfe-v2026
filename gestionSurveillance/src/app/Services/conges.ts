@@ -18,9 +18,11 @@ export class CongesService {
   constructor(private http: HttpClient) {}
 
 
-  getConges() {
-    return this.http.get ('http://localhost:1337/api/conges?populate=*');
-  }
+ getConges() {
+  return this.http.get(
+    'http://localhost:1337/api/conges?populate=*&pagination[limit]=100&sort=createdAt:desc'
+  );
+}
 
   getCongesByEmploye(idemploye: any) {
     return this.http.get(`http://localhost:1337/api/conges?populate=*&filters[employe][id][$eq]=${idemploye}`);
