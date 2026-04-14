@@ -1,13 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { EmployeService } from './employe';  // ✅ Correction ici
 
-import { Employe } from './employe';
-
-describe('Employe', () => {
-  let service: Employe;
+describe('EmployeService', () => {
+  let service: EmployeService;  // ✅ Correction ici
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(Employe);
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule]  // ✅ Ajout ici
+    });
+    service = TestBed.inject(EmployeService);  // ✅ Correction ici
   });
 
   it('should be created', () => {

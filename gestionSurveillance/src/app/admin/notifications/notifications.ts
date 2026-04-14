@@ -270,7 +270,7 @@ export class Notifications {
  
   // ─── Charger la liste des employés ────────────────────────────────────────
   chargerEmployes(): void {
-    this.employeService.GetAll().subscribe({
+    this.employeService.getAll().subscribe({
       next: (res: any) => { this.employes = res.data ?? []; },
       error: (err) => console.error('❌ Employes:', err)
     });

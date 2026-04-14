@@ -143,7 +143,7 @@ export class Conges implements OnInit, OnDestroy {
     }
   });
 
-  this.employeService.GetAll().subscribe({
+  this.employeService.getAll().subscribe({
     next: (res) => { this.employes = res.data; },
     error: (err) => console.error('❌ Employés:', err)
   });

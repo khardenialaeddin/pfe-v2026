@@ -207,7 +207,7 @@ private _chargerDonnees() {
     this.projetsDepasses = this.projects.filter(p => p.datelimite  && new Date(p.datelimite) < today).length;
   });
 
-  this.EmployeService.GetAll().subscribe({
+  this.EmployeService.getAll().subscribe({
     next: (res) => { this.employes = res.data; },
     error: () => { this.employes = []; }
   });
