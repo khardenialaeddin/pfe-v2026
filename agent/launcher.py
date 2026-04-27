@@ -15,6 +15,7 @@ import sys
 import signal
 import time
 import socket
+import shutil
 
 def get_agent_path():
     if getattr(sys, 'frozen', False):
@@ -66,6 +67,34 @@ def _autre_launcher_actif(port):
 
 agent_process = None
 
+def agent_est_actif():
+    """Détecte si l'agent tourne déjà, même si le launcher a été relancé."""
+    global agent_process
+
+    if agent_process and agent_process.poll() is None:
+        return True
+
+    if sys.platform == "win32":
+        agent_path = get_agent_path()
+        agent_name = os.path.basename(agent_path) if agent_path else "IOWatch-Agent.exe"
+        tasklist = shutil.which("tasklist")
+        if not tasklist:
+            return False
+        try:
+            result = subprocess.run(
+                [tasklist, "/FI", f"IMAGENAME eq {agent_name}"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                creationflags=subprocess.CREATE_NO_WINDOW
+            )
+            output = (result.stdout or "").lower()
+            return agent_name.lower() in output
+        except Exception:
+            return False
+
+    return False
+
 class Handler(BaseHTTPRequestHandler):
 
     def _cors(self):
@@ -91,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # ── /lancer ──────────────────────────────────────────
         elif self.path == "/lancer":
-            if agent_process and agent_process.poll() is None:
+            if agent_est_actif():
                 self.wfile.write(b'{"status":"already_running"}')
                 return
 

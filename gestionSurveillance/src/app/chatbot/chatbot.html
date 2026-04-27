@@ -1,12 +1,11 @@
-<!-- ── Bouton flottant ──────────────────────────────────────────────────── -->
-<button class="chat-toggle-btn" (click)="toggleChat()" *ngIf="!isOpen">
+<!-- Bouton flottant -->
+<button class="chat-toggle-btn" type="button" (click)="toggleChat(); $event.stopPropagation()" *ngIf="!isOpen">
   <i class="bi bi-robot"></i>
 </button>
 
-<!-- ── Fenêtre chatbot ───────────────────────────────────────────────────── -->
-<div class="chat-window" [class.open]="isOpen" [class.minimized]="isMinimized">
+<!-- Fenetre chatbot -->
+<div class="chat-window" [class.open]="isOpen" [class.minimized]="isMinimized" (click)="$event.stopPropagation()">
 
-  <!-- Header -->
   <div class="chat-header">
     <div class="chat-header-left">
       <div class="chat-avatar-wrap">
@@ -21,16 +20,15 @@
       </div>
     </div>
     <div class="chat-header-actions">
-      <button class="icon-btn" (click)="minimize()" title="Réduire">
+      <button class="icon-btn" type="button" (click)="minimize()" title="Reduire">
         <i class="bi bi-dash-lg"></i>
       </button>
-      <button class="icon-btn" (click)="close()" title="Fermer">
+      <button class="icon-btn" type="button" (click)="close()" title="Fermer">
         <i class="bi bi-x-lg"></i>
       </button>
     </div>
   </div>
 
-  <!-- Messages -->
   <div class="chat-messages" #messagesContainer>
     <div
       *ngFor="let msg of messages"
@@ -54,6 +52,7 @@
         <div class="action-buttons" *ngIf="msg.buttons && msg.buttons.length > 0">
           <button
             class="action-btn"
+            type="button"
             *ngFor="let btn of msg.buttons"
             [class.btn-primary-action]="btn.style === 'primary'"
             [class.btn-success-action]="btn.style === 'success'"
@@ -65,7 +64,6 @@
       </div>
     </div>
 
-    <!-- Indicateur de frappe -->
     <div class="message-wrapper bot-wrapper" *ngIf="isTyping">
       <div class="bot-avatar-sm"><i class="bi bi-robot"></i></div>
       <div class="message-content">
@@ -78,7 +76,6 @@
     </div>
   </div>
 
-  <!-- Zone de saisie -->
   <div class="chat-input-area">
     <div class="chat-input-wrapper">
       <input
@@ -87,7 +84,7 @@
         placeholder="Posez votre question..."
         [(ngModel)]="userInput"
         (keydown)="onEnter($event)"/>
-      <button class="send-btn" (click)="sendMessage()" [disabled]="!userInput.trim()">
+      <button class="send-btn" type="button" (click)="sendMessage()" [disabled]="!userInput.trim()">
         <i class="bi bi-send-fill"></i>
       </button>
     </div>

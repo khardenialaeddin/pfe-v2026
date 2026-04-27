@@ -86,6 +86,7 @@ export class Projets {
   // ─── Sidebar state ──────────────────────────────────────────────────────
    sidebarCollapsed: boolean = this.getSidebarState();
     isReady = false;
+    isDarkMode = false;
 
 // ─── Modal rapports projet ────────────────────────────────────────────────
   displayRapportsModal: boolean = false;
@@ -170,6 +171,7 @@ export class Projets {
     @ViewChild('notif') notification!: CustomNotification
   ngOnInit() {
   this.isReady = true;
+  this.loadThemePreference();
 
   const today = new Date();
   const twoYearsLater = new Date(today);
@@ -207,7 +209,7 @@ private _chargerDonnees() {
     this.projetsDepasses = this.projects.filter(p => p.datelimite  && new Date(p.datelimite) < today).length;
   });
 
-  this.EmployeService.getAll().subscribe({
+  this.EmployeService.GetAll().subscribe({
     next: (res) => { this.employes = res.data; },
     error: () => { this.employes = []; }
   });
@@ -329,6 +331,21 @@ private _enregistrerSocketListeners() {
 toggleSidebar() {
   this.sidebarCollapsed = !this.sidebarCollapsed;
   localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
+}
+
+toggleTheme() {
+  this.isDarkMode = !this.isDarkMode;
+  this.saveThemePreference();
+}
+
+private loadThemePreference() {
+  if (!isPlatformBrowser(this.platformId)) return;
+  this.isDarkMode = localStorage.getItem('admin_theme') === 'dark';
+}
+
+private saveThemePreference() {
+  if (!isPlatformBrowser(this.platformId)) return;
+  localStorage.setItem('admin_theme', this.isDarkMode ? 'dark' : 'light');
 }
 
   private flashTitle(message: string) {

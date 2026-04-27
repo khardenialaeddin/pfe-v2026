@@ -1,0 +1,191 @@
+<div class="install-page">
+  <header class="install-header">
+    <div class="brand">
+      <div class="brand-logo"><i class="bi bi-eye-fill"></i></div>
+      <div class="brand-titles">
+        <span class="brand-main">IOWATCH</span>
+        <span class="brand-sub">Espace Employe</span>
+      </div>
+    </div>
+
+    <button class="logout-btn" type="button" (click)="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      <span>Deconnexion</span>
+    </button>
+  </header>
+
+  <main class="install-shell">
+    <section class="hero-card">
+      <div class="hero-copy">
+        <span class="hero-badge"><i class="bi bi-shield-check"></i> Configuration requise</span>
+
+        <h1>
+          <span class="gradient-text">Activez votre</span>
+          <span class="gradient-text">Agent IOWATCH</span>
+          <span class="title-soft">en 3 etapes simples</span>
+        </h1>
+
+        <p class="hero-text">
+          Votre installation est presque prete. En quelques minutes, vous pourrez acceder
+          directement a votre espace sans repasser par cette page.
+        </p>
+
+        <div class="install-demo-strip">
+          <div class="install-demo-head">
+            <span class="install-demo-badge">Demo rapide</span>
+            <strong>Parcours conseille pour l'employe</strong>
+          </div>
+
+          <div class="install-demo-steps">
+            <div
+              class="install-demo-step"
+              *ngFor="let card of demoCards; let i = index"
+              [class.active]="i === 0">
+              <div class="install-demo-step-icon">
+                <i class="bi"
+                   [class.bi-download]="card.state === 'download'"
+                   [class.bi-play-circle]="card.state === 'setup'"
+                   [class.bi-shield-check]="card.state === 'security'"
+                   [class.bi-patch-check]="card.state === 'verify'"></i>
+              </div>
+              <div class="install-demo-step-copy">
+                <span class="install-demo-step-title">{{ card.badge }}</span>
+                <small>{{ card.action }}</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="install-demo-progress">
+            <div class="install-demo-progress-bar"></div>
+          </div>
+        </div>
+
+        <div class="status-box" [class.status-ok]="installationDetectee">
+          <i class="bi" [class.bi-patch-check-fill]="installationDetectee" [class.bi-pc-display-horizontal]="!installationDetectee"></i>
+          <div class="status-content">
+            <strong>{{ installationDetectee ? 'Agent detecte et actif' : "Pret pour l'installation" }}</strong>
+            <span>
+              {{ installationDetectee
+                ? "Excellent, vous pouvez acceder directement a l'espace employe."
+                : '3 etapes rapides : Telecharger, Installer puis Verifier.' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-icon"><i class="bi bi-hourglass-split"></i></div>
+            <span class="metric-label">Duree</span>
+            <strong>3 minutes</strong>
+            <small>process rapide et fluide</small>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-icon"><i class="bi bi-windows"></i></div>
+            <span class="metric-label">Plateforme</span>
+            <strong>Windows 10+</strong>
+            <small>setup optimise</small>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-icon"><i class="bi bi-chat-dots"></i></div>
+            <span class="metric-label">Support</span>
+            <strong>Chatbot 24/7</strong>
+            <small>aide en temps reel</small>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <button class="primary-btn" type="button" (click)="telechargerAgent()">
+            <i class="bi bi-cloud-download"></i>
+            <span>Demarrer l'installation</span>
+          </button>
+
+          <button class="secondary-btn" type="button" (click)="verifierInstallation()" [disabled]="verificationEnCours">
+            <i class="bi bi-search"></i>
+            <span>{{ verificationEnCours ? 'Verification en cours...' : "Verifier l'installation" }}</span>
+          </button>
+
+          <button class="ghost-btn" type="button" *ngIf="installationDetectee" (click)="ouvrirEspaceEmploye()">
+            <i class="bi bi-box-arrow-in-right"></i>
+            <span>Acceder a mon espace</span>
+          </button>
+        </div>
+
+        <div class="info-note" *ngIf="telechargementLance && !installationDetectee">
+          <i class="bi bi-info-circle"></i>
+          <span>Le telechargement a ete lance. Executez le fichier puis revenez verifier l'installation.</span>
+        </div>
+
+        <div class="error-note" *ngIf="errorMessage">
+          <i class="bi bi-exclamation-triangle"></i>
+          <span>{{ errorMessage }}</span>
+        </div>
+      </div>
+
+      <div class="hero-preview">
+        <div class="preview-card">
+          <div class="preview-head">
+            <span class="preview-tag">Guide visuel</span>
+            <strong>Installation IOWATCH</strong>
+          </div>
+
+          <div class="preview-demo">
+            <div class="demo-pill active">
+              <span class="demo-pill-index">1</span>
+              <span>Telecharger</span>
+            </div>
+            <div class="demo-pill">
+              <span class="demo-pill-index">2</span>
+              <span>Installer</span>
+            </div>
+            <div class="demo-pill">
+              <span class="demo-pill-index">3</span>
+              <span>Verifier</span>
+            </div>
+          </div>
+
+          <div class="preview-stage">
+            <div class="preview-orb orb-left"></div>
+            <div class="preview-orb orb-right"></div>
+
+            <div class="preview-window">
+              <div class="preview-window-top">
+                <span></span><span></span><span></span>
+              </div>
+
+              <div class="preview-window-body">
+                <div class="preview-app-icon"><i class="bi bi-eye-fill"></i></div>
+                <div class="preview-app-copy">
+                  <strong>IOWATCH Agent</strong>
+                  <small>Connexion du poste de travail</small>
+                </div>
+                <div class="preview-progress">
+                  <div class="preview-progress-bar"></div>
+                </div>
+                <div class="preview-progress-meta">
+                  <span>Preparation du poste</span>
+                  <span>72%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-checklist">
+            <div class="check-item"><i class="bi bi-check2-circle"></i> Telecharger le setup</div>
+            <div class="check-item"><i class="bi bi-check2-circle"></i> Lancer l'assistant</div>
+            <div class="check-item"><i class="bi bi-check2-circle"></i> Autoriser Windows</div>
+            <div class="check-item"><i class="bi bi-check2-circle"></i> Revenir verifier</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <app-chatbot
+    agentName="Assistant d'installation"
+    agentStatus="En ligne"
+    mode="installation">
+  </app-chatbot>
+</div>

@@ -620,6 +620,7 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     departement: Schema.Attribute.String;
     journees: Schema.Attribute.Relation<'oneToMany', 'api::journee.journee'>;
+    latitude: Schema.Attribute.Decimal;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localisation: Schema.Attribute.String;
     localizations: Schema.Attribute.Relation<
@@ -627,6 +628,7 @@ export interface ApiEmployeEmploye extends Struct.CollectionTypeSchema {
       'api::employe.employe'
     > &
       Schema.Attribute.Private;
+    longitude: Schema.Attribute.Decimal;
     matricule: Schema.Attribute.String & Schema.Attribute.Unique;
     nomComplet: Schema.Attribute.String;
     phone: Schema.Attribute.String;

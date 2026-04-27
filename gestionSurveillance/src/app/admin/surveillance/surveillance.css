@@ -1,0 +1,38 @@
+.simple-admin-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #f2f5f9;
+}
+
+.simple-admin-card {
+  width: min(480px, calc(100% - 32px));
+  padding: 32px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #dbe3f2;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.simple-admin-shell.dark-mode {
+  background: linear-gradient(180deg, #0b1220 0%, #111827 100%);
+}
+
+.simple-admin-shell.dark-mode .simple-admin-card,
+.simple-admin-shell.dark-mode .theme-toggle-btn {
+  background: #111827;
+  color: #e5eefc;
+  border-color: rgba(148, 163, 184, 0.18);
+}

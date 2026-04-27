@@ -49,6 +49,7 @@ export class Conges implements OnInit, OnDestroy {
 
   sidebarCollapsed: boolean = this.getSidebarState();
   isReady = false;
+  isDarkMode = false;
 
   alertesNonLuesCount: number = 0;
   messagesNonLuesCount: number = 0;
@@ -110,6 +111,21 @@ export class Conges implements OnInit, OnDestroy {
   localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
 }
 
+  toggleTheme() {
+    this.isDarkMode = !this.isDarkMode;
+    this.saveThemePreference();
+  }
+
+  private loadThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.isDarkMode = localStorage.getItem('admin_theme') === 'dark';
+  }
+
+  private saveThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.setItem('admin_theme', this.isDarkMode ? 'dark' : 'light');
+  }
+
   
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
  
@@ -117,6 +133,7 @@ export class Conges implements OnInit, OnDestroy {
   ngOnInit() {
   this.isReady = true;
   if (!isPlatformBrowser(this.platformId)) return;
+  this.loadThemePreference();
 
   const userData = localStorage.getItem('user');
   this.user = userData ? JSON.parse(userData) : null;
@@ -143,7 +160,7 @@ export class Conges implements OnInit, OnDestroy {
     }
   });
 
-  this.employeService.getAll().subscribe({
+  this.employeService.GetAll().subscribe({
     next: (res) => { this.employes = res.data; },
     error: (err) => console.error('❌ Employés:', err)
   });

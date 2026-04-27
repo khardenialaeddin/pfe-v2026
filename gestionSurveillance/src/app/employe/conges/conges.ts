@@ -2,13 +2,13 @@ import { CommonModule, formatDate, isPlatformBrowser } from '@angular/common';
 import { HttpClientModule } from '@angular/common/http';
 import { Component, Inject, OnInit, PLATFORM_ID } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Chatbot } from '../../chatbot/chatbot';
 import { Router } from '@angular/router';
 import { EmployeService } from '../../Services/employe';
 import { CongesService } from '../../Services/conges';
 import { switchMap } from 'rxjs/internal/operators/switchMap';
 import { map, of } from 'rxjs';
 import { SocketService } from '../../Services2/socket-service';
-import { Chatbot } from '../../chatbot/chatbot';
 import { Journee } from '../../Services2/journee';
 import { Pause } from '../../Services2/pause';
 import { MessageService } from '../../Services2/message';
@@ -115,6 +115,7 @@ export class CongesEmp implements OnInit {
   executerLogout() {
     localStorage.removeItem('user');
     localStorage.removeItem('jwt');
+    localStorage.removeItem('employe_theme');
     this.router.navigate(['/login']);
   }
 
@@ -122,7 +123,6 @@ export class CongesEmp implements OnInit {
 
   ngOnInit() {
     if (!isPlatformBrowser(this.platformId)) return;
-
     const raw = localStorage.getItem('user');
     this.user = raw ? JSON.parse(raw) : null;
     if (!this.user) { this.router.navigate(['/login']); return; }

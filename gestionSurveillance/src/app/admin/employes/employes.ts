@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { EmployeService } from '../../Services/employe';
 import { CardEmp } from '../../shared/components/card-emp/card-emp';
 import { catchError, switchMap } from 'rxjs/operators';
-import { of, Subscription } from 'rxjs';
+import { EMPTY, forkJoin, of, Subscription } from 'rxjs';
 import { MailService } from '../../mail-service';
 import { Employe } from '../../Models/Employe';
 import { Affectation } from '../../Services/affectation';
@@ -78,6 +78,7 @@ export class Employes {
 
   sidebarCollapsed: boolean = this.getSidebarState();
   isReady = false;
+  isDarkMode = false;
 
   alertesNonLuesCount: number = 0;
   messagesNonLuesCount: number = 0;
@@ -85,6 +86,13 @@ export class Employes {
   alertes: any[] = [];
 
   settings: any;
+  chatOpen: boolean = false;
+  chatEmployeId: number | null = null;
+  chatEmployeNom: string = '';
+  chatMessages: any[] = [];
+  chatNewMessage: string = '';
+  chatLoading: boolean = false;
+  chatSending: boolean = false;
 
 
   constructor(
@@ -139,11 +147,27 @@ export class Employes {
     localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
   }
 
+  toggleTheme() {
+    this.isDarkMode = !this.isDarkMode;
+    this.saveThemePreference();
+  }
+
+  private loadThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.isDarkMode = localStorage.getItem('admin_theme') === 'dark';
+  }
+
+  private saveThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.setItem('admin_theme', this.isDarkMode ? 'dark' : 'light');
+  }
+
   @ViewChild('notif') notification!: CustomNotification;
 
   ngOnInit() {
     this.isReady = true;
     if (!isPlatformBrowser(this.platformId)) return;
+    this.loadThemePreference();
 
     const userData = localStorage.getItem('user');
     this.user = userData ? JSON.parse(userData) : null;
@@ -184,13 +208,47 @@ export class Employes {
     this.subscriptions.push(
       this.socketService.listenToNotifications('nouvelle_message').subscribe((data: any) => {
         this.ngZone.run(() => {
+          const senderName = data?.employeNom ?? data?.expediteurNom ?? 'Employé';
           this.messagesNonLuesCount++;
+
+          const chatConcerne =
+            this.chatOpen &&
+            this.chatEmployeId !== null &&
+            (
+              Number(data?.expediteurId) === Number(this.chatEmployeId) ||
+              (
+                Number(data?.expediteurId) === Number(this.user?.id) &&
+                Number(data?.destinataireId) === Number(this.chatEmployeId)
+              )
+            );
+
+          if (chatConcerne) {
+            const dejaPresent = data?.destinataireMessageId &&
+              this.chatMessages.some((m: any) => m.id === data.destinataireMessageId);
+
+            if (!dejaPresent && Number(data?.expediteurId) !== Number(this.user?.id)) {
+              this.chatMessages.push({
+                contenu  : data?.contenu ?? '',
+                sent     : false,
+                estLu    : false,
+                createdAt: new Date().toISOString(),
+                id       : data?.destinataireMessageId ?? Date.now()
+              });
+
+              if (data?.destinataireMessageId) {
+                this.messageService.setLu(data.destinataireMessageId).subscribe();
+              }
+
+              this.scrollChatToBottom();
+            }
+          }
+
           if (this.settings?.notifMessages !== false) {
             this.playNotificationSound();
-            this.flashTitle(`Nouveau message de ${data.employeNom}`);
+            this.flashTitle(`Nouveau message de ${senderName}`);
             this.notification?.show(
               'Nouveau Message reçu',
-              `De ${data.employeNom} : "${data.sujet}"`
+              `De ${senderName} : "${data.sujet}"`
             );
           }
           this.cdr.detectChanges();
@@ -340,7 +398,7 @@ export class Employes {
 
   // ✅ FIX: GetAll() → getAll() + type explicite sur le callback
   loadEmployes(): void {
-    this.employeService.getAll().subscribe((res: any) => {
+    this.employeService.GetAll().subscribe((res: any) => {
       this.allEmployes = res.data;
       this.employes = [...this.allEmployes];
       this.filterEmployes();
@@ -548,22 +606,23 @@ export class Employes {
 
       switchMap((employeRes: any) => {
         employeCreatedId = employeRes?.data?.id;
-        console.log('✅ Employé créé ID:', employeCreatedId);
+        console.log('Employe cree ID:', employeCreatedId);
 
         if (!employeCreatedId) {
-          console.warn('⚠️ ID employé manquant, solde ignoré');
-          return of(null);
+          throw new Error("Creation de l'employe echouee : identifiant manquant.");
         }
         return this.employeService.createSoldeInitial(employeCreatedId, soldeCongePayload);
       }),
 
       catchError((err: any) => {
-        console.error('❌ Erreur création:', err);
+        console.error('Erreur creation:', err);
         if (err.error?.error) {
-          console.error('Détail Strapi:', err.error.error.message);
-          this.message = err.error.error.message ?? "Erreur lors de la création.";
+          console.error('Detail Strapi:', err.error.error.message);
+          this.message = err.error.error.message ?? "Erreur lors de la creation.";
+        } else {
+          this.message = err?.message ?? "Erreur lors de la creation.";
         }
-        return of(null);
+        return EMPTY;
       })
 
     ).subscribe({
@@ -681,11 +740,161 @@ export class Employes {
     });
   }
 
+  ouvrirChatEmploye(emp: any): void {
+    this.chatEmployeId = Number(emp?.compte?.id ?? emp?.id ?? null);
+    this.chatEmployeNom = emp?.nomComplet ?? emp?.compte?.username ?? 'Employé';
+
+    if (!this.chatEmployeId) return;
+
+    this.chatOpen = true;
+    this.chargerConversationChat();
+  }
+
+  fermerChat(): void {
+    this.chatOpen = false;
+    this.chatEmployeId = null;
+    this.chatEmployeNom = '';
+    this.chatMessages = [];
+    this.chatNewMessage = '';
+    this.chatLoading = false;
+    this.chatSending = false;
+  }
+
+  chargerConversationChat(): void {
+    if (!this.chatEmployeId || !this.user?.id) return;
+    this.chatLoading = true;
+
+    const sent$ = this.messageService.getConversation(this.user.id, this.chatEmployeId);
+    const recv$ = this.messageService.getConversation(this.chatEmployeId, this.user.id);
+
+    forkJoin([sent$, recv$]).subscribe({
+      next: ([sentRes, recvRes]: any) => {
+        const sent = (sentRes.data ?? []).map((dm: any) => ({
+          contenu  : dm.message?.contenu ?? '',
+          sent     : true,
+          estLu    : dm.estLu ?? false,
+          createdAt: dm.createdAt,
+          id       : dm.documentId ?? dm.id
+        }));
+
+        const recv = (recvRes.data ?? []).map((dm: any) => ({
+          contenu  : dm.message?.contenu ?? '',
+          sent     : false,
+          estLu    : dm.estLu ?? false,
+          createdAt: dm.createdAt,
+          id       : dm.documentId ?? dm.id
+        }));
+
+        (recvRes.data ?? [])
+          .filter((dm: any) => !dm.estLu)
+          .forEach((dm: any) => this.messageService.setLu(dm.documentId ?? dm.id).subscribe());
+
+        this.chatMessages = [...sent, ...recv].sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        );
+
+        this.chatLoading = false;
+        this.scrollChatToBottom();
+        this.cdr.detectChanges();
+      },
+      error: () => { this.chatLoading = false; }
+    });
+  }
+
+  envoyerChatMessage(): void {
+    const contenu = this.chatNewMessage.trim();
+    if (!contenu || this.chatSending || !this.chatEmployeId) return;
+    this.chatSending = true;
+
+    const payload = {
+      sujet    : 'Chat',
+      contenu,
+      priorite : 'normale',
+      dateEnvoi: new Date().toISOString(),
+      expediteur: this.user?.id
+    };
+
+    this.messageService.createMessage(payload).subscribe({
+      next: (res: any) => {
+        const createdId = res.data.id;
+        this.messageService.createDestinataireMessage({
+          estLu       : false,
+          message     : createdId,
+          destinataire: this.chatEmployeId
+        }).subscribe({
+          next: (dmRes: any) => {
+            this.chatMessages.push({
+              contenu,
+              sent     : true,
+              estLu    : false,
+              createdAt: new Date().toISOString(),
+              id       : dmRes.data?.documentId ?? dmRes.data?.id
+            });
+
+            this.socketService.emitNotification('nouvelle_message', {
+              expediteurId         : this.user?.id,
+              destinataireId       : this.chatEmployeId,
+              destinataireMessageId: dmRes.data?.documentId ?? dmRes.data?.id,
+              contenu,
+              sujet                : 'Chat',
+              employeNom           : this.chatEmployeNom,
+              expediteurNom        : this.user?.username
+            });
+
+            this.chatNewMessage = '';
+            this.chatSending = false;
+            this.scrollChatToBottom();
+            this.cdr.detectChanges();
+          },
+          error: () => { this.chatSending = false; }
+        });
+      },
+      error: () => { this.chatSending = false; }
+    });
+  }
+
+  onChatKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      this.envoyerChatMessage();
+    }
+  }
+
+  scrollChatToBottom(): void {
+    setTimeout(() => {
+      document.getElementById('admin-employes-chat-end')?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  }
+
+  formatChatTime(dateStr: string): string {
+    if (!dateStr) return '--';
+    const d = new Date(dateStr);
+    return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  }
+
+  shouldShowChatDate(index: number): boolean {
+    if (index === 0) return true;
+    return new Date(this.chatMessages[index].createdAt).toDateString() !==
+           new Date(this.chatMessages[index - 1].createdAt).toDateString();
+  }
+
+  formatChatDate(dateStr: string): string {
+    const d = new Date(dateStr);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return "Aujourd'hui";
+    if (d.toDateString() === yesterday.toDateString()) return 'Hier';
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+
   handleEmployeeAction(action: string, emp: any) {
     switch (action) {
       case 'edit': this.onEditEmployee(emp); break;
       case 'calendar': this.onViewCalendar(emp); break;
+      case 'chat': this.ouvrirChatEmploye(emp); break;
       case 'delete': this.onDeleteEmployee(emp); break;
     }
   }
 }
+

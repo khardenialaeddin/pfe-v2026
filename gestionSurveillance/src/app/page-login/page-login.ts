@@ -3,10 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { LoginService } from '../Services/login';
+import { SocketService } from '../Services2/socket-service';
 
 @Component({
   selector: 'app-page-login',
-  imports: [CommonModule, FormsModule], // ✅ HttpClientModule retiré
+  imports: [CommonModule, FormsModule],
   templateUrl: './page-login.html',
   styleUrl: './page-login.css',
 })
@@ -15,7 +16,11 @@ export class PageLogin {
   password: string = '';
   errorMessage: string = '';
 
-  constructor(private loginService: LoginService, private router: Router) {}
+  constructor(
+    private loginService: LoginService,
+    private socketService: SocketService,
+    private router: Router
+  ) {}
 
   onSubmit() {
     this.loginService.login(this.email, this.password).subscribe({
@@ -27,14 +32,28 @@ export class PageLogin {
         if (role === 'admin') {
           this.router.navigate(['/admin/dashboard']);
         } else if (role === 'employe') {
-          this.router.navigate(['/employe/dashboard']);
+          this.redirigerEmployeSelonInstallation();
         } else {
-          this.errorMessage = `Rôle non reconnu : "${role}" (Vérifiez le champ 'fonction' dans Strapi)`;
+          this.errorMessage = `Role non reconnu : "${role}" (verifiez le champ 'fonction' dans Strapi)`;
         }
       },
       error: (err) => {
         console.log('Erreur Strapi :', err.error?.error?.message);
-        this.errorMessage = err.error?.error?.message || "Email ou mot de passe incorrect";
+        this.errorMessage = err.error?.error?.message || 'Email ou mot de passe incorrect';
+      }
+    });
+  }
+
+  private redirigerEmployeSelonInstallation(): void {
+    this.socketService.pingLauncher().subscribe({
+      next: () => {
+        localStorage.setItem('iowatch_agent_installe', 'true');
+        localStorage.removeItem('iowatch_agent_download_requested');
+        this.router.navigate(['/employe/dashboard']);
+      },
+      error: () => {
+        localStorage.removeItem('iowatch_agent_installe');
+        this.router.navigate(['/employe/installation-agent']);
       }
     });
   }

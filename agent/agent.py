@@ -363,9 +363,21 @@ def on_demarrer(data):
     if root:
         root.after(0, lambda: (root.deiconify(), root.lift()))
 
-    if agent_actif and ids_egaux(config.get("employeId"), emp_id):
-        ajouter_log("⚠️ Surveillance déjà active", "warning")
+    # Un même signal peut être renvoyé plusieurs fois par le serveur.
+    # Si l'agent surveille déjà ce même employé pour la même journée,
+    # on l'ignore silencieusement pour éviter le faux warning en boucle.
+    if (
+        agent_actif
+        and ids_egaux(config.get("employeId"), emp_id)
+        and ids_egaux(current_journee_id, j_id)
+    ):
         return
+
+    # Si l'employé est le même mais que la journée a changé, on repart
+    # sur un état propre avant de relancer la surveillance.
+    if agent_actif and ids_egaux(config.get("employeId"), emp_id):
+        ajouter_log("🔄 Nouvelle journée détectée — redémarrage surveillance", "info")
+        arreter_surveillance()
 
     ajouter_log(f"▶️ Signal DÉMARRAGE — emp: {emp_id} journée: {j_id}", "success")
     threading.Thread(target=charger_employe_et_demarrer, args=(emp_id, j_id, False), daemon=True).start()
@@ -492,6 +504,7 @@ def charger_employe_et_demarrer(emp_id, journee_id, demarrer_en_pause=False):
             "connecte"  : True,
             "installe"  : True,
             "actif"     : False,
+            "journeeId" : current_journee_id,
             "en_pause"  : demarrer_en_pause,
             "heure"     : datetime.now().strftime("%H:%M:%S")
         })
@@ -516,7 +529,6 @@ def demarrer_surveillance():
     global derniere_activite_time, alerte_inactivite_envoyee
 
     if agent_actif:
-        ajouter_log("⚠️ Surveillance déjà active", "warning")
         return
 
     agent_actif               = True
@@ -541,6 +553,7 @@ def demarrer_surveillance():
         "connecte"  : True,
         "installe"  : True,
         "actif"     : True,
+        "journeeId" : current_journee_id,
         "en_pause"  : False,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
@@ -577,6 +590,7 @@ def arreter_surveillance():
         "connecte"  : True,
         "installe"  : True,
         "actif"     : False,
+        "journeeId" : current_journee_id,
         "en_pause"  : False,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
@@ -606,6 +620,7 @@ def suspendre_surveillance():
         "connecte"  : True,
         "installe"  : True,
         "actif"     : False,
+        "journeeId" : current_journee_id,
         "en_pause"  : True,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
@@ -635,6 +650,7 @@ def suspendre_surveillance_silencieux():
         "connecte"  : True,
         "installe"  : True,
         "actif"     : False,
+        "journeeId" : current_journee_id,
         "en_pause"  : True,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })
@@ -671,6 +687,7 @@ def reprendre_surveillance():
         "connecte"  : True,
         "installe"  : True,
         "actif"     : True,
+        "journeeId" : current_journee_id,
         "en_pause"  : False,
         "heure"     : datetime.now().strftime("%H:%M:%S")
     })

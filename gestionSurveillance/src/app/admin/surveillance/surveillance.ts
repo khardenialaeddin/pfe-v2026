@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
 })
 export class Surveillance {
  user: any = {};
+ isDarkMode = false;
 
   constructor(private router: Router,@Inject(PLATFORM_ID) private platformId: Object
   
@@ -20,6 +21,7 @@ export class Surveillance {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
       this.user = userData ? JSON.parse(userData) : null;
+      this.loadThemePreference();
       if (!this.user) {
         this.router.navigate(['/login']);
       }
@@ -45,5 +47,20 @@ export class Surveillance {
       localStorage.removeItem('jwt');
       this.router.navigate(['/login']);
     }
+  }
+
+  toggleTheme() {
+    this.isDarkMode = !this.isDarkMode;
+    this.saveThemePreference();
+  }
+
+  private loadThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.isDarkMode = localStorage.getItem('admin_theme') === 'dark';
+  }
+
+  private saveThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.setItem('admin_theme', this.isDarkMode ? 'dark' : 'light');
   }
 }

@@ -91,6 +91,7 @@ export class Pointages {
   executerLogout() {
     localStorage.removeItem('user');
     localStorage.removeItem('jwt');
+    localStorage.removeItem('employe_theme');
     this.router.navigate(['/login']);
   }
 

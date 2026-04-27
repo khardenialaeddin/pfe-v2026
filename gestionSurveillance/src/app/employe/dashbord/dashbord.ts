@@ -9,26 +9,26 @@ import { MessageService } from '../../Services2/message';
 import { Chatbot } from '../../chatbot/chatbot';
 import { Journee } from '../../Services2/journee';
 import { Affectation } from '../../Services/affectation';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { finalize, forkJoin, of, switchMap, timeout } from 'rxjs';
 import { Rapport } from '../../Services2/rapport';
 import { Pause } from '../../Services2/pause';
 import { SocketService } from '../../Services2/socket-service';
 import { CustomNotification } from '../../custom-notification/custom-notification';
 import { NotifDrawer } from '../../notif-drawer/notif-drawer';
+import { HostListener } from '@angular/core';
 import { Settings } from '../../settings';
-
-
 
 registerLocaleData(localeFr, 'fr-FR');
 
 @Component({
   selector: 'app-dashbord',
-  imports: [CommonModule, RouterModule, FormsModule, Chatbot,CustomNotification,NotifDrawer],
+  imports: [CommonModule, RouterModule, FormsModule, Chatbot, CustomNotification, NotifDrawer],
   templateUrl: './dashbord.html',
   styleUrl: './dashbord.css',
 })
 export class DashbordEmp {
 
+  // ─── État général ──────────────────────────────────────────
   currentJournee: any = null;
   resetTimeout: any;
   workingTime: string = '00:00:00';
@@ -38,82 +38,110 @@ export class DashbordEmp {
   pauseInterval: any;
   employe: any;
   user: any;
-  settings: any;
+  today: Date = new Date();
 
+  // ─── Métriques ─────────────────────────────────────────────
   heuresSemaine: string = '0h';
   tauxPonctualite: number = -1;
   rapportsSemaine: number = 0;
   projetsActifs: number = 0;
 
-  description: any;
-  heures: any;
-
-  today: Date = new Date();
-
+  // ─── Contact admin (modal existant) ────────────────────────
   displayContactModal = false;
   sujet = '';
   priority = 'Moyenne';
   messageContent = '';
 
+  // ─── Toasts ────────────────────────────────────────────────
   arriveToast: boolean = false;
   sortirToast: boolean = false;
   pauseDemandeToast: boolean = false;
+  showLogoutToast = false;
+  logoutBlocked = false;
+  logoutMessage = '';
 
-  // ✅ AJOUT : toast pour retard de pause
+  // ─── Pause ─────────────────────────────────────────────────
   pauseEnRetard: boolean = false;
-
-  displayRapportModal = false;
-  projetsRapport: { projetId: string; description: string; heures: number; minutesStr: string }[] = [];
-  projetsDisponibles: any[] = [];
-  
-
-  projetsAfectes: any[] = [];
-  rapportsParProjet: { [projetId: string]: any[] } = {};
-
   displayPauseModal = false;
   raisonPause: string = '';
   dureePause: number = 0;
   autreRaisonTexte: string = '';
   soldePause: any = null;
-
   pauseEnCours: any = null;
   pauseEnCoursLoading: boolean = false;
   pauseRestant: any;
-
-  showLogoutToast = false;
-  logoutBlocked = false;
-  logoutMessage = '';
-
-  agentInstalle: boolean = false;
-  agentConnecte: boolean = false;
-  // Indique que l'agent est en mode surveillance active pour la session courante.
-  agentSessionActif: boolean = false;
- 
-  agentVerificationEnCours : boolean = false;
-  agentDernierPing         : Date | null = null;
-  agentPollingInterval     : any;
-
-  drawerOpen  : boolean = false;
-  unreadCount : number  = 0;
-
   retardDuree: number = 0;
   retardInterval: any;
 
+  // ─── Rapport ───────────────────────────────────────────────
+  displayRapportModal = false;
+  projetsRapport: { projetId: string; description: string; heures: number }[] = [];
+  projetsDisponibles: any[] = [];
 
+  // ─── Projets ───────────────────────────────────────────────
+  projetsAfectes: any[] = [];
+  rapportsParProjet: { [projetId: string]: any[] } = {};
 
-  agentLancementEnCours: boolean = false;  
+  // ─── Agent ─────────────────────────────────────────────────
+  agentInstalle: boolean = false;
+  agentConnecte: boolean = false;
+  agentSessionActif: boolean = false;
+  agentTelechargementDemande: boolean = false;
+  agentStatutMessage: string = "Installez et lancez l'agent pour autoriser le pointage.";
+  agentVerificationEnCours: boolean = false;
+  agentLancementEnCours: boolean = false;
   agentFermetureEnCours: boolean = false;
+  agentDernierPing: Date | null = null;
+  agentPollingInterval: any;
+  agentDemarrageJourneeId: number | null = null;
+  sortieSoumissionEnCours: boolean = false;
 
+  // ─── Notifications ─────────────────────────────────────────
+  drawerOpen: boolean = false;
+  unreadCount: number = 0;
 
-  constructor(private settingsService: Settings,
-    private ngZone:NgZone,
+  // ─── Chat en direct ────────────────────────────────────────
+  admins: any[] = [];
+  adminSelectorOpen: boolean = false;
+  chatSubjectModalOpen: boolean = false;
+  chatSubjectDraft: string = '';
+  chatSubjects: string[] = [];
+  suggestedChatSubjects: string[] = [
+    'Probleme technique',
+    'Question urgente',
+    "Besoin d'assistance",
+    'Mise a jour projet'
+  ];
+  chatSubjectsByAdmin: Record<string, string[]> = {};
+  selectedChatSubject: string = '';
+  chatOpen: boolean = false;
+  adminId: number | null = null;
+  adminNom: string = 'Administrateur';
+  settings: any = null;
+  chatMessages: any[] = [];
+  chatNewMessage: string = '';
+  chatLoading: boolean = false;
+  chatSending: boolean = false;
+  chatUnreadCount: number = 0;
+  chatUnreadBySubject: Record<string, number> = {};
+  confirmDialogOpen: boolean = false;
+  confirmDialogMessage: string = '';
+  private confirmDialogActionForAll: (() => void) | null = null;
+  private confirmDialogActionForMe: (() => void) | null = null;
+  private chatSocketSub: any;
+
+  @ViewChild('notif') notification!: CustomNotification;
+
+  constructor(
+    private ngZone: NgZone,
     private SocketService: SocketService,
     private PauseService: Pause,
     private rapportService: Rapport,
     private AffectationService: Affectation,
-    private cdr:ChangeDetectorRef,
+    private cdr: ChangeDetectorRef,
     private JourneeService: Journee,
     private messageService: MessageService,
+    private settingsService: Settings,
     private employeService: EmployeService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object
@@ -121,34 +149,29 @@ export class DashbordEmp {
     if (isPlatformBrowser(this.platformId)) {
       const userData = localStorage.getItem('user');
       this.user = userData ? JSON.parse(userData) : null;
-      if (!this.user) {
-        this.router.navigate(['/login']);
-      }
+      if (!this.user) this.router.navigate(['/login']);
     }
   }
 
-  ToConges() { this.router.navigate(['/employe/conges']); }
+  ToConges()    { this.router.navigate(['/employe/conges']);   }
   toPointages() { this.router.navigate(['/employe/pointage']); }
-  toRapports() { this.router.navigate(['/employe/rapport']); }
+  toRapports()  { this.router.navigate(['/employe/rapport']);  }
 
-  // ─── Logout ───────────────────────────────────────────────────────────────
-
+  // ─── Logout ───────────────────────────────────────────────
   logout() {
     if (!isPlatformBrowser(this.platformId)) return;
 
     if (this.pauseEnCours) {
-      this.logoutMessage = ' Terminez votre pause avant de vous déconnecter.';
-      this.logoutBlocked = true;
+      this.logoutMessage = 'Terminez votre pause avant de vous déconnecter.';
       this.showLogoutToast = true;
-      setTimeout(() => this.showLogoutToast = false, 3500);
+      setTimeout(() => (this.showLogoutToast = false), 3500);
       return;
     }
 
     if (this.currentJournee && !this.currentJournee.dateFin) {
-      this.logoutMessage = ' Pointez votre sortie avant de vous déconnecter.';
-      this.logoutBlocked = true;
+      this.logoutMessage = 'Pointez votre sortie avant de vous déconnecter.';
       this.showLogoutToast = true;
-      setTimeout(() => this.showLogoutToast = false, 3500);
+      setTimeout(() => (this.showLogoutToast = false), 3500);
       return;
     }
 
@@ -156,517 +179,357 @@ export class DashbordEmp {
   }
 
   executerLogout() {
-    if (this.workInterval) clearInterval(this.workInterval);
-    if (this.pauseInterval) clearInterval(this.pauseInterval);
-    if (this.timeInterval) clearInterval(this.timeInterval);
-    if (this.resetTimeout) clearTimeout(this.resetTimeout);
-
+    if (this.workInterval)   clearInterval(this.workInterval);
+    if (this.pauseInterval)  clearInterval(this.pauseInterval);
+    if (this.timeInterval)   clearInterval(this.timeInterval);
+    if (this.resetTimeout)   clearTimeout(this.resetTimeout);
+    if (this.chatSocketSub)  this.chatSocketSub.unsubscribe();
     localStorage.removeItem('user');
     localStorage.removeItem('jwt');
+    localStorage.removeItem('employe_theme');
     this.router.navigate(['/login']);
   }
 
-  // ─── ngOnInit ─────────────────────────────────────────────────────────────
+  // ─── ngOnInit ─────────────────────────────────────────────
+  ngOnInit() {
+    this.currentJournee = null;
+    if (!isPlatformBrowser(this.platformId)) return;
 
-@ViewChild('notif') notification!: CustomNotification;
+    const userData = localStorage.getItem('user');
+    this.user = userData ? JSON.parse(userData) : null;
 
-ngOnInit() {
-  this.currentJournee = null;
-  if (!isPlatformBrowser(this.platformId)) return;
-
-  const userData = localStorage.getItem('user');
-  this.user = userData ? JSON.parse(userData) : null;
     if (!this.user) { this.router.navigate(['/login']); return; }
 
-  // ✅ Restaurer l'état d'installation depuis localStorage
-  this.agentInstalle  = localStorage.getItem('iowatch_agent_installe') === 'true';
-  this.agentConnecte  = false;
-  this.agentSessionActif = false;
+    const installedLocal    = localStorage.getItem('iowatch_agent_installe') === 'true';
+    const downloadRequested = localStorage.getItem('iowatch_agent_download_requested') === 'true';
+    this.agentInstalle              = installedLocal || downloadRequested;
+    this.agentTelechargementDemande = false;
+    this.agentConnecte              = false;
+    this.agentSessionActif          = false;
 
-  this.timeInterval = setInterval(() => { this.currentTime = new Date(); }, 1000);
+    this.demarrerPollingAgent();
 
-   this._pingLauncher();
-
-  this.demarrerPollingAgent();
-
-
-   this.SocketService.onFermetureBloquee().subscribe((data: any) => {
-    if (Number(data?.employeId) !== Number(this.employe?.id)) return;
-    this.ngZone.run(() => {
-      this.agentFermetureEnCours = false;
-      this.logoutMessage = data?.raison ?? 'Fermez d\'abord votre session de travail.';
-      this.logoutBlocked = true;
-      this.showLogoutToast = true;
-      setTimeout(() => this.showLogoutToast = false, 4500);
-      this.cdr.detectChanges();
-    });
-  });
-
-
-   this.SocketService.onAgentFerme().subscribe((data: any) => {
-    if (data?.employeId && Number(data.employeId) !== Number(this.employe?.id)) return;
-    this.ngZone.run(() => {
-      this.agentConnecte     = false;
-      this.agentSessionActif = false;
-      this.agentFermetureEnCours = false;
-      this.agentDernierPing  = null;
-      this.mettreAJourEtatAgent();
-      this.cdr.detectChanges();
-    });
-  });
-
-
-
-
-  // ── Agent prêt ────────────────────────────────────────────────────────────
-  this.SocketService.onAgentPret().subscribe(() => {
-    this.ngZone.run(() => {
-      this.agentInstalle              = true;
-      localStorage.setItem('iowatch_agent_installe', 'true');
-      this.mettreAJourEtatAgent();
-      this.cdr.detectChanges();
-    });
-  });
-
-  // ── Agent connecté ────────────────────────────────────────────────────────
-  this.SocketService.onAgentConnecte().subscribe((data: any) => {
-    this.ngZone.run(() => {
-      if (Number(data.employeId) === Number(this.employe?.id)) {
-        this.agentInstalle         = true;
-        this.agentConnecte         = true;
-        this.agentDernierPing      = new Date();
-        this.agentLancementEnCours = false;
-        this.mettreAJourEtatAgent();
+    this.settingsService.getSettings().subscribe({
+      next: (res: any) => {
+        const data = Array.isArray(res?.data) ? res.data[0] : (res?.data ?? res);
+        this.settings = data || this.settings;
         this.cdr.detectChanges();
       }
     });
-  });
 
-  // ── Statut agent ──────────────────────────────────────────────────────────
-  this.SocketService.onAgentStatut().subscribe((data) => {
-    this.ngZone.run(() => {
-      this.traiterStatutAgent(data);
-      this.cdr.detectChanges();
-    });
-  });
+    this.timeInterval = setInterval(() => { this.currentTime = new Date(); }, 1000);
 
-  // ── Chargement employé ────────────────────────────────────────────────────
-  this.employeService.getEmployeByEmail(this.user.email).subscribe({
-    next: (employe) => {
-      this.employe = employe;
-      if (this.employe?.id) {
-        this.checkCurrentPointage(this.employe.id);
-        this.resetJourneeAtMidnight();
-        this.loadProjetsAfectes();
-        this.calculerMetriques();
-        this.verifierAgentEnTempsReel();
-      }
-    },
-    error: (err) => console.error('❌ Erreur chargement employé:', err)
-  });
-
-
-  // ── charger settings ───────────────────────────────────────────────────────
-
-   this.settingsService.getSettings().subscribe({
-    next: (settings) => {
-      this.settings = settings;
-    },
-    error: (err) => console.error('❌ Erreur chargement settings:', err)
-  });
-
-  
-  // ── Pause approuvée ───────────────────────────────────────────────────────
-  this.SocketService.listenToNotifications('pause_approuvee').subscribe((data) => {
-    if (Number(data.employeId) !== Number(this.employe?.id)) return;
-    this.ngZone.run(() => {
-      if (this.pauseEnCours) {
-        this.pauseEnCours.statut  = 'Approuvé';
-        this.pauseEnCours.dateFin = data.dateFin;
-      }
-      this.startPauseTimer(new Date(data.dateFin));
-      // Arrêter le timer de travail
-      if (this.workInterval) clearInterval(this.workInterval);
-
-      this.SocketService.emitNotification('pause_debut', {
-        employeId: this.employe.id,
-        heure    : new Date().toLocaleTimeString()
+    // ── Agent prêt ───────────────────────────────────────────
+    this.SocketService.onAgentPret().subscribe(() => {
+      this.ngZone.run(() => {
+        this.agentInstalle              = true;
+        this.agentTelechargementDemande = false;
+        localStorage.setItem('iowatch_agent_installe', 'true');
+        this.mettreAJourEtatAgent();
+        this.cdr.detectChanges();
       });
-      this.notification?.show('Pause approuvée', 'Votre pause a été acceptée !');
-      this.cdr.detectChanges();
     });
-  });
 
-  // ✅ Pause refusée ─────────────────────────────────────────────────────────
-  this.SocketService.listenToNotifications('pause_refusee').subscribe((data) => {
-    if (Number(data.employeId) !== Number(this.employe?.id)) return;
-    this.ngZone.run(() => {
-      // Annuler la pause en attente localement
-      if (this.pauseEnCours?.statut === 'En attente') {
-        this.pauseEnCours = null;
-      }
-      this.notification?.show(
-        'Demande refusée',
-        `Votre demande "${data.raison}" a été refusée.`
-      );
-      // Recharger pour synchroniser
-      if (this.employe?.id) this.checkCurrentPointage(this.employe.id);
-      this.cdr.detectChanges();
-    });
-  });
-
-  // ✅ Nouveau message dans le drawer ────────────────────────────────────────
-  this.SocketService.listenToNotifications('nouvelle_message').subscribe((data: any) => {
-    if (Number(data?.destinataireId) !== Number(this.user?.id)) return;
-    this.ngZone.run(() => {
-
-      if (!this.drawerOpen) {
-        this.unreadCount = (this.unreadCount ?? 0) + 1;
-      }
-      this.cdr.detectChanges();
-    });
-  });
-}
-
-
-private _pingLauncher() {
-  this.SocketService.pingLauncher().subscribe({
-    next: (res: any) => {
-      if (res?.status === 'ok') {
-        this.agentInstalle = true;
-        localStorage.setItem('iowatch_agent_installe', 'true');
-      }
-      // Si le launcher ne répond pas 'ok' mais qu'on sait qu'il est installé → garder true
-      this.mettreAJourEtatAgent();
-      this.cdr.detectChanges();
-    },
-    error: () => {
-      // Launcher pas en cours d'exécution, mais peut être installé sur disque
-      // → ne PAS écraser agentInstalle si localStorage dit qu'il est installé
-      if (localStorage.getItem('iowatch_agent_installe') !== 'true') {
-        this.agentInstalle = false;
-      }
-      this.agentConnecte = false;
-      this.mettreAJourEtatAgent();
-      this.cdr.detectChanges();
-    }
-  });
-}
-
-  getUserInitials(): string {
-  return (this.employe?.nomComplet ?? '')
-    .split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
-}
-
-  ngOnDestroy() {
-    if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
-  if (this.timeInterval)   clearInterval(this.timeInterval);
-  if (this.workInterval)   clearInterval(this.workInterval);
-  if (this.pauseInterval)  clearInterval(this.pauseInterval);
-  if (this.retardInterval) clearInterval(this.retardInterval); 
-  if (this.resetTimeout)   clearTimeout(this.resetTimeout);
-  }
-
-//════════════════════════ verification de connection agent ══════════════════════════════
-
-demarrerPollingAgent() {
-  if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
-  this.agentPollingInterval = setInterval(() => {
-    if (this.employe?.id && !this.currentJournee?.dateFin) {
-      this.verifierAgentEnTempsReel();
-    }
-  }, 10_000);
-}
-
-verifierAgentEnTempsReel() {
-  if (!this.employe?.id || this.agentVerificationEnCours) return;
-  this.agentVerificationEnCours = true;
- 
-  // Étape 1 — Launcher présent ?
-  this.SocketService.pingLauncher().subscribe({
-    next: (launcherRes: any) => {
-      const launcherOk = launcherRes?.status === 'ok';
-
-      if (launcherOk) {
-        this.agentInstalle = true;
-        localStorage.setItem('iowatch_agent_installe', 'true');
-      } else {
-        // Launcher ne répond pas → vérifier si on sait qu'il est installé
-        if (localStorage.getItem('iowatch_agent_installe') !== 'true') {
-          this.agentInstalle = false;
-        }
-        // Launcher pas actif → agent forcément déconnecté
-        this.agentConnecte            = false;
-        this.agentSessionActif        = false;
-        this.agentDernierPing         = null;
-        this.agentVerificationEnCours = false;
-        this.mettreAJourEtatAgent();
-        this.cdr.detectChanges();
-        return;
-      }
- 
-      // Étape 2 — Agent connecté au socket ?
-      this.SocketService.pingAgent(this.employe.id).subscribe({
-        next: (status: any) => {
-          this.ngZone.run(() => {
-            this.agentConnecte = status?.connecte === true;
-            if (this.agentConnecte) this.agentDernierPing = new Date();
-            else this.agentDernierPing = null;
- 
-            const actifEmploye     = status?.actifEmploye === true;
-            const agentEnPause     = status?.en_pause     === true;
-            const statusJourneeId  = status?.journeeId    ?? null;
-            const currentJourneeId = this.currentJournee?.id ?? this.currentJournee?.documentId ?? null;
- 
-            if (currentJourneeId != null && statusJourneeId != null) {
-              this.agentSessionActif =
-                (actifEmploye || agentEnPause) &&
-                Number(statusJourneeId) === Number(currentJourneeId);
-            } else {
-              this.agentSessionActif = actifEmploye || agentEnPause;
-            }
-
-            this.agentVerificationEnCours   = false;
-            this.mettreAJourEtatAgent();
-            this.cdr.detectChanges();
-          });
-        },
-        error: () => {
-      
-          this.agentConnecte            = false;
-          this.agentSessionActif        = false;
-          this.agentDernierPing         = null;
-          this.agentVerificationEnCours = false;
+    // ── Agent connecté ───────────────────────────────────────
+    this.SocketService.onAgentConnecte().subscribe((data: any) => {
+      this.ngZone.run(() => {
+        if (Number(data.employeId) === Number(this.employe?.id)) {
+          this.agentInstalle              = true;
+          this.agentConnecte              = true;
+          this.agentTelechargementDemande = false;
+          this.agentLancementEnCours      = false;
+          this.agentDernierPing           = new Date();
+          localStorage.setItem('iowatch_agent_installe', 'true');
           this.mettreAJourEtatAgent();
           this.cdr.detectChanges();
         }
       });
-    },
-    error: () => {
-      // Launcher injoignable → garder agentInstalle si localStorage le confirme
-      if (localStorage.getItem('iowatch_agent_installe') !== 'true') {
-        this.agentInstalle = false;
-      }
-      this.agentConnecte            = false;
-      this.agentSessionActif        = false;
-      this.agentVerificationEnCours = false;
-      this.mettreAJourEtatAgent();
-      this.cdr.detectChanges();
-    }
-  });
-}
+    });
 
-
-// ══════════════════════════════ Ouverture / fermuture agent  ════════════════════════════════
-
-OuvrirAgent() {
-  if (this.agentLancementEnCours) {
-    this.notification?.show('Agent En Cours d\'execution', 'Connexion en attente');
-    return;
-}
-  this.agentLancementEnCours = true;
-
-  this.SocketService.lancerAgentViaLauncher().subscribe({
-    next: (res: any) => {
-
-      if (res?.status === 'launched') {
-        this.notification?.show('Agent lancé', 'Connexion en cours…');
-        this._attendreConnexionAgent(0);
-
-      } else if (res?.status === 'already_running') {
-        // Agent déjà lancé → afficher sa fenêtre
-        this.SocketService.ouvrirConsoleAgent(this.employe?.id);
-        this.agentLancementEnCours = false;
-        setTimeout(() => this.verifierAgentEnTempsReel(), 1000);
-
-      } else {
-        // Erreur lancement (ex: agent.py introuvable)
-        this.agentLancementEnCours = false;
-        this.logoutMessage = res?.message ?? 'Erreur lors du lancement.';
-        this.showLogoutToast = true;
-        setTimeout(() => this.showLogoutToast = false, 4000);
+    // ── Statut agent ─────────────────────────────────────────
+    this.SocketService.onAgentStatut().subscribe((data) => {
+      this.ngZone.run(() => {
+        this.traiterStatutAgent(data);
         this.cdr.detectChanges();
-      }
-    },
-    error: () => {
-      // Launcher absent → re-vérifier sans mettre agentInstalle = false
-      this.agentLancementEnCours = false;
-      this._pingLauncher();
-      this.cdr.detectChanges();
+      });
+    });
+
+    this.SocketService.onAgentFerme().subscribe((data: any) => {
+      if (Number(data?.employeId ?? this.employe?.id) !== Number(this.employe?.id)) return;
+      this.ngZone.run(() => {
+        this.agentConnecte         = false;
+        this.agentSessionActif     = false;
+        this.agentDernierPing      = null;
+        this.agentFermetureEnCours = false;
+        this.mettreAJourEtatAgent();
+        this.cdr.detectChanges();
+      });
+    });
+
+    this.SocketService.onFermetureBloquee().subscribe((data: any) => {
+      if (Number(data?.employeId ?? this.employe?.id) !== Number(this.employe?.id)) return;
+      this.ngZone.run(() => {
+        this.agentFermetureEnCours = false;
+        this.logoutMessage = data?.message || "Fermeture refusée : la surveillance est encore active.";
+        this.showLogoutToast = true;
+        setTimeout(() => (this.showLogoutToast = false), 4000);
+        this.cdr.detectChanges();
+      });
+    });
+
+    // ── Chargement employé ───────────────────────────────────
+    this.employeService.getEmployeByEmail(this.user.email).subscribe({
+      next: (employe) => {
+        this.employe = employe;
+        if (this.employe?.id) {
+          this.loadChatUnreadCount();
+          this.checkCurrentPointage(this.employe.id);
+          this.resetJourneeAtMidnight();
+          this.loadProjetsAfectes();
+          this.calculerMetriques();
+          this.verifierAgentEnTempsReel();
+        }
+      },
+      error: (err) => console.error('❌ Erreur chargement employé:', err)
+    });
+
+    // ── Pause approuvée ──────────────────────────────────────
+    this.SocketService.listenToNotifications('pause_approuvee').subscribe((data) => {
+      if (Number(data.employeId) !== Number(this.employe?.id)) return;
+      this.ngZone.run(() => {
+        if (this.pauseEnCours) {
+          this.pauseEnCours.statut  = 'Approuvé';
+          this.pauseEnCours.dateFin = data.dateFin;
+        }
+        this.startPauseTimer(new Date(data.dateFin));
+        if (this.workInterval) clearInterval(this.workInterval);
+        this.SocketService.emitNotification('pause_debut', {
+          employeId: this.employe.id,
+          heure: new Date().toLocaleTimeString()
+        });
+        this.notification?.show('Pause approuvée', 'Votre pause a été acceptée !');
+        this.cdr.detectChanges();
+      });
+    });
+
+    // ── Pause refusée ────────────────────────────────────────
+    this.SocketService.listenToNotifications('pause_refusee').subscribe((data) => {
+      if (Number(data.employeId) !== Number(this.employe?.id)) return;
+      this.ngZone.run(() => {
+        if (this.pauseEnCours?.statut === 'En attente') this.pauseEnCours = null;
+        this.notification?.show('Demande refusée', `Votre demande "${data.raison}" a été refusée.`);
+        if (this.employe?.id) this.checkCurrentPointage(this.employe.id);
+        this.cdr.detectChanges();
+      });
+    });
+
+    // ── Nouveau message (drawer + chat) ──────────────────────
+    // APRÈS
+this.chatSocketSub = this.SocketService.listenToNotifications('nouvelle_message').subscribe((data: any) => {
+  this.ngZone.run(() => {
+
+    const pourMoi = Number(data?.destinataireId) === Number(this.user?.id);
+    const vientDeAdmin = this.adminId !== null &&
+                         Number(data?.expediteurId) === Number(this.adminId);
+
+    // ── Badge drawer ─────────────────────────────────────────────────────────
+    if (pourMoi && !this.drawerOpen && !this.chatOpen) {
+      this.unreadCount = (this.unreadCount ?? 0) + 1;
+      this.chatUnreadCount = (this.chatUnreadCount ?? 0) + 1;
+      const subject = this.normalizeChatSubject(data?.sujet);
+      this.chatUnreadBySubject[subject] = (this.chatUnreadBySubject[subject] ?? 0) + 1;
     }
-  });
-}
 
-// ✅ NOUVELLE MÉTHODE — polling toutes les 2s jusqu'à agentConnecte = true
-private _attendreConnexionAgent(tentative: number) {
-  const MAX_TENTATIVES = 10;   
-  const INTERVALLE_MS  = 5000;
+    // ── Chat temps réel ──────────────────────────────────────────────────────
+    if (this.chatOpen && (vientDeAdmin || pourMoi)) {
+      // Éviter les doublons (mes propres messages déjà pushés)
+      const dejaPresent = data.destinataireMessageId &&
+        this.chatMessages.some(m => m.destinataireMessageId === data.destinataireMessageId);
 
-  if (tentative >= MAX_TENTATIVES) {
+      if (!dejaPresent && !data.sent) {
+        this.chatMessages.push({
+          sujet                : this.normalizeChatSubject(data?.sujet),
+          contenu              : data.contenu ?? '',
+          sent                 : false,
+          estLu                : false,
+          createdAt            : new Date().toISOString(),
+          destinataireMessageId: data.destinataireMessageId ?? null
+        });
+        this.refreshChatSubjects(data?.sujet);
+        if (data.destinataireMessageId) {
+          this.messageService.setLu(data.destinataireMessageId).subscribe();
+        }
+        this.chatUnreadCount = 0;
+        this.chatUnreadBySubject = {};
+        this.scrollChatToBottom();
+      }
+    }
 
-    this.agentLancementEnCours = false;
-    this.logoutMessage = 'L\'agent n\'a pas répondu. Vérifiez qu\'il est bien lancé.';
-    this.showLogoutToast = true;
-    setTimeout(() => this.showLogoutToast = false, 5000);
+    if (pourMoi && !data.sent) {
+      this.playIncomingMessageSound();
+    }
+
     this.cdr.detectChanges();
-    return;
+  });
+}); 
   }
 
-  setTimeout(() => {
+  getUserInitials(): string {
+    return (this.employe?.nomComplet ?? '')
+      .split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
+  }
 
-    if (this.agentConnecte) {
-      this.agentLancementEnCours = false;
-      this.cdr.detectChanges();
-      return;
-    }
+  ngOnDestroy() {
+    if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
+    if (this.timeInterval)         clearInterval(this.timeInterval);
+    if (this.workInterval)         clearInterval(this.workInterval);
+    if (this.pauseInterval)        clearInterval(this.pauseInterval);
+    if (this.retardInterval)       clearInterval(this.retardInterval);
+    if (this.resetTimeout)         clearTimeout(this.resetTimeout);
+    if (this.chatSocketSub)        this.chatSocketSub.unsubscribe();
+  }
 
-    if (!this.employe?.id) {
-      this._attendreConnexionAgent(tentative + 1);
-      return;
-    }
+  // ─── Polling agent ────────────────────────────────────────
+  demarrerPollingAgent() {
+    if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
+    this.agentPollingInterval = setInterval(() => {
+      if (this.employe?.id && !this.currentJournee?.dateFin) {
+        this.verifierAgentEnTempsReel();
+      }
+    }, 10_000);
+  }
+
+  verifierAgentEnTempsReel() {
+    if (!this.employe?.id || this.agentVerificationEnCours) return;
+    this.agentVerificationEnCours = true;
 
     this.SocketService.pingAgent(this.employe.id).subscribe({
       next: (status: any) => {
         this.ngZone.run(() => {
-          this.agentConnecte = status?.connecte === true;
-
-          if (this.agentConnecte) {
-            // ✅ Connecté !
-            this.agentLancementEnCours = false;
-            this.agentDernierPing      = new Date();
-            const actif    = status?.actifEmploye === true;
-            const enPause  = status?.en_pause     === true;
-            const jId      = status?.journeeId    ?? null;
-            const cId      = this.currentJournee?.id ?? this.currentJournee?.documentId ?? null;
-            if (cId != null && jId != null) {
-              this.agentSessionActif = (actif || enPause) && Number(jId) === Number(cId);
-            } else {
-              this.agentSessionActif = actif || enPause;
-            }
-            this.mettreAJourEtatAgent();
-            this.cdr.detectChanges();
-          } else {
-            // Pas encore connecté → réessayer
-            this._attendreConnexionAgent(tentative + 1);
+          if (status?.installe === true) {
+            this.agentInstalle = true;
+            localStorage.setItem('iowatch_agent_installe', 'true');
           }
+
+          this.agentConnecte = status?.connecte === true;
+          this.agentDernierPing = this.agentConnecte ? new Date() : null;
+
+          const actifEmploye    = status?.actifEmploye === true;
+          const statusJourneeId = status?.journeeId ?? null;
+          const currentJourneeId = this.getJourneeSocketId(this.currentJournee);
+
+          if (currentJourneeId != null && statusJourneeId != null) {
+            this.agentSessionActif = actifEmploye && Number(statusJourneeId) === Number(currentJourneeId);
+          } else {
+            this.agentSessionActif = actifEmploye;
+          }
+
+          if (this.agentSessionActif && currentJourneeId != null) {
+            this.agentDemarrageJourneeId = Number(currentJourneeId);
+          }
+
+          if (
+            this.agentConnecte &&
+            this.currentJournee &&
+            !this.currentJournee.dateFin &&
+            !this.agentSessionActif
+          ) {
+            const journeeId = this.getJourneeSocketId(this.currentJournee);
+            if (
+              this.employe?.id &&
+              journeeId != null &&
+              Number(this.agentDemarrageJourneeId) !== Number(journeeId)
+            ) {
+              this.agentDemarrageJourneeId = Number(journeeId);
+              this.SocketService.demarrerAgent(this.employe.id, Number(journeeId));
+            }
+          }
+
+          this.agentTelechargementDemande = false;
+          this.agentVerificationEnCours   = false;
+          this.agentLancementEnCours      = false;
+          if (!this.agentConnecte) this.agentFermetureEnCours = false;
+          this.mettreAJourEtatAgent();
+          this.cdr.detectChanges();
         });
       },
       error: () => {
-        // Timeout ping → réessayer
-        this._attendreConnexionAgent(tentative + 1);
-      }
-    });
-  }, INTERVALLE_MS);
-}
- 
-
-FermerAgent() {
-  if (this.agentFermetureEnCours || !this.agentConnecte) return;
-  this.agentFermetureEnCours = true;
- 
-  // ✅ Demander fermeture propre via socket (agent peut bloquer si surveillance)
-  this.SocketService.fermerAgent(this.employe?.id);
- 
-  // Timeout de sécurité : si pas de réponse en 4s → forcer via launcher
-  setTimeout(() => {
-    if (!this.agentFermetureEnCours) return; // déjà résolu
-    // Agent n'a pas répondu → forcer kill via launcher
-    this.SocketService.arreterAgentViaLauncher().subscribe({
-      next: () => {
+        this.agentVerificationEnCours = false;
+        this.agentLancementEnCours    = false;
+        this.agentFermetureEnCours    = false;
         this.agentConnecte            = false;
         this.agentSessionActif        = false;
-        this.agentFermetureEnCours    = false;
         this.agentDernierPing         = null;
         this.mettreAJourEtatAgent();
-        this.cdr.detectChanges();
-      },
-      error: () => { this.agentFermetureEnCours = false; }
+      }
     });
-  }, 4000);
-}
+  }
 
-
-// ══════════════════════════════restaurer Journée à minuit ════════════════════════════════
+  // ─── Reset minuit ─────────────────────────────────────────
   resetJourneeAtMidnight() {
     const now = new Date();
     const nextReset = new Date();
     nextReset.setHours(7, 0, 0, 0);
     if (now >= nextReset) nextReset.setDate(nextReset.getDate() + 1);
 
-    const ms = nextReset.getTime() - now.getTime();
-
     this.resetTimeout = setTimeout(() => {
       if (this.currentJournee && !this.currentJournee.dateFin) {
-        const journeeId = this.currentJournee.documentId || this.currentJournee.id;
+        const journeeId  = this.currentJournee.documentId || this.currentJournee.id;
         const dateFin18h = new Date(this.currentJournee.dateDebut);
         dateFin18h.setHours(18, 0, 0, 0);
-
-        this.JourneeService.updateJournee(journeeId, {
-          dateFin: dateFin18h.toISOString()
-        }).subscribe({
+        this.JourneeService.updateJournee(journeeId, { dateFin: dateFin18h.toISOString() }).subscribe({
           next: () => console.log('✅ Journée clôturée automatiquement à 18h00'),
           error: (err) => console.error('❌ Erreur clôture automatique:', err)
         });
       }
 
-      this.currentJournee = null;
-      this.pauseEnCours = null;
-      this.soldePause = null;
+      this.currentJournee    = null;
+      this.pauseEnCours      = null;
+      this.soldePause        = null;
       this.agentSessionActif = false;
-      this.workingTime = '00:00:00';
-      this.pauseRestant = '00:00';
-      this.pauseEnRetard = false;
+      this.agentDemarrageJourneeId = null;
+      this.workingTime       = '00:00:00';
+      this.pauseRestant      = '00:00';
+      this.pauseEnRetard     = false;
       clearInterval(this.workInterval);
       if (this.pauseInterval) clearInterval(this.pauseInterval);
 
       this.resetJourneeAtMidnight();
-    }, ms);
+    }, nextReset.getTime() - now.getTime());
   }
 
-  // ════════════════════════ vérification du journee ══════════════════════════════════════
-
+  // ─── Vérification pointage ────────────────────────────────
   checkCurrentPointage(employeId: any) {
     if (!employeId) return;
-
     const today = new Date().toISOString().split('T')[0];
 
     this.JourneeService.getTodayPointage(employeId, today).subscribe({
       next: (res) => {
         this.currentJournee = res;
-        this.soldePause = this.currentJournee?.soldes_pause;
+        this.soldePause     = this.currentJournee?.soldes_pause;
 
         if (this.currentJournee) {
-          const debutJour = new Date(this.currentJournee.dateDebut)
-            .toISOString().split('T')[0];
+          const debutJour = new Date(this.currentJournee.dateDebut).toISOString().split('T')[0];
 
           if (debutJour < today && !this.currentJournee.dateFin) {
-            const journeeId = this.currentJournee.documentId || this.currentJournee.id;
+            const journeeId  = this.currentJournee.documentId || this.currentJournee.id;
             const dateFin18h = new Date(this.currentJournee.dateDebut);
             dateFin18h.setHours(18, 0, 0, 0);
-
             console.warn('⚠️ Journée précédente non clôturée — correction automatique');
 
-            // ✅ Clôturer la journée à 18h ET mettre le statut employé à Inactif
-            this.JourneeService.updateJournee(journeeId, {
-              dateFin: dateFin18h.toISOString()
-            }).pipe(
-              switchMap(() =>
-                this.employeService.updateEmploye(this.employe.documentId, {
-                  nomComplet   : this.employe.nomComplet,
-                  phone        : this.employe.phone,
-                  poste        : this.employe.poste,
-                  departement  : this.employe.departement,
-                  localisation : this.employe.localisation,
-                  statut       : 'Inactif'
-                })
-              )
+            this.JourneeService.updateJournee(journeeId, { dateFin: dateFin18h.toISOString() }).pipe(
+              switchMap(() => this.employeService.updateEmploye(this.employe.documentId, {
+                nomComplet: this.employe.nomComplet, phone: this.employe.phone,
+                poste: this.employe.poste, departement: this.employe.departement,
+                localisation: this.employe.localisation, statut: 'Inactif'
+              }))
             ).subscribe({
               next: () => {
-                console.log('✅ Journée précédente clôturée à 18h00 — statut → Inactif');
-                this.employe.statut  = 'Inactif';
-                this.currentJournee  = null;
-                this.soldePause      = null;
+                this.employe.statut    = 'Inactif';
+                this.currentJournee    = null;
+                this.soldePause        = null;
                 this.agentSessionActif = false;
+                this.agentDemarrageJourneeId = null;
               },
               error: (err) => console.error('❌ Erreur correction journée:', err)
             });
@@ -683,239 +546,645 @@ FermerAgent() {
     });
   }
 
- // ════════════════════════════════ check les pauses ═══════════════════════════════════════
+  checkPauseEnCours() {
+    if (!this.currentJournee) return;
+    this.pauseEnCoursLoading = true;
 
-checkPauseEnCours() {
-  if (!this.currentJournee) return;
-  this.pauseEnCoursLoading = true;
+    this.PauseService.getPausesByJournee(this.currentJournee.id)
+      .pipe(timeout(8000), finalize(() => { this.pauseEnCoursLoading = false; }))
+      .subscribe({
+        next: (res: any) => {
+          const pauses        = res?.data ?? [];
+          const pausePending  = pauses.find((p: any) => p.statut === 'En attente') ?? null;
+          const pauseApproved = pauses.find((p: any) =>
+            p.statut === 'Approuvé' && new Date(p.dateFin) > new Date()
+          ) ?? null;
 
-  this.PauseService.getPausesByJournee(this.currentJournee.id).subscribe({
-    next: (res: any) => {
-      const pauses = res?.data ?? [];
-      const now    = new Date();
+          this.pauseEnCours = pauseApproved ?? pausePending;
 
-  
-      const pauseActive = pauses.find((p: any) =>
-        p.statut === 'Approuvé' && new Date(p.dateFin) > now
-      ) ?? null;
+          if (this.pauseEnCours?.statut === 'Approuvé') {
+            this.startPauseTimer(new Date(this.pauseEnCours.dateFin));
+            if (this.workInterval) clearInterval(this.workInterval);
+          } else {
+            if (this.pauseInterval) clearInterval(this.pauseInterval);
+            this.pauseInterval = null;
+          }
+        },
+        error: (err) => console.error('❌ Erreur pause en cours:', err)
+      });
+  }
 
-     
-      const pauseEnRetardBDD = pauses.find((p: any) =>
-        p.statut === 'Approuvé' && new Date(p.dateFin) <= now
-      ) ?? null;
+  // ─── Timers ───────────────────────────────────────────────
+  startWorkTimer(startTime: Date) {
+    if (this.workInterval) clearInterval(this.workInterval);
+    this.workInterval = setInterval(() => {
+      if (this.pauseEnCours?.statut === 'Approuvé') return;
+      const diff = Math.floor((new Date().getTime() - startTime.getTime()) / 1000);
+      const h    = Math.floor(diff / 3600).toString().padStart(2, '0');
+      const m    = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
+      const s    = Math.floor(diff % 60).toString().padStart(2, '0');
+      this.workingTime = `${h}:${m}:${s}`;
+    }, 1000);
+  }
 
-  
-      const pausePending = pauses.find((p: any) =>
-        p.statut === 'En attente'
-      ) ?? null;
-
-     
-      this.pauseEnCours = pauseActive ?? pauseEnRetardBDD ?? pausePending;
-
-      if (pauseActive) {
-     
-        this.pauseEnRetard = false;
-        if (this.retardInterval) { clearInterval(this.retardInterval); this.retardInterval = null; }
-        this.retardDuree = 0;
-        this.startPauseTimer(new Date(pauseActive.dateFin));
-        if (this.workInterval) clearInterval(this.workInterval);
-
-      } else if (pauseEnRetardBDD) {
-       
-        this.pauseEnRetard = true;
+  startPauseTimer(dateFin: Date) {
+    if (this.pauseInterval) clearInterval(this.pauseInterval);
+    this.pauseInterval = setInterval(() => {
+      const diff = dateFin.getTime() - new Date().getTime();
+      if (diff <= 0) {
+        clearInterval(this.pauseInterval);
+        this.pauseInterval = null;
         this.pauseRestant  = '00:00';
-        if (this.pauseInterval) { clearInterval(this.pauseInterval); this.pauseInterval = null; }
-        if (this.workInterval)  clearInterval(this.workInterval);
-
-       
-        const dejaEcoule = Math.floor(
-          (now.getTime() - new Date(pauseEnRetardBDD.dateFin).getTime()) / 1000
-        );
-        this.retardDuree = dejaEcoule;
-
-        
+        this.pauseEnRetard = true;
+        this.retardDuree   = 0;
         if (this.retardInterval) clearInterval(this.retardInterval);
         this.retardInterval = setInterval(() => {
           this.retardDuree++;
           this.cdr.detectChanges();
         }, 1000);
-
-      } else if (pausePending) {
-       
-        this.pauseEnRetard = false;
-        if (this.pauseInterval) { clearInterval(this.pauseInterval); this.pauseInterval = null; }
-
-      } else {
-       
-        this.pauseEnRetard = false;
-        if (this.pauseInterval) { clearInterval(this.pauseInterval); this.pauseInterval = null; }
-        if (this.retardInterval){ clearInterval(this.retardInterval); this.retardInterval = null; }
-        this.retardDuree = 0;
+        return;
       }
+      const minutes  = Math.floor(diff / 60000);
+      const secondes = Math.floor((diff % 60000) / 1000);
+      this.pauseRestant = `${String(minutes).padStart(2, '0')}:${String(secondes).padStart(2, '0')}`;
+    }, 1000);
+  }
 
-      this.pauseEnCoursLoading = false;
-      this.cdr.detectChanges();
-    },
-    error: (err) => {
-      this.pauseEnCoursLoading = false;
-      console.error('❌ Erreur pause en cours:', err);
-    }
-  });
-}
+  formatRetard(): string {
+    const m = Math.floor(this.retardDuree / 60);
+    const s = this.retardDuree % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
 
-  // ───────────────────────────── Timer travail ────────────────────────────────────────────────────────
-
-  startWorkTimer(startTime: Date) {
-  if (this.workInterval) clearInterval(this.workInterval);
-
-  this.workInterval = setInterval(() => {
-    if (this.pauseEnCours?.statut === 'Approuvé') return;
-
-    const now  = new Date().getTime();
-    const diff = Math.floor((now - startTime.getTime()) / 1000);
-    const h = Math.floor(diff / 3600).toString().padStart(2, '0');
-    const m = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
-    const s = Math.floor(diff % 60).toString().padStart(2, '0');
-    this.workingTime = `${h}:${m}:${s}`;
-  }, 1000);
-}
-
-  // ───────────────────────────── Timer pause  ──────────────────────────────────────────────────
-
-startPauseTimer(dateFin: Date) {
-  if (this.pauseInterval) clearInterval(this.pauseInterval);
-
-  this.pauseInterval = setInterval(() => {
-    const now  = new Date();
-    const diff = dateFin.getTime() - now.getTime();
-
-    if (diff <= 0) {
-      clearInterval(this.pauseInterval);
-      this.pauseInterval = null;
-      this.pauseRestant  = '00:00';
-      this.pauseEnRetard = true;
-      this.retardDuree = 0;
-
-      if (this.retardInterval) clearInterval(this.retardInterval);
-      this.retardInterval = setInterval(() => {
-        this.retardDuree++;
-        this.cdr.detectChanges();
-      }, 1000);
-
-      return;
-    }
-
-    const minutes  = Math.floor(diff / 60000);
-    const secondes = Math.floor((diff % 60000) / 1000);
-    this.pauseRestant = `${String(minutes).padStart(2,'0')}:${String(secondes).padStart(2,'0')}`;
-  }, 1000);
-}
-
-
-formatRetard(): string {
-  const m = Math.floor(this.retardDuree / 60);
-  const s = this.retardDuree % 60;
-  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-}
-
-  //══════════════════════════════════════════════════════════════════════════════════════════
-  // ═══════════════════════════════════ Contact admin ═══════════════════════════════════════
-
+  // ─── Contact admin (modal existant) ──────────────────────
   showContactDialog() { this.displayContactModal = true; }
 
   closeContactDialog() {
     this.displayContactModal = false;
-    this.sujet = '';
-    this.messageContent = '';
+    this.sujet               = '';
+    this.messageContent      = '';
   }
 
   closeContactDialogOnOverlay(event: any) {
     if (event.target.classList.contains('modal-overlay')) this.closeContactDialog();
   }
 
-  sendAdminMessage() {
-    this.employeService.GetAdmin().subscribe({
-      next: (users) => {
-        if (users && users.length > 0) {
-          const admin = users[0];
-          const messagePayload = {
-            sujet: this.sujet,
-            contenu: this.messageContent,
-            priorite: this.priority.toLowerCase(),
-            dateEnvoi: new Date().toISOString(),
-            expediteur: this.employe.compte.documentId
-          };
+sendAdminMessage() {
+  this.employeService.GetAdmin().subscribe({
+    next: (res: any) => {
+      const list = this.extractAdmins(res);
+      if (!list?.length) return;
 
-          this.messageService.createMessage(messagePayload).subscribe({
-            next: (res) => {
-              const createdMessageId = res.data.id;
-              const destinatairePayload = {
-                estLu: false,
-                message: createdMessageId,
-                destinataire: admin.id
-              };
-              this.messageService.createDestinataireMessage(destinatairePayload).subscribe({
-                next: () => {
-                  this.SocketService.emitNotification('nouvelle_message', {
-                    employeNom: this.employe?.nomComplet,
-                    messageId: createdMessageId,
-                    sujet: this.sujet
-                  });
-                  this.closeContactDialog();
-                  this.resetForm();
-                },
-                error: (err) => console.error('Erreur lien destinataire', err)
+      const admin = list[0];
+
+      const messagePayload = {
+        sujet: this.sujet,
+        contenu: this.messageContent,
+        priorite: this.priority.toLowerCase(),
+        dateEnvoi: new Date().toISOString(),
+        expediteur: this.user?.id 
+      };
+
+      this.messageService.createMessage(messagePayload).subscribe({
+        next: (res) => {
+          const createdMessageId = res.data.id;
+          this.messageService.createDestinataireMessage({
+            estLu: false,
+            message: createdMessageId,
+            destinataire: admin.id
+          }).subscribe({
+            next: () => {
+              this.SocketService.emitNotification('nouvelle_message', {
+                expediteurId  : this.user?.id,
+                destinataireId: admin.id,
+                employeNom    : this.employe?.nomComplet,
+                messageId     : createdMessageId,
+                sujet         : this.sujet
               });
+              this.closeContactDialog();
+              this.resetForm();
             },
-            error: (err) => console.error('Erreur création message', err)
+            error: (err) => console.error('Erreur lien destinataire', err)
           });
+        },
+        error: (err) => console.error('Erreur création message', err)
+      });
+    },
+    error: (err) => console.error('Erreur récupération Admin', err)
+  });
+}
+
+resetForm() {
+  this.sujet          = '';
+  this.messageContent = '';
+  this.priority       = 'Moyenne';
+}
+
+setQuickMessage(text: string) {
+  this.sujet = text;
+  switch (text) {
+    case 'Problème technique':
+      this.messageContent = "Je rencontre un problème technique qui m'empêche de travailler correctement."; break;
+    case 'Question urgente':
+      this.messageContent = "J'ai une question urgente concernant le projet en cours."; break;
+    case "Besoin d'assistance":
+      this.messageContent = "J'aurais besoin d'assistance pour continuer mon travail."; break;
+    case 'Mise à jour projet':
+      this.messageContent = "Je voudrais partager une mise à jour importante sur mon projet."; break;
+    default:
+      this.messageContent = '';
+  }
+}
+
+private extractAdmins(res: any): any[] {
+  const users = res?.data ?? res ?? [];
+  return users.filter((u: any) =>
+    u?.blocked !== true &&
+    (
+      u?.fonction?.toLowerCase?.() === 'admin' ||
+      u?.role?.name?.toLowerCase?.() === 'admin'
+    )
+  );
+}
+
+
+  // ─── Chat en direct ───────────────────────────────────────
+openChat() {
+  this.loadChatUnreadCount();
+  this.employeService.GetAdmin().subscribe({
+    next: (res: any) => {
+      const admins = this.extractAdmins(res);
+      this.admins = admins;
+
+      if (!admins.length) {
+        console.error('❌ Aucun admin trouvé');
+        return;
+      }
+
+      if (admins.length === 1) {
+        this.selectAdminForChat(admins[0]);
+        return;
+      }
+
+      this.adminSelectorOpen = true;
+    },
+    error: (err) => console.error('❌ Erreur récupération admin:', err)
+  });
+}
+
+loadChatUnreadCount() {
+  if (!this.user?.id) return;
+
+  this.messageService.getMessagesByDestinataire(this.user.id).subscribe({
+    next: (res: any) => {
+      const items = res?.data ?? [];
+      const unreadItems = items.filter((dm: any) => !dm?.estLu);
+      this.chatUnreadCount = unreadItems.length;
+      this.chatUnreadBySubject = unreadItems.reduce((acc: Record<string, number>, dm: any) => {
+        const subject = this.normalizeChatSubject(dm?.message?.sujet);
+        acc[subject] = (acc[subject] ?? 0) + 1;
+        return acc;
+      }, {});
+      this.cdr.detectChanges();
+    }
+  });
+}
+
+closeAdminSelector() {
+  this.adminSelectorOpen = false;
+}
+
+selectAdminForChat(admin: any) {
+  this.adminId  = admin.id;
+  this.adminNom = admin.nomComplet ?? admin.username ?? admin.email ?? 'Administrateur';
+  this.adminSelectorOpen = false;
+  this.chatSubjectDraft = '';
+  this.chatMessages = [];
+  this.chatSubjects = this.getStoredSubjectsForAdmin(this.adminId);
+  this.selectedChatSubject = '';
+  this.chatSubjectModalOpen = true;
+  this.loadChatConversation(false);
+}
+
+closeChatSubjectModal() {
+  this.chatSubjectModalOpen = false;
+}
+
+confirmChatSubject(event?: Event) {
+  event?.stopPropagation();
+  const subject = this.normalizeChatSubject(this.chatSubjectDraft);
+  if (!subject) return;
+
+  this.selectedChatSubject = subject;
+  this.refreshChatSubjects(subject);
+  this.storeSubjectForCurrentAdmin(subject);
+  if (!this.chatSubjects.includes(subject)) {
+    this.chatSubjects = [subject, ...this.chatSubjects];
+  }
+
+  this.chatSubjectModalOpen = false;
+  this.chatOpen = true;
+  this.cdr.detectChanges();
+  this.loadChatConversation(true);
+  setTimeout(() => {
+    this.chatOpen = true;
+    this.refreshChatSubjects(subject);
+    this.cdr.detectChanges();
+  }, 0);
+}
+
+openExistingChatSubject(subject: string) {
+  if (!subject) return;
+  const normalizedSubject = this.normalizeChatSubject(subject);
+  this.selectedChatSubject = normalizedSubject;
+  this.chatSubjectDraft = normalizedSubject;
+  this.refreshChatSubjects(normalizedSubject);
+  this.chatSubjectModalOpen = false;
+  this.chatOpen = true;
+  this.loadChatConversation(true);
+  this.scrollChatToBottom();
+}
+
+selectChatSubject(subject: string) {
+  this.selectedChatSubject = this.normalizeChatSubject(subject);
+  this.scrollChatToBottom();
+}
+
+getFilteredChatMessages(): any[] {
+  if (!this.selectedChatSubject) return this.chatMessages;
+  return this.chatMessages.filter((msg: any) => this.normalizeChatSubject(msg.sujet) === this.selectedChatSubject);
+}
+
+openNewChatSubject(event?: Event) {
+  event?.stopPropagation();
+  this.chatOpen = false;
+  this.chatSubjectDraft = '';
+  setTimeout(() => {
+    this.chatSubjectModalOpen = true;
+    this.cdr.detectChanges();
+  }, 0);
+}
+
+  closeChat() {
+    this.chatOpen = false;
+  }
+
+  loadChatConversation(markAsRead: boolean = false) {
+    if (!this.adminId || !this.user?.id) return;
+    this.chatLoading = true;
+
+    // Les deux sens : moi→admin et admin→moi
+    const sent$ = this.messageService.getConversation(this.user.id, this.adminId);
+    const recv$ = this.messageService.getConversation(this.adminId, this.user.id);
+
+    forkJoin([sent$, recv$]).subscribe({
+      next: ([sentRes, recvRes]: any) => {
+        const sent = (sentRes.data ?? []).map((dm: any) => ({
+          contenu   : dm.message?.contenu ?? '',
+          sujet     : this.normalizeChatSubject(dm.message?.sujet),
+          sent      : true,
+          estLu     : dm.estLu ?? false,
+          createdAt : dm.createdAt,
+          destinataireMessageId: dm.documentId ?? dm.id
+        }));
+
+        const recv = (recvRes.data ?? []).map((dm: any) => ({
+          contenu   : dm.message?.contenu ?? '',
+          sujet     : this.normalizeChatSubject(dm.message?.sujet),
+          sent      : false,
+          estLu     : dm.estLu ?? false,
+          createdAt : dm.createdAt,
+          destinataireMessageId: dm.documentId ?? dm.id
+        }));
+
+        // Marquer les reçus non lus comme lus
+        if (markAsRead) {
+          (recvRes.data ?? [])
+            .filter((dm: any) => !dm.estLu)
+            .forEach((dm: any) => {
+              this.messageService.setLu(dm.documentId ?? dm.id).subscribe();
+            });
+          this.chatUnreadCount = 0;
+          this.chatUnreadBySubject = {};
         }
+
+        this.chatMessages = [...sent, ...recv].sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        );
+        const hiddenIds = new Set(this.getHiddenChatMessageIds());
+        const hiddenSubjects = new Set(this.getHiddenChatSubjects().map((s: string) => this.normalizeChatSubject(s)));
+        this.chatMessages = this.chatMessages.filter((m: any) =>
+          !hiddenIds.has(String(m.destinataireMessageId)) &&
+          !hiddenSubjects.has(this.normalizeChatSubject(m.sujet))
+        );
+        this.refreshChatSubjects(this.selectedChatSubject);
+        if (!this.selectedChatSubject && this.chatSubjects.length) {
+          this.selectedChatSubject = this.chatSubjects[0];
+        } else if (this.selectedChatSubject && !this.chatSubjects.includes(this.selectedChatSubject)) {
+          this.chatSubjects = [this.selectedChatSubject, ...this.chatSubjects];
+        }
+
+        this.chatLoading = false;
+        this.scrollChatToBottom();
+        this.cdr.detectChanges();
       },
-      error: (err) => console.error('Erreur récupération Admin', err)
+      error: () => { this.chatLoading = false; }
     });
   }
 
-  resetForm() {
-    this.sujet = '';
-    this.messageContent = '';
-    this.priority = 'Moyenne';
+  sendChatMessage() {
+    const contenu = this.chatNewMessage.trim();
+    if (!contenu || this.chatSending || !this.adminId) return;
+    this.chatSending = true;
+
+    const messagePayload = {
+      sujet     : this.normalizeChatSubject(this.selectedChatSubject),
+      contenu,
+      priorite  : 'normale',
+      dateEnvoi : new Date().toISOString(),
+      expediteur: this.user?.id  
+    };
+
+    this.messageService.createMessage(messagePayload).subscribe({
+      next: (res: any) => {
+        const createdId = res.data.id;
+        this.messageService.createDestinataireMessage({
+          estLu       : false,
+          message     : createdId,
+          destinataire: this.adminId
+        }).subscribe({
+          next: (dmRes: any) => {
+            this.chatMessages.push({
+              sujet     : this.normalizeChatSubject(this.selectedChatSubject),
+              contenu,
+              sent      : true,
+              estLu     : false,
+              createdAt : new Date().toISOString(),
+              destinataireMessageId: dmRes.data?.documentId ?? dmRes.data?.id
+            });
+
+            this.refreshChatSubjects(this.selectedChatSubject);
+
+            this.SocketService.emitNotification('nouvelle_message', {
+              expediteurId  : this.user?.id,
+              destinataireId: this.adminId,
+              destinataireMessageId: dmRes.data?.documentId ?? dmRes.data?.id,
+              contenu,
+              sujet    : this.normalizeChatSubject(this.selectedChatSubject),
+              employeNom: this.employe?.nomComplet
+            });
+
+            this.chatNewMessage = '';
+            this.chatSending    = false;
+            this.scrollChatToBottom();
+            this.cdr.detectChanges();
+          },
+          error: () => { this.chatSending = false; }
+        });
+      },
+      error: () => { this.chatSending = false; }
+    });
   }
 
-  setQuickMessage(text: string) {
-    this.sujet = text;
-    switch (text) {
-      case 'Problème technique':
-        this.messageContent = "Je rencontre un problème technique qui m'empêche de travailler correctement.";
-        break;
-      case 'Question urgente':
-        this.messageContent = "J'ai une question urgente concernant le projet en cours.";
-        break;
-      case "Besoin d'assistance":
-        this.messageContent = "J'aurais besoin d'assistance pour continuer mon travail.";
-        break;
-      case 'Mise à jour projet':
-        this.messageContent = "Je voudrais partager une mise à jour importante sur mon projet.";
-        break;
-      default:
-        this.messageContent = '';
-        break;
+  onChatKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      this.sendChatMessage();
     }
   }
-  // ═══════════════════════════════════════════════════════════════════════════════════════════
-  // ═══════════════════════════════════ Activités du jour ═════════════════════════════════════
 
- 
-// ✅ Durée totale de la session (arrivée → sortie)
-getSessionDuree(): string {
-  if (!this.currentJournee?.dateDebut || !this.currentJournee?.dateFin) return '';
-  const diff = Math.floor(
-    (new Date(this.currentJournee.dateFin).getTime() - new Date(this.currentJournee.dateDebut).getTime()) / 60000
-  );
-  const h = Math.floor(diff / 60);
-  const m = diff % 60;
-  return m > 0 ? `${h}h ${m}min` : `${h}h`;
-}
-  
+  scrollChatToBottom() {
+    setTimeout(() => {
+      const el = document.getElementById('chat-messages-end');
+      el?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  }
+
+  formatChatTime(dateStr: string): string {
+    if (!dateStr) return '--';
+    const d = new Date(dateStr);
+    return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  }
+
+  formatChatDate(dateStr: string): string {
+    const d         = new Date(dateStr);
+    const today     = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (d.toDateString() === today.toDateString())     return "Aujourd'hui";
+    if (d.toDateString() === yesterday.toDateString()) return 'Hier';
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+
+  shouldShowChatDate(index: number, messages: any[] = this.chatMessages): boolean {
+    if (index === 0) return true;
+    return new Date(messages[index].createdAt).toDateString() !==
+           new Date(messages[index - 1].createdAt).toDateString();
+  }
+
+  normalizeChatSubject(subject?: string): string {
+    const value = `${subject ?? ''}`.trim();
+    return value && value.toLowerCase() !== 'chat' ? value : 'Sans sujet';
+  }
+
+  getChatSubjectsStorageKey(adminId?: number | null): string {
+    return `chat_subjects_admin_${adminId ?? 'unknown'}`;
+  }
+
+  getStoredSubjectsForAdmin(adminId?: number | null): string[] {
+    if (!isPlatformBrowser(this.platformId) || !adminId) return [];
+
+    try {
+      const raw = localStorage.getItem(this.getChatSubjectsStorageKey(adminId));
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map((s: any) => this.normalizeChatSubject(s)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  saveStoredSubjectsForAdmin(subjects: string[], adminId?: number | null): void {
+    if (!isPlatformBrowser(this.platformId) || !adminId) return;
+    localStorage.setItem(
+      this.getChatSubjectsStorageKey(adminId),
+      JSON.stringify(Array.from(new Set(subjects.map((s: any) => this.normalizeChatSubject(s)))))
+    );
+  }
+
+  storeSubjectForCurrentAdmin(subject: string): void {
+    const normalized = this.normalizeChatSubject(subject);
+    if (!this.adminId) return;
+    const next = [normalized, ...this.getStoredSubjectsForAdmin(this.adminId)];
+    this.saveStoredSubjectsForAdmin(next, this.adminId);
+  }
+
+  getAvailableChatSubjects(): string[] {
+    return Array.from(
+      new Set([
+        ...this.suggestedChatSubjects.map((s: string) => this.normalizeChatSubject(s)),
+        ...this.chatSubjects.map((s: string) => this.normalizeChatSubject(s))
+      ])
+    );
+  }
+
+  getUnreadCountForSubject(subject: string): number {
+    return this.chatUnreadBySubject[this.normalizeChatSubject(subject)] ?? 0;
+  }
+
+  getHiddenChatMessageIds(): string[] {
+    if (!isPlatformBrowser(this.platformId)) return [];
+    try { return JSON.parse(localStorage.getItem(`employe_hidden_chat_messages_${this.user?.id ?? 'me'}_${this.adminId ?? 'admin'}`) ?? '[]'); } catch { return []; }
+  }
+
+  saveHiddenChatMessageIds(ids: string[]): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.setItem(`employe_hidden_chat_messages_${this.user?.id ?? 'me'}_${this.adminId ?? 'admin'}`, JSON.stringify(Array.from(new Set(ids))));
+  }
+
+  getHiddenChatSubjects(): string[] {
+    if (!isPlatformBrowser(this.platformId)) return [];
+    try { return JSON.parse(localStorage.getItem(`employe_hidden_chat_subjects_${this.user?.id ?? 'me'}_${this.adminId ?? 'admin'}`) ?? '[]'); } catch { return []; }
+  }
+
+  saveHiddenChatSubjects(subjects: string[]): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.setItem(`employe_hidden_chat_subjects_${this.user?.id ?? 'me'}_${this.adminId ?? 'admin'}`, JSON.stringify(Array.from(new Set(subjects.map((s: any) => this.normalizeChatSubject(s))))));
+  }
+
+  refreshChatSubjects(preferredSubject?: string) {
+    this.chatSubjects = Array.from(
+      new Set([
+        ...this.getStoredSubjectsForAdmin(this.adminId),
+        ...this.chatMessages.map((m: any) => this.normalizeChatSubject(m.sujet))
+      ])
+    );
+
+    const preferred = preferredSubject ? this.normalizeChatSubject(preferredSubject) : '';
+    if (preferred && !this.chatSubjects.includes(preferred)) {
+      this.chatSubjects = [preferred, ...this.chatSubjects];
+    }
+
+    this.saveStoredSubjectsForAdmin(this.chatSubjects, this.adminId);
+
+    if (this.selectedChatSubject && !this.chatSubjects.includes(this.selectedChatSubject)) {
+      this.selectedChatSubject = this.chatSubjects[0] ?? '';
+    }
+  }
+
+  deleteChatMessage(message: any) {
+    const key = message?.destinataireMessageId;
+    if (!key) return;
+    this.openConfirmDialog(
+      'Choisissez le type de suppression pour ce message.',
+      () => this.messageService.deleteDestinataireMessage(key).subscribe({
+        next: () => {
+          this.chatMessages = this.chatMessages.filter((m: any) => m.destinataireMessageId !== key);
+          this.refreshChatSubjects();
+          this.cdr.detectChanges();
+        }
+      }),
+      () => {
+        this.saveHiddenChatMessageIds([...this.getHiddenChatMessageIds(), String(key)]);
+        this.chatMessages = this.chatMessages.filter((m: any) => m.destinataireMessageId !== key);
+        this.refreshChatSubjects();
+        this.cdr.detectChanges();
+      }
+    );
+  }
+
+  deleteChatSubject(subject: string) {
+    const sujet = this.normalizeChatSubject(subject);
+    this.openConfirmDialog(
+      `Choisissez le type de suppression pour le sujet "${sujet}".`,
+      () => {
+        const messages = this.chatMessages.filter((m: any) => this.normalizeChatSubject(m.sujet) === sujet);
+        if (!messages.length) {
+          this.chatSubjects = this.chatSubjects.filter((s: string) => this.normalizeChatSubject(s) !== sujet);
+          this.saveStoredSubjectsForAdmin(this.chatSubjects, this.adminId);
+          this.refreshChatSubjects();
+          this.cdr.detectChanges();
+          return;
+        }
+
+        forkJoin(messages.map((m: any) => this.messageService.deleteDestinataireMessage(m.destinataireMessageId))).subscribe({
+          next: () => {
+            const ids = new Set(messages.map((m: any) => m.destinataireMessageId));
+            this.chatMessages = this.chatMessages.filter((m: any) => !ids.has(m.destinataireMessageId));
+            this.chatSubjects = this.chatSubjects.filter((s: string) => this.normalizeChatSubject(s) !== sujet);
+            this.saveStoredSubjectsForAdmin(this.chatSubjects, this.adminId);
+            this.refreshChatSubjects();
+            this.cdr.detectChanges();
+          }
+        });
+      },
+      () => {
+        this.saveHiddenChatSubjects([...this.getHiddenChatSubjects(), sujet]);
+        this.chatMessages = this.chatMessages.filter((m: any) => this.normalizeChatSubject(m.sujet) !== sujet);
+        this.refreshChatSubjects();
+        this.cdr.detectChanges();
+      }
+    );
+  }
+
+  openConfirmDialog(message: string, actionForAll: () => void, actionForMe: () => void) {
+    this.confirmDialogMessage = message;
+    this.confirmDialogActionForAll = actionForAll;
+    this.confirmDialogActionForMe = actionForMe;
+    this.confirmDialogOpen = true;
+  }
+
+  closeConfirmDialog() {
+    this.confirmDialogOpen = false;
+    this.confirmDialogMessage = '';
+    this.confirmDialogActionForAll = null;
+    this.confirmDialogActionForMe = null;
+  }
+
+  confirmDeleteForAll() {
+    const action = this.confirmDialogActionForAll;
+    this.closeConfirmDialog();
+    action?.();
+  }
+
+  confirmDeleteForMe() {
+    const action = this.confirmDialogActionForMe;
+    this.closeConfirmDialog();
+    action?.();
+  }
+
+  // ─── Activités du jour ────────────────────────────────────
+  playIncomingMessageSound() {
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    try {
+      const AudioCtx =
+        (window as any).AudioContext ||
+        (window as any).webkitAudioContext;
+
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const oscillator = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+      oscillator.frequency.linearRampToValueAtTime(660, ctx.currentTime + 0.12);
+
+      gainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gainNode.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.01);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      oscillator.start(ctx.currentTime);
+      oscillator.stop(ctx.currentTime + 0.18);
+      oscillator.onended = () => ctx.close();
+    } catch {
+      // Ignore browser audio failures silently.
+    }
+  }
+
   getActivitesDuJour(): any[] {
     const activites: any[] = [];
     if (!this.currentJournee) return activites;
@@ -923,7 +1192,7 @@ getSessionDuree(): string {
     activites.push({
       label: 'Pointage arrivée',
       heure: this.formatHeure(this.currentJournee.dateDebut),
-      type: 'arrivee',
+      type : 'arrivee',
       retard: this.currentJournee.Retard
     });
 
@@ -935,7 +1204,7 @@ getSessionDuree(): string {
         activites.push({
           label: `${p.raison} (${duree} min)`,
           heure: this.formatHeure(p.DateDebut),
-          type: 'pause'
+          type : 'pause'
         });
       });
 
@@ -943,7 +1212,7 @@ getSessionDuree(): string {
       activites.push({
         label: 'Pointage sortie',
         heure: this.formatHeure(this.currentJournee.dateFin),
-        type: 'sortie'
+        type : 'sortie'
       });
     }
 
@@ -956,139 +1225,318 @@ getSessionDuree(): string {
     return Math.floor((new Date(fin).getTime() - new Date(debut).getTime()) / 1000 / 60);
   }
 
+  getSessionDuree(): string {
+    const debut = this.currentJournee?.dateDebut ?? this.currentJournee?.DateDebut;
+    const fin   = this.currentJournee?.dateFin ?? this.currentJournee?.DateFin;
+    if (!debut || !fin) return '--';
+
+    const diffMs = new Date(fin).getTime() - new Date(debut).getTime();
+    if (!Number.isFinite(diffMs) || diffMs <= 0) return '--';
+
+    const totalMinutes = Math.floor(diffMs / 60000);
+    const heures = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if (heures === 0) return `${minutes}min`;
+    if (minutes === 0) return `${heures}h`;
+    return `${heures}h ${minutes}min`;
+  }
+
   formatHeure(dateStr: string): string {
     if (!dateStr) return '--';
     const d = new Date(dateStr);
     return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
   }
 
+  // ─── Métriques ────────────────────────────────────────────
+  calculerMetriques() {
+    if (!this.employe?.id) return;
+    const lundi  = this.getLundi();
+    const finSem = new Date();
 
-// ═════════════════════════ calculerMetriques() ════════════════
-calculerMetriques() {
-  if (!this.employe?.id) return;
+    this.JourneeService.getJourneesByEmployeAndPeriode(
+      this.employe.id, lundi.toISOString(), finSem.toISOString()
+    ).subscribe({
+      next: (res: any) => {
+        const journees  = res.data ?? [];
+        const totalMin  = journees.reduce((acc: number, j: any) => {
+          if (!j.dateDebut || !j.dateFin) return acc;
+          return acc + Math.floor((new Date(j.dateFin).getTime() - new Date(j.dateDebut).getTime()) / 60000);
+        }, 0);
+        const h = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        this.heuresSemaine = m > 0 ? `${h}h${m}` : `${h}h`;
 
-  const lundi = this.getLundi();
-  const finSem = new Date();
+        const total = journees.length;
+        if (total === 0) {
+          this.tauxPonctualite = -1;
+        } else {
+          const sansRetard = journees.filter((j: any) => !j.Retard && !j.retard).length;
+          this.tauxPonctualite = Math.round((sansRetard / total) * 100);
+        }
+        this.rapportsSemaine = journees.filter(
+          (j: any) => j.rapport !== null && j.rapport !== undefined
+        ).length;
+      },
+      error: (err) => console.error('❌ Erreur journées semaine:', err)
+    });
 
-  this.JourneeService.getJourneesByEmployeAndPeriode(
-    this.employe.id,
-    lundi.toISOString(),
-    finSem.toISOString()
-  ).subscribe({
-    next: (res: any) => {
-      const journees = res.data ?? [];
-
-      // Heures travaillées
-      const totalMin = journees.reduce((acc: number, j: any) => {
-        if (!j.dateDebut || !j.dateFin) return acc;
-        return acc + Math.floor(
-          (new Date(j.dateFin).getTime() - new Date(j.dateDebut).getTime()) / 60000
-        );
-      }, 0);
-      const h = Math.floor(totalMin / 60);
-      const m = totalMin % 60;
-      this.heuresSemaine = m > 0 ? `${h}h${m}` : `${h}h`;
-
-      const total = journees.length;
-
-      if (total === 0) {
-        this.tauxPonctualite = -1;
-      } else {
-        const sansRetard = journees.filter((j: any) => !j.Retard && !j.retard).length;
-        this.tauxPonctualite = Math.round((sansRetard / total) * 100);
-      }
-
-      this.rapportsSemaine = journees.filter(
-        (j: any) => j.rapport !== null && j.rapport !== undefined
-      ).length;
-    },
-    error: (err) => console.error('❌ Erreur journées semaine:', err)
-  });
-
-  this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
-    next: (res: any) => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      this.projetsActifs = res.data
-        .map((a: any) => a.projet)
-        .filter((p: any) => {
-          if (!p) return false;
-          if (!p.datelimite) return true;
-          return new Date(p.datelimite) >= today;
-        }).length;
-    },
-    error: (err) => console.error('❌ Erreur projets actifs:', err)
-  });
-}
-
-// ──────────────────── getTauxClass() ──────────────────────
-getTauxClass(): string {
-  if (this.tauxPonctualite === -1) return 'taux-neutral';
-  if (this.tauxPonctualite >= 80)  return 'taux-green';
-  if (this.tauxPonctualite >= 50)  return 'taux-yellow';
-  return 'taux-red';
-}
-
-//══════════════════════════════════════════════════════════════════════════════════════════
-// ═══════════════════════════════════installer agent () ═══════════════════════════════════
-
-installerAgent() {
-
-  const url  = 'http://localhost:1337/uploads/IO_Watch_Agent_Setup_eb73e88636.exe';
-  const link = document.createElement('a');
-  link.href     = url;
-  link.download = 'IOWatch-Agent-Setup.exe';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
- 
-  this.notification?.show(
-    'Téléchargement lancé',
-    'Installez l\'agent, puis redémarrez le PC. Le launcher démarrera automatiquement.'
-  );
-  this.agentInstalle = true;
-  localStorage.setItem('iowatch_agent_installe', 'true');
-  
-}
-
-  private traiterStatutAgent(data: any) {
-  const employeId = Number(data?.employeId ?? data?.employeeId ?? data?.employe?.id);
-  if (this.employe?.id && employeId && employeId !== this.employe.id) return;
- 
-  const actif       = data?.actif   === true || data?.actif   === 'true';
-  const agentEnPause= data?.en_pause === true || data?.en_pause === 'true'; // ✅ NOUVEAU
-  const journeeId   = data?.journeeId ?? null;
- 
-  this.agentInstalle              = true;
-  this.agentConnecte              = true;
- 
-  if (this.currentJournee && !this.currentJournee.dateFin) {
-    const currentId = this.currentJournee.documentId ?? this.currentJournee.id ?? null;
-    if (journeeId != null && currentId != null) {
-      // ✅ Session active si actif OU en pause
-      this.agentSessionActif =
-        (actif || agentEnPause) && Number(journeeId) === Number(currentId);
-    } else {
-      this.agentSessionActif = actif || agentEnPause;
-    }
-  } else {
-    this.agentSessionActif = false;
+    this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
+      next: (res: any) => {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        this.projetsActifs = res.data
+          .map((a: any) => a.projet)
+          .filter((p: any) => {
+            if (!p) return false;
+            if (!p.datelimite) return true;
+            return new Date(p.datelimite) >= today;
+          }).length;
+      },
+      error: (err) => console.error('❌ Erreur projets actifs:', err)
+    });
   }
- 
-  this.mettreAJourEtatAgent();
-}
+
+  // ─── Agent ────────────────────────────────────────────────
+
+  installerAgent() {
+    const url  = 'http://localhost:1337/uploads/IO_Watch_Agent_Setup_bb0c19f8b7.exe';
+    const link = document.createElement('a');
+    link.href     = url;
+    link.download = 'IOWatch-Agent-Setup.exe';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    this.agentTelechargementDemande = true;
+    localStorage.setItem('iowatch_agent_download_requested', 'true');
+    localStorage.setItem('iowatch_agent_installe', 'true');
+    this.mettreAJourEtatAgent();
+  }
+
+  private afficherToastAgent(message: string, dureeMs: number = 4500) {
+    this.logoutMessage = message;
+    this.showLogoutToast = true;
+    setTimeout(() => (this.showLogoutToast = false), dureeMs);
+  }
+
+  private verifierConnexionApresLancement(tentative: number = 0) {
+    if (!this.employe?.id) {
+      this.agentLancementEnCours = false;
+      this.afficherToastAgent("Profil employe non charge. Reessayez dans quelques secondes.");
+      return;
+    }
+
+    this.SocketService.pingAgent(this.employe.id).subscribe({
+      next: (status: any) => {
+        if (status?.connecte === true) {
+          this.agentInstalle = true;
+          this.agentConnecte = true;
+          this.agentTelechargementDemande = false;
+          this.agentDernierPing = new Date();
+          this.agentLancementEnCours = false;
+          localStorage.setItem('iowatch_agent_installe', 'true');
+          this.mettreAJourEtatAgent();
+          this.SocketService.ouvrirConsoleAgent(this.employe.id);
+          this.cdr.detectChanges();
+          return;
+        }
+
+        if (tentative < 6) {
+          setTimeout(() => this.verifierConnexionApresLancement(tentative + 1), 1000);
+          return;
+        }
+
+        this.agentLancementEnCours = false;
+        this.mettreAJourEtatAgent();
+        this.afficherToastAgent("L'agent ne repond pas. Ouvrez IOWatch Launcher puis relancez.");
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        if (tentative < 6) {
+          setTimeout(() => this.verifierConnexionApresLancement(tentative + 1), 1000);
+          return;
+        }
+        this.agentLancementEnCours = false;
+        this.mettreAJourEtatAgent();
+        this.afficherToastAgent("Impossible de verifier la connexion de l'agent.");
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private verifierFermetureApresDemande(tentative: number = 0, fermetureForcee: boolean = false) {
+    if (!this.employe?.id) {
+      this.agentFermetureEnCours = false;
+      return;
+    }
+
+    this.SocketService.pingAgent(this.employe.id).subscribe({
+      next: (status: any) => {
+        if (status?.connecte !== true) {
+          this.agentConnecte = false;
+          this.agentSessionActif = false;
+          this.agentDernierPing = null;
+          this.agentFermetureEnCours = false;
+          this.mettreAJourEtatAgent();
+          this.cdr.detectChanges();
+          return;
+        }
+
+        if (tentative < 4) {
+          setTimeout(() => this.verifierFermetureApresDemande(tentative + 1, fermetureForcee), 900);
+          return;
+        }
+
+        if (!fermetureForcee) {
+          this.SocketService.arreterAgentViaLauncher().subscribe({
+            next: () => setTimeout(() => this.verifierFermetureApresDemande(0, true), 800),
+            error: () => {
+              this.agentFermetureEnCours = false;
+              this.afficherToastAgent("Fermeture impossible. Verifiez IOWatch Launcher.");
+              this.cdr.detectChanges();
+            }
+          });
+          return;
+        }
+
+        this.agentFermetureEnCours = false;
+        this.afficherToastAgent("L'agent est encore connecte. Fermez-le manuellement.");
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        if (tentative < 4) {
+          setTimeout(() => this.verifierFermetureApresDemande(tentative + 1, fermetureForcee), 900);
+          return;
+        }
+        this.agentFermetureEnCours = false;
+        this.afficherToastAgent("Impossible de verifier la fermeture de l'agent.");
+        this.cdr.detectChanges();
+      }
+    });
+  }
+  OuvrirAgent() {
+    if (this.agentLancementEnCours || this.agentVerificationEnCours) return;
+    if (!this.employe?.id) {
+      this.afficherToastAgent("Profil employe en cours de chargement. Reessayez.");
+      return;
+    }
+    if (this.agentConnecte) {
+      this.SocketService.ouvrirConsoleAgent(this.employe.id);
+      this.verifierAgentEnTempsReel();
+      return;
+    }
+
+    this.agentLancementEnCours = true;
+    this.SocketService.pingLauncher().subscribe({
+      next: () => {
+        this.SocketService.lancerAgentViaLauncher().subscribe({
+          next: (response: any) => {
+            const status = response?.status;
+            if (status && status !== 'launched' && status !== 'already_running') {
+              this.agentLancementEnCours = false;
+              this.afficherToastAgent("Le launcher a refuse le lancement de l'agent.");
+              this.cdr.detectChanges();
+              return;
+            }
+
+            this.agentInstalle = true;
+            this.agentTelechargementDemande = false;
+            localStorage.setItem('iowatch_agent_installe', 'true');
+            this.mettreAJourEtatAgent();
+            this.verifierConnexionApresLancement();
+          },
+          error: () => {
+            this.agentLancementEnCours = false;
+            this.afficherToastAgent("Impossible de lancer l'agent. Verifiez IOWatch Launcher.");
+            this.cdr.detectChanges();
+          }
+        });
+      },
+      error: () => {
+        this.agentLancementEnCours = false;
+        this.afficherToastAgent("Launcher introuvable. Lancez IOWatch Launcher puis reessayez.");
+        this.cdr.detectChanges();
+      }
+    });
+  }
+  FermerAgent() {
+    if (this.agentFermetureEnCours) return;
+    if (!this.employe?.id) {
+      this.afficherToastAgent("Profil employe en cours de chargement. Reessayez.");
+      return;
+    }
+    if (!this.agentConnecte) {
+      this.afficherToastAgent("L'agent est deja deconnecte.");
+      return;
+    }
+    if (this.currentJournee && !this.currentJournee.dateFin && this.agentSessionActif) {
+      this.afficherToastAgent("Impossible de fermer l'agent pendant une session active.");
+      return;
+    }
+
+    this.agentFermetureEnCours = true;
+    this.SocketService.fermerAgent(this.employe.id);
+    setTimeout(() => this.verifierFermetureApresDemande(), 700);
+  }
+  private traiterStatutAgent(data: any) {
+    const employeId = Number(data?.employeId ?? data?.employeeId ?? data?.employe?.id);
+    if (this.employe?.id && employeId && employeId !== this.employe.id) return;
+
+    const actif     = data?.actif === true || data?.actif === 'true';
+    const journeeId = data?.journeeId ?? null;
+
+    this.agentInstalle              = true;
+    this.agentConnecte              = true;
+    this.agentTelechargementDemande = false;
+
+    if (this.currentJournee && !this.currentJournee.dateFin) {
+      const currentId = this.getJourneeSocketId(this.currentJournee);
+      if (journeeId != null && currentId != null) {
+        this.agentSessionActif = actif && Number(journeeId) === Number(currentId);
+      } else {
+        this.agentSessionActif = actif;
+      }
+      if (this.agentSessionActif && currentId != null) {
+        this.agentDemarrageJourneeId = Number(currentId);
+      }
+    } else {
+      this.agentSessionActif = false;
+      this.agentDemarrageJourneeId = null;
+    }
+
+    this.mettreAJourEtatAgent();
+  }
 
   private mettreAJourEtatAgent() {
+    if (this.agentInstalle && this.agentConnecte) {
+      this.agentStatutMessage = 'Agent détecté et connecté. Vous pouvez pointer votre arrivée.';
+    } else if (this.agentInstalle && !this.agentConnecte) {
+      this.agentStatutMessage = "Agent installé mais non connecté à l'application.";
+    } else if (this.agentTelechargementDemande) {
+      this.agentStatutMessage = "Téléchargement lancé. Terminez l'installation puis connectez l'agent.";
+    } else {
+      this.agentStatutMessage = "Installez et lancez l'agent pour autoriser le pointage.";
+    }
   }
 
-  
+  getPointageArriveeTitle(): string {
+    if (this.isWeekend())                  return 'Désactivé le weekend';
+    if (this.isEnConge())                  return 'Vous êtes en congé';
+    if (!this.agentInstalle)               return "L'agent doit être installé avant le pointage";
+    if (!this.agentConnecte)               return "L'agent doit être connecté à l'application avant le pointage";
+    if (this.projetsAfectes.length === 0)  return 'Aucun projet actif - contactez votre administrateur';
+    return 'Pointer votre arrivée';
+  }
 
-  // ═══════════════════════════════════════════════════════════════════════════════════════════
-  // ═══════════════════════════════════ Projets affectés ══════════════════════════════════════
+  getTauxClass(): string {
+    if (this.tauxPonctualite === -1) return 'taux-neutral';
+    if (this.tauxPonctualite >= 80)  return 'taux-green';
+    if (this.tauxPonctualite >= 50)  return 'taux-yellow';
+    return 'taux-red';
+  }
 
+  // ─── Projets affectés ─────────────────────────────────────
   loadProjetsAfectes() {
     if (!this.employe?.id) return;
-
     this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
       next: (res: any) => {
         this.projetsAfectes = res.data.map((a: any) => a.projet).filter(Boolean);
@@ -1111,7 +1559,7 @@ installerAgent() {
 
   getRapportsCetteSemaine(projetId: number | string): number {
     const lignes = this.rapportsParProjet[projetId] ?? [];
-    const lundi = this.getLundi();
+    const lundi  = this.getLundi();
     return lignes.filter((l: any) => new Date(l.createdAt) >= lundi).length;
   }
 
@@ -1122,19 +1570,13 @@ installerAgent() {
     return limite < new Date();
   }
 
-  getProjetsActifs(): any[] {
-    return this.projetsAfectes.filter(p => !this.isDepasse(p.datelimite));
-  }
-
-  getProjetsDepasses(): any[] {
-    return this.projetsAfectes.filter(p => this.isDepasse(p.datelimite));
-  }
+  getProjetsActifs():   any[] { return this.projetsAfectes.filter(p => !this.isDepasse(p.datelimite)); }
+  getProjetsDepasses(): any[] { return this.projetsAfectes.filter(p =>  this.isDepasse(p.datelimite)); }
 
   formatDeadline(dateStr: string): string {
     if (!dateStr) return 'Aucune échéance';
-    const d = new Date(dateStr);
-    const mois = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun',
-      'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const d    = new Date(dateStr);
+    const mois = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
     return `${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
   }
 
@@ -1146,469 +1588,339 @@ installerAgent() {
     )[0];
   }
 
-  getDernierRapportHeures(projetId: number | string): string {
-    const dernier = this.getDernierRapport(projetId);
-    if (!dernier?.heuresTravaille) return '--';
-    const h = Math.floor(dernier.heuresTravaille);
-    const m = Math.round((dernier.heuresTravaille - h) * 60);
-    return m > 0 ? `${h}h ${m}min` : `${h}h 00min`;
-  }
-
-  getDernierRapportDate(projetId: number | string): string {
-    const dernier = this.getDernierRapport(projetId);
-    if (!dernier) return '--';
-    return this.formatDeadline(dernier.createdAt);
-  }
-
   getLundi(): Date {
-    const d = new Date();
+    const d   = new Date();
     const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-    d.setDate(diff);
+    d.setDate(d.getDate() - day + (day === 0 ? -6 : 1));
     d.setHours(0, 0, 0, 0);
     return d;
   }
 
-  getProjetIcon(): string {
-    return 'bi-folder';
+  getProjetIcon(): string { return 'bi-folder'; }
+
+  private getJourneeSocketId(journee: any): number | null {
+    const id = Number(journee?.id);
+    return Number.isFinite(id) ? id : null;
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════════════════════
-  // ═══════════════════════════════════ Pointage arrivée ══════════════════════════════════════
-
-
-getPointageArriveeTitle(): string {
-    if (this.isWeekend()) return 'Désactivé le weekend';
-    if (this.isEnConge()) return 'Vous êtes en congé';
-    if (!this.agentInstalle) return 'L\'agent doit être installé avant le pointage';
-    if (!this.agentConnecte) return 'L\'agent doit être connecté à l\'application avant le pointage';
-    if(this.getProjetsActifs().length === 0 ) return 'Aucun projet actif - contactez votre administrateur';
-    return 'Pointer votre arrivée';
-  }
-
+  // ─── Pointage arrivée ─────────────────────────────────────
   isWeekend(): boolean {
     const jour = new Date().getDay();
     return jour === 0 || jour === 6;
   }
 
-isEnConge(): boolean {
-  const conges = this.employe?.conges ?? [];
-  if (!conges.length) return false;
+  isEnConge(): boolean {
+    const conges = this.employe?.conges ?? [];
+    if (!conges.length) return false;
+    const now      = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return conges.some((conge: any) => {
+      const debutStr = conge.dateDebut?.split('T')[0];
+      const finStr   = conge.dateFin?.split('T')[0];
+      return conge.statut?.trim() === 'Approuvé' && todayStr >= debutStr && todayStr <= finStr;
+    });
+  }
 
-  const now   = new Date();
- 
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-
-  return conges.some((conge: any) => {
-    const debutStr = conge.dateDebut?.split('T')[0]; 
-    const finStr   = conge.dateFin?.split('T')[0]; 
-
-    const match = conge.statut?.trim() === 'Approuvé'
-               && todayStr >= debutStr
-               && todayStr <= finStr;
-
-    console.log(`📋 ${conge.statut} | ${debutStr} → ${finStr} | today: ${todayStr} | match: ${match}`);
-    return match;
-  });
-}
-
-
- private getBlocagePointageArrivee(): string | null {
-  if (this.currentJournee && !this.currentJournee.dateFin) return 'Une session est deja en cours';
-  if (this.agentVerificationEnCours) return 'Verification de l agent en cours';
-  if (this.isWeekend()) return 'Desactive le weekend';
-  if (this.isEnConge()) return 'Vous etes en conge';
-  if (!this.employe?.id) return 'Chargement du profil employe en cours';
-  if (!this.agentInstalle) return 'L agent doit etre installe avant le pointage';
-  if (!this.agentConnecte) return 'L agent doit etre connecte a l application avant le pointage';
-   if(this.getProjetsActifs().length === 0 ) return 'Aucun projet actif - contactez votre administrateur';
-  return null;
-}
+  private getBlocagePointageArrivee(): string | null {
+    if (this.currentJournee && !this.currentJournee.dateFin) return 'Une session est déjà en cours';
+    if (this.agentVerificationEnCours)   return "Vérification de l'agent en cours";
+    if (this.isWeekend())                return 'Désactivé le weekend';
+    if (this.isEnConge())                return 'Vous êtes en congé';
+    if (!this.employe?.id)               return 'Chargement du profil employé en cours';
+    if (!this.agentInstalle)             return "L'agent doit être installé avant le pointage";
+    if (!this.agentConnecte)             return "L'agent doit être connecté à l'application avant le pointage";
+    if (this.projetsAfectes.length === 0) return 'Aucun projet affecté. Contactez votre manager.';
+    return null;
+  }
 
   peutPointerArrivee(): boolean {
     return this.getBlocagePointageArrivee() === null;
   }
 
-
-afficherToastPointageBloque() {
-  if (!this.agentInstalle) {
-    this.logoutMessage = "L'agent doit être installé avant de pointer.";
-  } else if (!this.agentConnecte) {
-    this.logoutMessage = "L'agent doit être connecté à l'application avant de pointer.";
-  } else if (!this.agentSessionActif) {
-    this.logoutMessage = "La surveillance n'est pas active pour votre session. Patientez quelques secondes.";
-  } else {
-    this.logoutMessage = "Action bloquée : vérifiez l'état de surveillance de l'agent.";
-  }
-  this.logoutBlocked = true;
-  this.showLogoutToast = true;
-  setTimeout(() => this.showLogoutToast = false, 4000);
-}
-
-executerPointageArrivee() {
-  const now    = new Date();
-  const isLate = now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 15);
-
-  this.JourneeService.createJournee({
-    dateDebut : now.toISOString(),
-    Retard    : isLate,
-    employe   : this.employe?.id
-  }).pipe(
-    switchMap((res: any) => {
-      this.currentJournee = res.data;
-      this.startWorkTimer(now);
-      return this.employeService.updateEmploye(this.employe.documentId, {
-        nomComplet: this.employe.nomComplet, phone: this.employe.phone,
-        poste: this.employe.poste, departement: this.employe.departement,
-        localisation: this.employe.localisation, statut: 'Actif'
-      });
-    }),
-    switchMap(() => {
-      const journeeId = this.currentJournee?.id;
-      return journeeId
-        ? this.JourneeService.createSoldePauseInitial(journeeId, { pauseRapide: this.settings?.soldepauserapide || 2, PauseDejeuner: this.settings?.soldepausedejeuner || 1, Autre: '' })
-        : of(null);
-    })
-  ).subscribe({
-    next: (res: any) => {
-      this.soldePause = res?.data ?? null;
-      this.arriveToast = true;
-      setTimeout(() => this.arriveToast = false, 2000);
-      this.checkCurrentPointage(this.employe.id);
-      this.agentSessionActif = false;
-      this.SocketService.demarrerAgent(this.employe.id, this.currentJournee.id);
-      if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
-    },
-    error: (err) => console.error('❌ Erreur pointage arrivée:', err)
-  });
-}
-
-
-pointerArrivee() {
-  if (this.isWeekend() || this.isEnConge()) return;
-
-  if (this.projetsAfectes.length === 0) {
-    this.logoutMessage = "Aucun projet affecté. Contactez votre administrateur.";
-    this.showLogoutToast = true;
-    setTimeout(() => { this.showLogoutToast = false; }, 4000);
-    return;
-  }
-
-  if (!this.agentInstalle || !this.agentConnecte) {
-    this.afficherToastPointageBloque();
-    return;
-  }
-
-  this.agentVerificationEnCours = true;
-  this.SocketService.pingAgent(this.employe.id).subscribe({
-    next: (status: any) => {
-      this.ngZone.run(() => {
-        this.agentVerificationEnCours = false;
-        this.agentConnecte = status?.connecte === true;
-        this.mettreAJourEtatAgent();
-        if (!this.agentConnecte) {
-          this.afficherToastPointageBloque();
-          this.cdr.detectChanges();
-          return;
-        }
-        this.executerPointageArrivee();
-      });
-    },
-    error: () => {
-      this.agentVerificationEnCours = false;
-      this.agentConnecte = false;
-      this.agentSessionActif = false;
-      this.afficherToastPointageBloque();
+  afficherToastPointageBloque() {
+    if (!this.agentInstalle) {
+      this.logoutMessage = "L'agent doit être installé avant de pointer.";
+    } else if (!this.agentConnecte) {
+      this.logoutMessage = "L'agent doit être connecté à l'application avant de pointer.";
+    } else if (!this.agentSessionActif) {
+      this.logoutMessage = "La surveillance n'est pas active pour votre session. Patientez quelques secondes.";
+    } else {
+      this.logoutMessage = "Action bloquée : vérifiez l'état de surveillance de l'agent.";
     }
-  });
-}
+    this.showLogoutToast = true;
+    setTimeout(() => (this.showLogoutToast = false), 4000);
+  }
 
-  // ═══════════════════════════════════════════════════════════════════════════════════════════
-  // ═══════════════════════════════════ Rapport & sortie ══════════════════════════════════════
+  executerPointageArrivee() {
+    const now    = new Date();
+    const isLate = now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 15);
 
-  readonly dureesRapport: { label: string; minutes: number }[] = [
-  { label: '15 min',  minutes: 15  },
-  { label: '30 min',  minutes: 30  },
-  { label: '45 min',  minutes: 45  },
-  { label: '1h',      minutes: 60  },
-  { label: '1h 15 ',  minutes: 75  },
-  { label: '1h 30',   minutes: 90  },
-  { label: '1h 45 ',  minutes: 105 },
-  { label: '2h',      minutes: 120 },
-  { label: '2h 15 ',  minutes: 135 }, 
-  { label: '2h 30',   minutes: 150 },
-  { label: '2h 45 ',  minutes: 165 },
-  { label: '3h',      minutes: 180 },
-  { label: '3h 15 ',  minutes: 195 }, 
-  { label: '3h 30',   minutes: 210 },
-  { label: '3h 45 ',  minutes: 225 },
-  { label: '4h',      minutes: 240 },
-  { label: '4h 15',   minutes: 255 },
-  { label: '4h 30',   minutes: 270 },
-  { label: '4h 45',   minutes: 285 },
-  { label: '5h',      minutes: 300 },
-  { label: '5h 15',   minutes: 315 },
-  { label: '5h 30',   minutes: 330 },
-  { label: '5h 45',   minutes: 345 },
-  { label: '6h',      minutes: 360 },
-  { label: '6h 15',   minutes: 375 },
-  { label: '6h 30',   minutes: 390 },
-  { label: '6h 45',   minutes: 405 },
-  { label: '7h',      minutes: 420 },
-  { label: '7h 15',   minutes: 435 },
-  { label: '7h 30',   minutes: 450 },
-  { label: '7h 45',   minutes: 465 },
-  { label: '8h',      minutes: 480 },
-];
+    this.JourneeService.createJournee({
+      dateDebut: now.toISOString(),
+      Retard   : isLate,
+      employe  : this.employe?.id
+    }).pipe(
+      switchMap((res: any) => {
+        this.currentJournee = res.data;
+        this.startWorkTimer(now);
+        return this.employeService.updateEmploye(this.employe.documentId, {
+          nomComplet: this.employe.nomComplet, phone: this.employe.phone,
+          poste: this.employe.poste, departement: this.employe.departement,
+          localisation: this.employe.localisation, statut: 'Actif'
+        });
+      }),
+      switchMap(() => {
+        const journeeId = this.currentJournee?.id;
+        return journeeId
+          ? this.JourneeService.createSoldePauseInitial(journeeId, { pauseRapide: 2, PauseDejeuner: 1, Autre: '' })
+          : of(null);
+      })
+    ).subscribe({
+      next: (res: any) => {
+        this.soldePause        = res?.data ?? null;
+        this.arriveToast       = true;
+        this.agentSessionActif = false;
+        setTimeout(() => (this.arriveToast = false), 2000);
+        this.checkCurrentPointage(this.employe.id);
+        this.agentDemarrageJourneeId = Number(this.currentJournee.id);
+        this.SocketService.demarrerAgent(this.employe.id, this.currentJournee.id);
+        if (this.agentPollingInterval) clearInterval(this.agentPollingInterval);
+      },
+      error: (err) => console.error('❌ Erreur pointage arrivée:', err)
+    });
+  }
 
-getWorkingTimeMinutes(): number {
-  if (!this.workingTime || this.workingTime === '00:00:00') return 0;
-  const parts = this.workingTime.split(':').map(Number);
-  return parts[0] * 60 + parts[1]; 
-}
- 
+  pointerArrivee() {
+    if (this.isWeekend() || this.isEnConge()) return;
 
-getTotalMinutes(): number {
-  return this.projetsRapport.reduce((total, p) => total + (p.heures || 0), 0);
-}
+    if (this.projetsAfectes.length === 0) {
+      this.logoutMessage = "Aucun projet affecté. Contactez votre administrateur.";
+      this.showLogoutToast = true;
+      setTimeout(() => (this.showLogoutToast = false), 4000);
+      return;
+    }
 
-getTotalHeures(): string {
-  const total = this.getTotalMinutes();
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}min`;
-}
+    if (!this.agentInstalle || !this.agentConnecte) {
+      this.afficherToastPointageBloque();
+      return;
+    }
 
-isTotalDepasse(): boolean {
-  return this.getTotalMinutes() > this.getWorkingTimeMinutes();
-}
- 
-getDepassementMessage(): string {
-  const totalMin   = this.getTotalMinutes();
-  const workMin    = this.getWorkingTimeMinutes();
-  const diffMin    = totalMin - workMin;
-  const h = Math.floor(diffMin / 60);
-  const m = diffMin % 60;
-  const diffStr = h > 0 ? `${h}h ${m}min` : `${m} min`;
-  return `Le total (${this.getTotalHeures()}) dépasse votre temps de travail (${this.workingTime}) de ${diffStr}.`;
-}
+    this.agentVerificationEnCours = true;
+    this.SocketService.pingAgent(this.employe.id).subscribe({
+      next: (status: any) => {
+        this.ngZone.run(() => {
+          this.agentVerificationEnCours = false;
+          this.agentConnecte            = status?.connecte === true;
+          this.mettreAJourEtatAgent();
+          if (!this.agentConnecte) {
+            this.afficherToastPointageBloque();
+            this.cdr.detectChanges();
+            return;
+          }
+          this.executerPointageArrivee();
+        });
+      },
+      error: () => {
+        this.agentVerificationEnCours = false;
+        this.agentConnecte            = false;
+        this.agentSessionActif        = false;
+        this.afficherToastPointageBloque();
+      }
+    });
+  }
 
-selectDureeRapport(projet: any, minutes: number) {
-  projet.heures     = minutes;
-  projet.minutesStr = String(minutes);
-}
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.currentJournee && !this.currentJournee.dateFin) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
 
+  // ─── Pointer sortie ───────────────────────────────────────
   pointerSortie() {
     if (!this.currentJournee) return;
     if (this.pauseEnCoursLoading) {
       this.logoutMessage = "Vérification de l'état de pause en cours. Patientez.";
-      this.logoutBlocked = true;
       this.showLogoutToast = true;
-      setTimeout(() => this.showLogoutToast = false, 4000);
+      setTimeout(() => (this.showLogoutToast = false), 4000);
       return;
     }
-    if (!this.agentConnecte || !this.agentSessionActif) {
-      this.afficherToastPointageBloque();
-      return;
-    }
-    this.openRapportDialog();
+
+    // On revérifie l'état réel de l'agent avant de bloquer la sortie.
+    // Cela évite qu'un léger retard d'UI empêche le pointage de sortie
+    // alors que l'agent est bien actif côté desktop.
+    this.agentVerificationEnCours = true;
+    this.SocketService.pingAgent(this.employe.id).subscribe({
+      next: (status: any) => {
+        this.ngZone.run(() => {
+          this.agentVerificationEnCours = false;
+          this.agentConnecte = status?.connecte === true;
+
+          const actifEmploye = status?.actifEmploye === true;
+          const statusJourneeId = status?.journeeId ?? null;
+          const currentJourneeId = this.getJourneeSocketId(this.currentJournee);
+
+          if (currentJourneeId != null && statusJourneeId != null) {
+            this.agentSessionActif = actifEmploye && Number(statusJourneeId) === Number(currentJourneeId);
+          } else {
+            this.agentSessionActif = actifEmploye;
+          }
+
+          this.mettreAJourEtatAgent();
+
+          if (!this.agentConnecte || !this.agentSessionActif) {
+            this.afficherToastPointageBloque();
+            this.cdr.detectChanges();
+            return;
+          }
+
+          this.openRapportDialog();
+          this.cdr.detectChanges();
+        });
+      },
+      error: () => {
+        this.agentVerificationEnCours = false;
+        this.agentConnecte = false;
+        this.agentSessionActif = false;
+        this.afficherToastPointageBloque();
+      }
+    });
   }
 
   openRapportDialog() {
-  this.projetsRapport  = [{ projetId: '', description: '', heures: 0, minutesStr: '' }];
-  this.displayRapportModal = true;
- 
-  this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
-    next: (res: any) => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      this.projetsDisponibles = res.data
-        .map((affectation: any) => affectation.projet)
-        .filter((projet: any) => {
-          if (!projet?.datelimite) return true;
-          return new Date(projet.datelimite) >= today;
-        });
-    },
-    error: (err) => console.error('Erreur projets affectés:', err)
-  });
-}
- 
+    this.projetsRapport      = [{ projetId: '', description: '', heures: 0 }];
+    this.displayRapportModal = true;
+
+    this.AffectationService.getAffectationsByEmp(this.employe.id).subscribe({
+      next: (res: any) => {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        this.projetsDisponibles = res.data
+          .map((affectation: any) => affectation.projet)
+          .filter((projet: any) => {
+            if (!projet?.datelimite) return true;
+            return new Date(projet.datelimite) >= today;
+          });
+      },
+      error: (err) => console.error('Erreur projets affectés:', err)
+    });
+  }
 
   closeRapportDialog() {
     this.displayRapportModal = false;
-    this.projetsRapport = [];
+    this.projetsRapport      = [];
   }
 
   closeRapportDialogOnOverlay(event: any) {
     if (event.target.classList.contains('rapport-overlay')) this.closeRapportDialog();
   }
 
-  addProjet() {
-  this.projetsRapport.push({ projetId: '', description: '', heures: 0, minutesStr: '' });
-}
-
-  removeProjet(index: number) {
-    this.projetsRapport.splice(index, 1);
-  }
-
+  addProjet()              { this.projetsRapport.push({ projetId: '', description: '', heures: 0 }); }
+  removeProjet(index: number) { this.projetsRapport.splice(index, 1); }
+  getTotalHeures(): number { return this.projetsRapport.reduce((total, p) => total + (p.heures || 0), 0); }
 
   submitRapportEtSortie() {
-  const invalid = this.projetsRapport.some(p => !p.projetId || !p.description || !p.heures);
-  if (invalid) {
-    alert('Veuillez remplir tous les champs pour chaque projet.');
-    return;
-  }
+    if (this.sortieSoumissionEnCours) return;
 
-  if (this.isTotalDepasse()) {
-    alert(`⚠️ ${this.getDepassementMessage()}`);
-    return;
-  }
- 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
- 
-  const projetDepasse = this.projetsRapport.some(p => {
-    const projet = this.projetsDisponibles.find((d: any) => d.id == p.projetId);
-    if (!projet?.dateLimite) return false;
-    return new Date(projet.dateLimite) < today;
-  });
- 
-  if (projetDepasse) {
-    alert('❌ Un ou plusieurs projets sélectionnés ont une deadline dépassée.');
-    return;
-  }
- 
-  if (!this.currentJournee) return;
- 
-  const journeeId = this.currentJournee.documentId || this.currentJournee.id;
+    const invalid = this.projetsRapport.some(p => !p.projetId || !p.description || !p.heures);
+    if (invalid) { alert('Veuillez remplir tous les champs pour chaque projet.'); return; }
 
-  this.rapportService.createRapport({
-    journee    : journeeId,
-    DateRapport: new Date().toISOString()
-  }).pipe(
-    switchMap((rapportRes: any) => {
-      const rapportId = rapportRes.data.id;
-      const lignes$   = this.projetsRapport.map(p =>
-        this.rapportService.createLigneRapport({
-          description    : p.description,
-          heuresTravaille: +(p.heures / 60).toFixed(2), 
-          projet         : p.projetId,
-          rapport        : rapportId
-        })
-      );
-      return forkJoin(lignes$);
-    }),
-    switchMap(() =>
-      this.JourneeService.updateJournee(journeeId, { dateFin: new Date().toISOString() })
-    ),
-    switchMap(() =>
-      this.employeService.updateEmploye(this.employe.documentId, {
-        nomComplet  : this.employe.nomComplet,
-        phone       : this.employe.phone,
-        poste       : this.employe.poste,
-        departement : this.employe.departement,
-        localisation: this.employe.localisation,
-        statut      : 'Inactif'
-      })
-    )
-  ).subscribe({
-    next: () => {
-      clearInterval(this.workInterval);
-      if (this.currentJournee) {
-        this.currentJournee = { ...this.currentJournee, dateFin: new Date().toISOString() };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const projetDepasse = this.projetsRapport.some(p => {
+      const projet = this.projetsDisponibles.find((d: any) => d.id == p.projetId);
+      if (!projet?.datelimite) return false;
+      return new Date(projet.datelimite) < today;
+    });
+    if (projetDepasse) { alert('❌ Un ou plusieurs projets sélectionnés ont une deadline dépassée.'); return; }
+    if (!this.currentJournee) return;
+
+    const journeeId = this.currentJournee.documentId || this.currentJournee.id;
+    this.sortieSoumissionEnCours = true;
+
+    this.rapportService.createRapport({
+      journee    : journeeId,
+      DateRapport: new Date().toISOString()
+    }).pipe(
+      switchMap((rapportRes: any) => {
+        const rapportId = rapportRes.data.id;
+        const lignes$   = this.projetsRapport.map(p =>
+          this.rapportService.createLigneRapport({
+            description    : p.description,
+            heuresTravaille: p.heures,
+            projet         : p.projetId,
+            rapport        : rapportId
+          })
+        );
+        return forkJoin(lignes$);
+      }),
+      switchMap(() => this.JourneeService.updateJournee(journeeId, { dateFin: new Date().toISOString() })),
+      switchMap(() => this.employeService.updateEmploye(this.employe.documentId, {
+        nomComplet: this.employe.nomComplet, phone: this.employe.phone,
+        poste: this.employe.poste, departement: this.employe.departement,
+        localisation: this.employe.localisation, statut: 'Inactif'
+      }))
+    ).subscribe({
+      next: () => {
+        clearInterval(this.workInterval);
+        if (this.currentJournee) {
+          this.currentJournee = { ...this.currentJournee, dateFin: new Date().toISOString() };
+        }
+        this.soldePause        = null;
+        this.workingTime       = '00:00:00';
+        this.agentDemarrageJourneeId = null;
+        this.agentSessionActif = false;
+        this.sortieSoumissionEnCours = false;
+        this.closeRapportDialog();
+        this.calculerMetriques();
+        this.sortirToast = true;
+        setTimeout(() => (this.sortirToast = false), 2000);
+        this.SocketService.arreterAgent(this.employe.id);
+        const journeeIdForCleanup = this.currentJournee?.id ?? this.currentJournee?.documentId;
+        if (journeeIdForCleanup) {
+          this.SocketService.nettoyerPausesSortie(this.employe.id, Number(journeeIdForCleanup));
+        }
+      },
+      error: (err) => {
+        this.sortieSoumissionEnCours = false;
+        console.error('❌ Erreur lors de la sortie:', err);
       }
-      this.soldePause        = null;
-      this.workingTime       = '00:00:00';
-      this.agentSessionActif = false;
-      this.closeRapportDialog();
-      this.calculerMetriques();
-      this.sortirToast = true;
-      setTimeout(() => this.sortirToast = false, 2000);
-      this.SocketService.arreterAgent(this.employe.id);
-      const journeeIdForCleanup = this.currentJournee?.id ?? this.currentJournee?.documentId;
-      if (journeeIdForCleanup) {
-        this.SocketService.nettoyerPausesSortie(this.employe.id, Number(journeeIdForCleanup));
-      }
-    },
-    error: (err) => {
-      console.error('❌ Erreur lors de la sortie:', err);
-      if (err.error?.error) console.error('   → Détail Strapi:', err.error.error.message);
-    }
-  });
-}
- 
+    });
+  }
 
-getDureeLabel(minutes: number): string {
-  const found = this.dureesRapport.find(d => d.minutes === minutes);
-  if (found) return found.label;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}min`;
-}
-
-getProjetNom(projetId: string): string {
-  const p = this.projetsDisponibles.find((d: any) => String(d.id) === String(projetId));
-  return p?.titre ?? '';
-}
-
-
-  // ═══════════════════════════════════════════════════════════════════════════════════════
-  // ════════════════════════════════════ Pause ════════════════════════════════════════════
-
-raisons = [
-  { label: 'Toilettes',      icon: 'fas fa-toilet',    type: 'rapide'   },
-  { label: 'Pause café',     icon: 'fas fa-mug-hot',   type: 'rapide'   },
-  { label: 'Pause déjeuner', icon: 'fas fa-utensils',  type: 'dejeuner' },
-  { label: 'Pause prière',   icon: 'fas fa-pray',      type: 'rapide'   },
-  { label: 'Pause cigarette',icon: 'fas fa-smoking', type: 'rapide'   },
-  { label: 'Autre raison',   icon: 'fas fa-pen',       type: 'autre'    }
-];
-
-  getSoldeOffset(solde: number, max: number): number {
-  if (!max) return 100;
-  const pct = (solde / max) * 100;
-  return 100 - pct;
-}
- 
-// ✅ Heure de retour prévue (affichée en vert sous les durées)
-getRetourPrevu(): string {
-  if (!this.dureePause) return '--';
-  const retour = new Date(Date.now() + this.dureePause * 60000);
-  return `${retour.getHours().toString().padStart(2,'0')}:${retour.getMinutes().toString().padStart(2,'0')}`;
-}
-
+  // ─── Pause ────────────────────────────────────────────────
+  raisons = [
+    { label: 'Toilettes',        emoji: '🚻', type: 'rapide'   },
+    { label: 'Pause café',       emoji: '☕', type: 'rapide'   },
+    { label: 'Pause déjeuner',   emoji: '🍽️', type: 'dejeuner' },
+    { label: 'Pause prière',     emoji: '🤲', type: 'rapide'   },
+    { label: 'Pause cigarette',  emoji: '🚬', type: 'rapide'   },
+    { label: 'Autre raison',     emoji: '✏️', type: 'autre'    }
+  ];
 
   getDureesDisponibles(): { label: string; minutes: number }[] {
     const type = this.getRaisonType();
-
     if (type === 'dejeuner') {
       return [
         { label: '30 minutes', minutes: 30 },
         { label: '45 minutes', minutes: 45 },
-        { label: '1 heure', minutes: 60 }
+        { label: '1 heure',    minutes: 60 }
       ];
     }
-
     if (type === 'autre') {
       return [
-        { label: '5 minutes', minutes: 5 },
+        { label: '5 minutes',  minutes: 5  },
         { label: '10 minutes', minutes: 10 },
         { label: '15 minutes', minutes: 15 },
         { label: '30 minutes', minutes: 30 },
         { label: '45 minutes', minutes: 45 },
-        { label: '1 heure', minutes: 60 },
-        { label: '1h 30min', minutes: 90 },
-        { label: '2 heures', minutes: 120 },
-        { label: '3 heures', minutes: 180 }
+        { label: '1 heure',    minutes: 60 },
+        { label: '1h 30min',   minutes: 90 },
+        { label: '2 heures',   minutes: 120},
+        { label: '3 heures',   minutes: 180}
       ];
     }
-
     return [
-      { label: '5 minutes', minutes: 5 },
+      { label: '5 minutes',  minutes: 5  },
       { label: '10 minutes', minutes: 10 },
       { label: '15 minutes', minutes: 15 },
       { label: '30 minutes', minutes: 30 }
@@ -1617,55 +1929,52 @@ getRetourPrevu(): string {
 
   selectRaison(raison: string) {
     this.raisonPause = raison;
-    this.dureePause = 0;
+    this.dureePause  = 0;
     if (raison !== 'Autre raison') this.autreRaisonTexte = '';
   }
 
- openPauseDialog() {
-
-  if (!this.currentJournee) {
-    this.logoutMessage = 'Vous devez pointer votre arrivée avant de demander une pause.';
-    this.showLogoutToast = true;
-    setTimeout(() => this.showLogoutToast = false, 3500);
-    return;
+  openPauseDialog() {
+    if (!this.currentJournee) {
+      this.logoutMessage = 'Vous devez pointer votre arrivée avant de demander une pause.';
+      this.showLogoutToast = true;
+      setTimeout(() => (this.showLogoutToast = false), 3500);
+      return;
+    }
+    if (this.pauseEnCoursLoading) {
+      this.logoutMessage = 'Vérification en cours. Patientez quelques secondes.';
+      this.showLogoutToast = true;
+      setTimeout(() => (this.showLogoutToast = false), 3500);
+      return;
+    }
+    if (this.pauseEnCours?.statut === 'Approuvé') {
+      this.logoutMessage = "Une pause est déjà en cours. Terminez-la avant d'en démarrer une nouvelle.";
+      this.showLogoutToast = true;
+      setTimeout(() => (this.showLogoutToast = false), 3500);
+      return;
+    }
+    if (!this.agentConnecte) { this.afficherToastPointageBloque(); return; }
+    if (!this.agentSessionActif) {
+      this.afficherToastPointageBloque();
+      this.verifierAgentEnTempsReel();
+    }
+    this.raisonPause      = '';
+    this.dureePause       = 0;
+    this.autreRaisonTexte = '';
+    this.displayPauseModal = true;
   }
-  if (this.pauseEnCoursLoading) {
-    this.logoutMessage = 'Vérification en cours. Patientez quelques secondes.';
-    this.showLogoutToast = true;
-    setTimeout(() => this.showLogoutToast = false, 3500);
-    return;
-  }
-
-  if (this.pauseEnCours?.statut === 'Approuvé') {
-    this.logoutMessage = 'Une pause est déjà en cours. Terminez-la avant d\'en démarrer une nouvelle.';
-    this.showLogoutToast = true;
-    setTimeout(() => this.showLogoutToast = false, 3500);
-    return;
-  }
-  if (!this.agentConnecte || !this.agentSessionActif) {
-    this.afficherToastPointageBloque();
-    return;
-  }
-  this.raisonPause     = '';
-  this.dureePause      = 0;
-  this.autreRaisonTexte = '';
-  this.displayPauseModal = true;
-}
 
   closePauseDialog() {
     this.displayPauseModal = false;
-    this.raisonPause = '';
-    this.dureePause = 0;
-    this.autreRaisonTexte = '';
+    this.raisonPause       = '';
+    this.dureePause        = 0;
+    this.autreRaisonTexte  = '';
   }
 
   closePauseDialogOnOverlay(event: any) {
     if (event.target.classList.contains('pause-overlay')) this.closePauseDialog();
   }
 
-  selectDuree(duree: number) {
-    this.dureePause = duree;
-  }
+  selectDuree(duree: number) { this.dureePause = duree; }
 
   getRaisonType(): string {
     return this.raisons.find(r => r.label === this.raisonPause)?.type || '';
@@ -1674,7 +1983,7 @@ getRetourPrevu(): string {
   getSoldeDisponible(): number {
     if (!this.soldePause) return 0;
     const type = this.getRaisonType();
-    if (type === 'rapide') return this.soldePause.pauseRapide ?? 0;
+    if (type === 'rapide')   return this.soldePause.pauseRapide ?? 0;
     if (type === 'dejeuner') return this.soldePause.PauseDejeuner ?? 0;
     return 0;
   }
@@ -1685,93 +1994,69 @@ getRetourPrevu(): string {
     return this.getSoldeDisponible() <= 0;
   }
 
-  DemanderPause() {
-    const type = this.getRaisonType();
-    const raisonFinale = type === 'autre'
-      ? this.autreRaisonTexte.trim()
-      : this.raisonPause;
+  envoyerDemandePause() {
+    const type         = this.getRaisonType();
+    const raisonFinale = type === 'autre' ? this.autreRaisonTexte.trim() : this.raisonPause;
 
-    if (!raisonFinale || !this.dureePause) {
-      alert('Veuillez choisir une raison et une durée.');
+    if (!raisonFinale || !this.dureePause) { alert('Veuillez choisir une raison et une durée.'); return; }
+    if (!this.agentConnecte || !this.agentSessionActif) { this.afficherToastPointageBloque(); return; }
+    if (type !== 'autre' && this.isSoldeInsuffisant()) { alert('Solde de pauses insuffisant.'); return; }
+    if (this.pauseEnCours?.statut === 'Approuvé') {
+      alert("Une pause est déjà en cours. Terminez-la avant d'en démarrer une nouvelle.");
       return;
     }
-    if (!this.agentConnecte || !this.agentSessionActif) {
-      this.afficherToastPointageBloque();
-      return;
-    }
-    if (type !== 'autre' && this.isSoldeInsuffisant()) {
-      alert('Solde de pauses insuffisant.');
-      return;
-    }
-    
-   if (this.pauseEnCours?.statut === 'Approuvé') {
-  alert('Une pause est déjà en cours. Terminez-la avant d\'en démarrer une nouvelle.');
-  return;
-}
 
-    const now = new Date();
-    const dateFin = new Date(now.getTime() + this.dureePause * 60 * 1000);
+    const now          = new Date();
+    const dateFin      = new Date(now.getTime() + this.dureePause * 60 * 1000);
     const needsApproval = type === 'autre';
 
-    const pausePayload = {
+    this.PauseService.createPause({
       DateDebut: now.toISOString(),
-      dateFin: dateFin.toISOString(),
-      raison: raisonFinale,
-      statut: needsApproval ? 'En attente' : 'Approuvé',
-      retard: false,
-      journee: this.currentJournee.id
-    };
-
-    this.PauseService.createPause(pausePayload).subscribe({
+      dateFin  : dateFin.toISOString(),
+      raison   : raisonFinale,
+      statut   : needsApproval ? 'En attente' : 'Approuvé',
+      retard   : false,
+      journee  : this.currentJournee.id
+    }).subscribe({
       next: (res: any) => {
-        this.pauseEnCours = res.data;
+        this.pauseEnCours  = res.data;
         this.pauseEnRetard = false;
 
         if (needsApproval) {
           this.SocketService.emitNotification('nouvelle_demande_pause', {
             employeNom: this.employe.nomComplet,
-            employeId: this.employe.id,
-            typePause: raisonFinale,
-            duree: this.dureePause,
-            heure: now.toLocaleTimeString()
+            employeId : this.employe.id,
+            typePause : raisonFinale,
+            duree     : this.dureePause,
+            heure     : now.toLocaleTimeString()
           });
-            this.pauseDemandeToast = true;
-            setTimeout(() => this.pauseDemandeToast = false, 3500);
+          this.pauseDemandeToast = true;
+          setTimeout(() => (this.pauseDemandeToast = false), 3500);
         } else {
           this.employeService.updateEmploye(this.employe.documentId, {
-            nomComplet: this.employe.nomComplet,
-            phone: this.employe.phone,
-            poste: this.employe.poste,
-            departement: this.employe.departement,
-            localisation: this.employe.localisation,
-            statut: 'En pause'
+            nomComplet: this.employe.nomComplet, phone: this.employe.phone,
+            poste: this.employe.poste, departement: this.employe.departement,
+            localisation: this.employe.localisation, statut: 'En pause'
           }).subscribe({
-            next: () => { this.employe.statut = 'En pause'; },
+            next : () => { this.employe.statut = 'En pause'; },
             error: (err) => console.error('❌ Erreur statut En pause:', err)
           });
-
           this.decrementerSolde(type);
           this.startPauseTimer(dateFin);
-
           this.checkCurrentPointage(this.employe.id);
-           
           this.SocketService.emitNotification('pause_rapide_debut', {
-              employeId  : this.employe.id,
-              employeNom : this.employe.nomComplet,
-              raison     : raisonFinale,
-              dateFin    : dateFin.toISOString(),
-              heure      : now.toLocaleTimeString()
-            });
-
+            employeId : this.employe.id,
+            employeNom: this.employe.nomComplet,
+            raison    : raisonFinale,
+            dateFin   : dateFin.toISOString(),
+            heure     : now.toLocaleTimeString()
+          });
           this.SocketService.emitNotification('pause_debut', {
             employeId: this.employe.id,
             raison   : raisonFinale,
             heure    : now.toLocaleTimeString()
-        });
-
-        console.log('☕ Signal pause_debut envoyé');
+          });
         }
-
         this.closePauseDialog();
       },
       error: (err) => console.error('❌ Erreur création pause :', err)
@@ -1780,93 +2065,72 @@ getRetourPrevu(): string {
 
   decrementerSolde(type: string) {
     if (!this.soldePause) return;
-
     const soldeId = this.soldePause.documentId || this.soldePause.id;
     let payload: any = {};
-
-    if (type === 'rapide') {
-      payload = { pauseRapide: (this.soldePause.pauseRapide ?? 1) - 1 };
-    } else if (type === 'dejeuner') {
-      payload = { PauseDejeuner: (this.soldePause.PauseDejeuner ?? 1) - 1 };
-    }
+    if (type === 'rapide')   payload = { pauseRapide: (this.soldePause.pauseRapide ?? 1) - 1 };
+    if (type === 'dejeuner') payload = { PauseDejeuner: (this.soldePause.PauseDejeuner ?? 1) - 1 };
 
     this.PauseService.updateSolde(soldeId, payload).subscribe({
       next: () => {
-        if (type === 'rapide') this.soldePause.pauseRapide--;
-        else if (type === 'dejeuner') this.soldePause.PauseDejeuner--;
+        if (type === 'rapide')   this.soldePause.pauseRapide--;
+        if (type === 'dejeuner') this.soldePause.PauseDejeuner--;
       },
       error: (err) => console.error('❌ Erreur mise à jour solde :', err)
     });
   }
 
-  //───────────────────────────────────────
-  // ───────── Terminer pause ─────────────
+  terminerPause() {
+    if (!this.pauseEnCours) return;
+    if (!this.agentConnecte) {
+      this.logoutMessage = "Impossible de terminer la pause : l'agent n'est pas connecté.";
+      this.showLogoutToast = true;
+      setTimeout(() => (this.showLogoutToast = false), 4000);
+      return;
+    }
 
-  
- terminerPause() {
-  if (!this.pauseEnCours) return;
-  if (!this.agentConnecte) {
-    this.logoutMessage = "Impossible de terminer la pause : l'agent n'est pas connecté.";
-    this.logoutBlocked = true;
-    this.showLogoutToast = true;
-    setTimeout(() => this.showLogoutToast = false, 4000);
-    return;
-  }
+    const id             = this.pauseEnCours.documentId || this.pauseEnCours.id;
+    const now            = new Date();
+    const datefinPrevue  = new Date(this.pauseEnCours.dateFin);
+    const retard         = now > datefinPrevue;
+    const dureeRetard    = retard ? Math.floor((now.getTime() - datefinPrevue.getTime()) / 60000) : 0;
 
-  const id = this.pauseEnCours.documentId || this.pauseEnCours.id;
-  const now = new Date();
-  const datefinPrevue = new Date(this.pauseEnCours.dateFin);
-  const retard = now > datefinPrevue;
+    this.PauseService.updatePause(id, {
+      dateFin    : now.toISOString(),
+      statut     : 'Terminé',
+      retard,
+      dureeRetard
+    }).subscribe({
+      next: () => {
+        this.pauseEnCours  = null;
+        this.pauseEnRetard = false;
+        if (this.retardInterval) { clearInterval(this.retardInterval); this.retardInterval = null; }
+        this.retardDuree  = 0;
+        this.pauseRestant = '00:00';
 
-  const dureeRetard = retard
-    ? Math.floor((now.getTime() - datefinPrevue.getTime()) / 60000)
-    : 0;
+        this.checkCurrentPointage(this.employe.id);
 
-  this.PauseService.updatePause(id, {
-    dateFin    : now.toISOString(),
-    statut     : 'Terminé',
-    retard     : retard,
-    dureeRetard: dureeRetard 
-  }).subscribe({
-    next: () => {
-       this.pauseEnCours  = null;
-       this.pauseEnRetard = false;
+        this.SocketService.emitNotification('pause_fin', {
+          employeId: this.employe.id,
+          heure    : new Date().toLocaleTimeString()
+        });
 
-      
-        if (this.retardInterval) {
-          clearInterval(this.retardInterval);
-          this.retardInterval = null;
+        if (this.currentJournee) {
+          this.startWorkTimer(new Date(this.currentJournee.dateDebut));
         }
-        this.retardDuree = 0;
-      this.pauseRestant = '00:00';
 
-      this.checkCurrentPointage(this.employe.id);
-
-      this.SocketService.emitNotification('pause_fin', {
-        employeId: this.employe.id,
-        heure    : new Date().toLocaleTimeString()
-      });
-      console.log('▶️ Signal pause_fin envoyé');
-
-      if (this.currentJournee) {
-        this.startWorkTimer(new Date(this.currentJournee.dateDebut));
-      }
-
-      this.employeService.updateEmploye(this.employe.documentId, {
-        nomComplet  : this.employe.nomComplet,
-        phone       : this.employe.phone,
-        poste       : this.employe.poste,
-        departement : this.employe.departement,
-        localisation: this.employe.localisation,
-        statut      : 'Actif'
-      }).subscribe({
-        next : () => { this.employe.statut = 'Actif'; },
-        error: (err) => console.error('❌ Erreur statut Actif:', err)
-      });
-    },
-    error: (err) => console.error('❌ Erreur terminer pause :', err)
-  });
-}
-
-
+        this.employeService.updateEmploye(this.employe.documentId, {
+          nomComplet  : this.employe.nomComplet,
+          phone       : this.employe.phone,
+          poste       : this.employe.poste,
+          departement : this.employe.departement,
+          localisation: this.employe.localisation,
+          statut      : 'Actif'
+        }).subscribe({
+          next : () => { this.employe.statut = 'Actif'; },
+          error: (err) => console.error('❌ Erreur statut Actif:', err)
+        });
+      },
+      error: (err) => console.error('❌ Erreur terminer pause :', err)
+    });
+  }
 }

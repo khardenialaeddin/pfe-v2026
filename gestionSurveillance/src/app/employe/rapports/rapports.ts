@@ -4,10 +4,10 @@ import { EmployeService } from '../../Services/employe';
 import { Router } from '@angular/router';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Chatbot } from '../../chatbot/chatbot';
 import { forkJoin, switchMap } from 'rxjs';
 import { Journee } from '../../Services2/journee';
 import { Affectation } from '../../Services/affectation';
-import { Chatbot } from '../../chatbot/chatbot';
 import { Pause } from '../../Services2/pause';
 import { NotifDrawer } from '../../notif-drawer/notif-drawer';
 
@@ -135,6 +135,7 @@ logout() {
   executerLogout() {
     localStorage.removeItem('user');
     localStorage.removeItem('jwt');
+    localStorage.removeItem('employe_theme');
     this.router.navigate(['/login']);
   }
 

@@ -26,6 +26,7 @@ export interface ChatButton {
 export class Chatbot implements OnInit, AfterViewChecked {
   @Input() agentName: string = "Assistant IOWATCH";
   @Input() agentStatus: string = "En ligne";
+  @Input() mode: 'default' | 'installation' = 'default';
   @ViewChild('messagesContainer') messagesContainer!: ElementRef;
 
   isOpen       = false;
@@ -39,6 +40,25 @@ export class Chatbot implements OnInit, AfterViewChecked {
   private shouldScroll = false;
 
   private flowMap: Record<string, { botText: string; buttons: ChatButton[] }> = {
+
+    'INSTALL_WELCOME': {
+      botText: `Bonjour. Je suis l'assistant d'installation **IOWATCH**.\n\nJe vous aide uniquement a installer et activer l'agent sur ce poste.\n\nChoisissez l'etape sur laquelle vous avez besoin d'aide.`,
+      buttons: [
+        { label: "Telecharger l'agent", action: 'DOWNLOAD_WIN', style: 'primary' },
+        { label: "Etapes d'installation", action: 'INSTALL_STEPS_WIN', style: 'secondary' },
+        { label: 'Autorisations Windows', action: 'WIN_ANTIVIRUS', style: 'secondary' },
+        { label: "Verifier l'installation", action: 'FINAL_CHECK', style: 'secondary' },
+      ]
+    },
+
+    'INSTALL_HELP': {
+      botText: `Je suis disponible sur cette page uniquement pour l'installation de l'agent.\n\nJe peux vous guider pour le telechargement, l'execution du setup, les autorisations Windows et la verification finale.`,
+      buttons: [
+        { label: "Telecharger l'agent", action: 'DOWNLOAD_WIN', style: 'primary' },
+        { label: "Voir les etapes", action: 'INSTALL_STEPS_WIN', style: 'secondary' },
+        { label: 'Contacter le support', action: 'SUPPORT', style: 'secondary' },
+      ]
+    },
 
     'WELCOME': {
       botText: `Bonjour 👋 Je suis l'assistant **IOWATCH**.\n\nJe peux vous aider avec l'installation de l'agent, vos pointages, congés, pauses et rapports.\n\nQue puis-je faire pour vous ?`,
@@ -499,6 +519,14 @@ export class Chatbot implements OnInit, AfterViewChecked {
     { keywords: ['mettre à jour', 'update', 'version', 'mise à jour'],        action: 'UPDATE_AGENT'       },
   ];
 
+  private installationKeywordMap: { keywords: string[]; action: string }[] = [
+    { keywords: ['installer', 'installation', 'agent', 'setup', 'telecharger', 'download', 'exe'], action: 'CHOOSE_OS' },
+    { keywords: ['windows', 'defender', 'securite', 'autorisation', 'bloque', 'antivirus'], action: 'WIN_ANTIVIRUS' },
+    { keywords: ['code', 'configurer', 'activer', 'nom incorrect'], action: 'CONFIG_AGENT' },
+    { keywords: ['deconnecte', 'connexion', 'connecte', 'statut'], action: 'DISCONNECTED' },
+    { keywords: ['support', 'aide', 'probleme', 'erreur', 'bug'], action: 'SUPPORT' }
+  ];
+
   constructor(private sanitizer: DomSanitizer) {}
 
   formatText(text: string): SafeHtml {
@@ -510,7 +538,7 @@ export class Chatbot implements OnInit, AfterViewChecked {
   }
 
   ngOnInit(): void {
-    this.triggerBotResponse('WELCOME');
+    this.triggerBotResponse(this.mode === 'installation' ? 'INSTALL_WELCOME' : 'WELCOME');
   }
 
   ngAfterViewChecked(): void {
@@ -521,6 +549,12 @@ export class Chatbot implements OnInit, AfterViewChecked {
   }
 
   triggerBotResponse(action: string): void {
+    if (this.mode === 'installation') {
+      if (action === 'WELCOME') action = 'INSTALL_WELCOME';
+      if (['POINTAGE_MENU', 'CONGE_MENU', 'PAUSE_MENU', 'RAPPORT_MENU', 'FAQ_MENU', 'CONTACT_ADMIN'].includes(action)) {
+        action = 'INSTALL_HELP';
+      }
+    }
     const flow = this.flowMap[action];
     if (!flow) return;
     this.isTyping = true;
@@ -550,7 +584,8 @@ export class Chatbot implements OnInit, AfterViewChecked {
     this.userInput    = '';
     this.shouldScroll = true;
     const lower   = text.toLowerCase();
-    const matched = this.keywordMap.find(k => k.keywords.some(kw => lower.includes(kw)));
+    const map = this.mode === 'installation' ? this.installationKeywordMap : this.keywordMap;
+    const matched = map.find(k => k.keywords.some(kw => lower.includes(kw)));
     this.triggerBotResponse(matched ? matched.action : 'SUPPORT');
   }
 

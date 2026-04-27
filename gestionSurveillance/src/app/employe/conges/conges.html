@@ -10,6 +10,7 @@
 </head>
 
 <body>
+  <div class="dashboard-shell">
 
   <!-- HEADER identique (avec lien actif sur "Demandes de congés" pour correspondre) -->
   <header class="navbar">
@@ -43,7 +44,6 @@
 
   <!-- Droite -->
   <div class="nav-right">
-
      <div class="notif-btn" [class.has-notif]="unreadCount > 0" (click)="drawerOpen = true">
   <i class="bi bi-bell"></i>
   <span class="notif-badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
@@ -245,8 +245,6 @@
   agentName="Assistant d'Installation" 
   agentStatus="En ligne">
 </app-chatbot>
-
-
 
   <!-------------- POPUP DE DEMANDE DE CONGÉ --------------------->
 
@@ -466,9 +464,7 @@
   </div>
 </div>
 
-
-
-
+</div>
 </body>
 
 </html>

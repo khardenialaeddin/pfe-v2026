@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body>
+  <div class="admin-dashboard-shell">
   <!-- SIDEBAR (identique, avec Notifications actif et badge 2) -->
   <aside *ngIf="isReady" class="sidebar" [class.sidebar-collapsed]="sidebarCollapsed">
 
@@ -178,15 +179,15 @@
   <!-- Filtre type -->
   <div class="filter-tabs">
     <button class="filter-tab" [class.active]="filtreActif === 'tous'" (click)="setFiltre('tous')">
-      Tout <span class="tab-count">{{ messages.length + alertes.length }}</span>
+      Tout <span class="tab-count">{{ getNonLusCount() }}</span>
     </button>
     <button class="filter-tab" [class.active]="filtreActif === 'messages'" (click)="setFiltre('messages')">
       <i class="bi bi-envelope-fill"></i> Messages
-      <span class="tab-count">{{ messages.length }}</span>
+      <span class="tab-count">{{ getMessagesNonLusCount() }}</span>
     </button>
     <button class="filter-tab" [class.active]="filtreActif === 'alertes'" (click)="setFiltre('alertes')">
       <i class="bi bi-shield-exclamation"></i> Alertes
-      <span class="tab-count" [class.cnt-red]="alertesActives > 0">{{ alertes.length }}</span>
+      <span class="tab-count" [class.cnt-red]="getAlertesNonLuesCount() > 0">{{ getAlertesNonLuesCount() }}</span>
     </button>
   </div>
 
@@ -236,60 +237,95 @@
   </div>
 
   <div class="notifications-list" *ngIf="!loading">
-  <ng-container *ngIf="getItemsFiltres() as items">
+  <ng-container *ngIf="getItemsGroupesParEmploye() as groupes">
     
-    <ng-container *ngIf="items.length > 0; else emptyState">
-      <div class="notification-item"
-           *ngFor="let item of items"
-           [class.item-nonlu]="!item.estLu"
-           (click)="marquerLu(item)"
-           style="cursor:pointer;">
-
-        <div class="notification-icon"
-             [style.background]="item.type === 'alerte' ? '#fff5eb' : '#f0f4fe'"
-             [style.color]="item.type === 'alerte' ? '#b45b0a' : '#3a4bf0'">
-          <i class="bi" [ngClass]="item.type === 'alerte' ? getAlerteIcon(item.alerteType) : 'bi-envelope-fill'"></i>
-        </div>
-
-        <div class="notification-content">
-          <div class="notification-sender">
-            <ng-container *ngIf="item.type === 'message'">
-              {{ getNomEmploye(item?.expediteur) }}
-            </ng-container>
-            <ng-container *ngIf="item.type === 'alerte'">
-              <i class="bi bi-cpu" style="margin-right:4px; color:#3a4bf0;"></i>
-              Système · {{ item?.employeNom }}
-            </ng-container>
-            
-            <span class="dot-nonlu" *ngIf="!item.estLu"></span>
+    <ng-container *ngIf="groupes.length > 0; else emptyState">
+      <div class="notif-group" *ngFor="let group of groupes">
+        <div class="notif-group-header"
+             [style.cursor]="group.items[0]?.type === 'message' ? 'pointer' : 'default'"
+             (click)="group.items[0]?.type === 'message' && ouvrirChat(group.items[0])">
+          <div class="notif-group-avatar">{{ displayEmployeName(group.items[0])[0]?.toUpperCase() }}</div>
+          <div class="notif-group-name">
+            {{ displayEmployeName(group.items[0]) }}
+            <span class="notif-group-unread-badge" *ngIf="getGroupUnreadCount(group.items) > 0">
+              {{ getGroupUnreadCount(group.items) }}
+            </span>
           </div>
-
-          <div class="notification-message">
-            <strong *ngIf="item.type === 'message' && item.sujet">{{ item.sujet }} — </strong>
-            {{ item.type === 'message' ? item.contenu : item.message }}
-          </div>
+          <div class="notif-group-count">{{ group.items.length }} message(s)</div>
         </div>
 
-        <div class="notification-badge"
-             [ngClass]="item.type === 'alerte' ? 'badge-system' : getPrioriteClass(item.priorite)">
-          
-          <ng-container *ngIf="item.type === 'message'">
-            <i class="bi bi-flag-fill" style="margin-right:4px;"></i>
-            {{ item.priorite | titlecase }}
-          </ng-container>
-          
-          <ng-container *ngIf="item.type === 'alerte'">
-            <i class="bi bi-exclamation-triangle-fill" style="margin-right:4px;"></i>
-            {{ getAlerteLabel(item.alerteType) }}
-          </ng-container>
-        </div>
+        <ng-container *ngFor="let item of group.items">
+        <div class="notification-item"
+       *ngIf="item.type === 'alerte'"
+       [class.item-nonlu]="!item.estLu"
+       (click)="marquerLu(item)"
+       style="cursor:pointer;">
 
-        <div class="notification-time">
-          <i class="bi bi-clock"></i>
-          {{ formatDate(item.dateEnvoi) }}
+  <!-- icône existante -->
+  <div class="notification-icon"
+       [style.background]="item.type === 'alerte' ? '#fff5eb' : '#f0f4fe'"
+       [style.color]="item.type === 'alerte' ? '#b45b0a' : '#3a4bf0'">
+    <i class="bi" [ngClass]="item.type === 'alerte' ? getAlerteIcon(item.alerteType) : 'bi-envelope-fill'"></i>
+  </div>
+
+  <!-- contenu existant -->
+  <div class="notification-content">
+    <div class="notification-sender">
+      <ng-container *ngIf="item.type === 'message'">
+        {{ displayEmployeName(item) }}
+      </ng-container>
+      <ng-container *ngIf="item.type === 'alerte'">
+        <i class="bi bi-cpu" style="margin-right:4px; color:#3a4bf0;"></i>
+        Système · {{ item?.employeNom }}
+      </ng-container>
+      <span class="dot-nonlu" *ngIf="!item.estLu"></span>
+    </div>
+    <div class="notification-message">
+      <strong *ngIf="item.type === 'message' && item.sujet">{{ item.sujet }} — </strong>
+      {{ item.type === 'message' ? item.contenu : item.message }}
+    </div>
+  </div>
+
+  <!-- badge existant -->
+  <div class="notification-badge"
+       [ngClass]="item.type === 'alerte' ? 'badge-system' : getPrioriteClass(item.priorite)">
+    <ng-container *ngIf="item.type === 'message'">
+      <i class="bi bi-flag-fill" style="margin-right:4px;"></i>
+      {{ item.priorite | titlecase }}
+    </ng-container>
+    <ng-container *ngIf="item.type === 'alerte'">
+      <i class="bi bi-exclamation-triangle-fill" style="margin-right:4px;"></i>
+      {{ getAlerteLabel(item.alerteType) }}
+    </ng-container>
+  </div>
+
+  <!-- time existant -->
+  <div class="notification-time">
+    <i class="bi bi-clock"></i>
+    {{ formatDate(item.dateEnvoi) }}
+  </div>
+
+  <div class="notif-actions" *ngIf="item.type === 'message'">
+    <button class="btn-chat-reply"
+            (click)="$event.stopPropagation(); ouvrirChat(item)">
+      <i class="bi bi-reply-fill"></i> Répondre
+    </button>
+    <button class="btn-chat-reply btn-delete-msg"
+            (click)="$event.stopPropagation(); supprimerMessage(item)">
+      <i class="bi bi-trash3"></i> Supprimer
+    </button>
+    <button class="btn-chat-reply btn-block-user"
+            [disabled]="item?.expediteur?.blocked"
+            (click)="$event.stopPropagation(); bloquerEmploye(item)">
+      <i class="bi bi-slash-circle"></i> {{ item?.expediteur?.blocked ? 'Bloqué' : 'Bloquer' }}
+    </button>
+  </div>
+
         </div>
+        </ng-container>
       </div>
     </ng-container>
+    
 
     <ng-template #emptyState>
       <div class="empty-notif">
@@ -302,6 +338,109 @@
     </ng-template>
 
   </ng-container>
+</div>
+<!-- ── Panel Chat Admin ─────────────────────────────────────────────────── -->
+<div class="chat-overlay" *ngIf="chatOpen" (click)="fermerChat()">
+  <div class="chat-panel chat-panel-wide" (click)="$event.stopPropagation()">
+
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <div class="chat-avatar">{{ chatEmployeNom[0]?.toUpperCase() }}</div>
+        <div>
+          <div class="chat-name">{{ chatEmployeNom }}</div>
+          <div class="chat-status">
+            <span class="chat-status-dot"></span> Employé
+          </div>
+        </div>
+      </div>
+      <button class="chat-close-btn" (click)="fermerChat()">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+      <div class="chat-body">
+      <div class="chat-subjects-pane">
+        <div class="chat-subjects-title">Sujets</div>
+        <div class="chat-subject-row" *ngFor="let subject of chatSubjects">
+          <button class="chat-subject-item"
+                  [class.active]="subject === selectedChatSubject"
+                  (click)="selectChatSubject(subject)">
+            {{ subject }}
+          </button>
+          <button class="chat-subject-delete-btn"
+                  (click)="supprimerSujetChat(subject)"
+                  title="Supprimer le sujet">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="chat-messages-zone">
+        <div class="chat-loading" *ngIf="chatLoading">
+          <i class="bi bi-arrow-repeat spin-icon"></i> Chargement...
+        </div>
+        <div class="chat-empty" *ngIf="!chatLoading && getFilteredChatMessages().length === 0">
+          <i class="bi bi-chat-dots"></i>
+          <p>Aucun message dans cette conversation</p>
+        </div>
+
+        <ng-container *ngFor="let msg of getFilteredChatMessages(); let i = index">
+          <div class="chat-date-sep" *ngIf="shouldShowChatDate(i)">
+            <span>{{ formatChatDate(msg.createdAt) }}</span>
+          </div>
+          <div class="chat-msg-row"
+               [class.msg-sent]="msg.sent"
+               [class.msg-received]="!msg.sent">
+            <div class="chat-bubble">
+              <div class="chat-bubble-subject">{{ msg.sujet }}</div>
+              <p class="bubble-text">{{ msg.contenu }}</p>
+              <span class="bubble-time">
+                {{ formatChatTime(msg.createdAt) }}
+                <i class="bi bi-check2-all" *ngIf="msg.sent && msg.estLu"  style="color:#60a5fa"></i>
+                <i class="bi bi-check2"     *ngIf="msg.sent && !msg.estLu"></i>
+              </span>
+              <button class="chat-message-delete-btn"
+                      (click)="supprimerChatMessage(msg)"
+                      title="Supprimer le message">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
+          </div>
+        </ng-container>
+
+        <div id="admin-chat-end"></div>
+      </div>
+    </div>
+
+    <div class="chat-input-zone">
+      <div class="chat-active-subject" *ngIf="selectedChatSubject">
+        Reponse dans le sujet : <strong>{{ selectedChatSubject }}</strong>
+      </div>
+      <textarea class="chat-textarea"
+                [(ngModel)]="chatNewMessage"
+                (keydown)="onChatKeyDown($event)"
+                placeholder="Écrire un message… (Entrée pour envoyer)"
+                rows="1"></textarea>
+      <button class="chat-send-btn"
+              (click)="envoyerChatMessage()"
+              [disabled]="!chatNewMessage.trim() || chatSending">
+        <i class="bi" [ngClass]="chatSending ? 'bi-arrow-repeat spin-icon' : 'bi-send-fill'"></i>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<div class="confirm-overlay" *ngIf="confirmDialogOpen" (click)="fermerConfirmation()">
+  <div class="confirm-dialog" (click)="$event.stopPropagation()">
+    <div class="confirm-title">Confirmation</div>
+    <div class="confirm-text">{{ confirmDialogMessage }}</div>
+    <div class="confirm-actions">
+      <button class="confirm-cancel-btn" (click)="fermerConfirmation()">Annuler</button>
+      <button class="confirm-secondary-btn" (click)="confirmerSuppressionPourMoi()">Pour vous</button>
+      <button class="confirm-delete-btn" (click)="confirmerSuppressionPourTous()">Pour tous</button>
+    </div>
+  </div>
 </div>
 
 </main>
@@ -383,6 +522,7 @@
     </div>
 
   </div>
+</div>
 </div>
 </body>
 </html>

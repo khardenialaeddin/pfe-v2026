@@ -39,6 +39,7 @@ export class Pauses {
 
   sidebarCollapsed: boolean = this.getSidebarState();
   isReady = false;
+  isDarkMode = false;
 
   settings: any;
   alertesNonLuesCount: number = 0;
@@ -94,12 +95,28 @@ export class Pauses {
   localStorage.setItem('sidebar_collapsed', String(this.sidebarCollapsed));
 }
 
+  toggleTheme() {
+    this.isDarkMode = !this.isDarkMode;
+    this.saveThemePreference();
+  }
+
+  private loadThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.isDarkMode = localStorage.getItem('admin_theme') === 'dark';
+  }
+
+  private saveThemePreference() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.setItem('admin_theme', this.isDarkMode ? 'dark' : 'light');
+  }
+
 
   // ─── ngOnInit ─────────────────────────────────────────────────────────────
   @ViewChild('notif') notification!: CustomNotification;
  
   ngOnInit() {
     this.isReady =true;
+    this.loadThemePreference();
 
     this.settingsService.getSettings().subscribe({
     next: (res: any) => {

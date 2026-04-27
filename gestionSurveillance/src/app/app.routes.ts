@@ -12,6 +12,8 @@ import { Pointages } from './employe/pointages/pointages';
 import { Rapports } from './employe/rapports/rapports';
 import { Surveillance } from './admin/surveillance/surveillance';
 import { SettingsComponent } from './admin/settings/settings';
+import { InstallationAgentComponent } from './employe/installation-agent/installation-agent';
+import { employeAgentGuard } from './employe-agent.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -38,10 +40,11 @@ export const routes: Routes = [
     path: 'employe',
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: DashbordEmp },
-      {path: 'conges', component: CongesEmp },
-      {path: 'pointage', component: Pointages },
-      {path: 'rapport', component: Rapports },
+      { path: 'dashboard', component: DashbordEmp, canActivate: [employeAgentGuard] },
+      { path: 'installation-agent', component: InstallationAgentComponent },
+      { path: 'conges', component: CongesEmp, canActivate: [employeAgentGuard] },
+      { path: 'pointage', component: Pointages, canActivate: [employeAgentGuard] },
+      { path: 'rapport', component: Rapports, canActivate: [employeAgentGuard] },
     ]
   },
 
